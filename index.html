@@ -202,6 +202,20 @@ async function jarvisLoadWorkspace() {
 }
 let jarvisMemoryItems=[];
 function jarvisFilterMemories(){jarvisRenderMemories(jarvisMemoryItems);}
+function jarvisEditMemory(memory,row){
+  row.replaceChildren();
+  const category=document.createElement("input");category.maxLength=40;category.value=memory.category||"general";category.setAttribute("aria-label","编辑记忆分类");
+  const importance=document.createElement("select");importance.setAttribute("aria-label","编辑记忆重要程度");
+  [["1","低重要度"],["2","较低重要度"],["3","普通重要度"],["4","重要记忆"],["5","核心记忆"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;importance.appendChild(option);});
+  importance.value=String(memory.importance||3);
+  const content=document.createElement("textarea");content.maxLength=8000;content.value=memory.content||"";content.setAttribute("aria-label","编辑记忆内容");
+  const save=document.createElement("button");save.type="button";save.textContent="保存修改";
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="取消";cancel.style.marginLeft="6px";
+  cancel.onclick=()=>jarvisRenderMemories(jarvisMemoryItems);
+  save.onclick=async()=>{const nextContent=content.value.trim(),nextCategory=category.value.trim();if(!nextContent||!nextCategory){jarvisText("accountStatus","记忆内容和分类不能为空。");return;}save.disabled=true;try{await jarvisRequest("/memory/"+memory.id,{method:"PATCH",body:JSON.stringify({content:nextContent,category:nextCategory,importance:Number(importance.value)})});await jarvisLoadWorkspace();}catch(error){save.disabled=false;jarvisText("accountStatus","修改记忆失败："+error.message);}};
+  row.append(category,importance,content,save,cancel);
+}
+
 function jarvisRenderMemories(items){
   if(Array.isArray(items)) jarvisMemoryItems=items;
   const root=document.getElementById("memoryList");
@@ -224,9 +238,10 @@ function jarvisRenderMemories(items){
   filtered.forEach(memory=>{
     const row=document.createElement("div");row.className="account-item";
     const label=document.createElement("span");label.textContent=(memory.category||"general")+" · "+(["","低","较低","普通","重要","核心"][Number(memory.importance)||3]||"普通")+" · "+(memory.content||"");row.appendChild(label);
-    const button=document.createElement("button");button.type="button";button.textContent="删除";button.setAttribute("aria-label","删除记忆："+String(memory.content||"").slice(0,40));button.style.marginLeft="8px";button.style.padding="6px 9px";
+    const edit=document.createElement("button");edit.type="button";edit.textContent="编辑";edit.setAttribute("aria-label","编辑记忆："+String(memory.content||"").slice(0,40));edit.style.marginLeft="8px";edit.style.padding="6px 9px";edit.onclick=()=>jarvisEditMemory(memory,row);
+    const button=document.createElement("button");button.type="button";button.textContent="删除";button.setAttribute("aria-label","删除记忆："+String(memory.content||"").slice(0,40));button.style.marginLeft="6px";button.style.padding="6px 9px";
     button.onclick=async()=>{button.disabled=true;try{await jarvisRequest("/memory/"+memory.id,{method:"DELETE"});await jarvisLoadWorkspace();}catch(error){button.disabled=false;jarvisText("accountStatus","删除记忆失败："+error.message);}};
-    row.appendChild(button);root.appendChild(row);
+    row.appendChild(edit);row.appendChild(button);root.appendChild(row);
   });
 }
 let jarvisTaskItems=[];
