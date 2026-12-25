@@ -61,3 +61,27 @@ export async function handleNotifications(request, env, url, user, headers) {
     return respond({success:false,error:"提醒服务暂时不可用，请稍后重试。"},500,headers);
   }
 }
+
+
+export async function createUpcomingTaskNotifications(env, now = new Date().toISOString()) {
+  if (!env.DB || typeof env.DB.prepare !== "function") return { skipped: true, created: 0 };
+  const result = await env.DB.prepare(
+    "SELECT t.id AS task_id, t.user_id, t.title, t.due_at FROM jarvis_tasks t " +
+    "WHERE t.deleted_at IS NULL AND t.status IN ('todo','in_progress') AND t.due_at IS NOT NULL " +
+    "AND datetime(t.due_at) > datetime(?) AND datetime(t.due_at) <= datetime(?, '+15 minutes') " +
+    "AND NOT EXISTS (SELECT 1 FROM jarvis_notifications n WHERE n.task_id = t.id AND n.kind = 'task_due' AND datetime(n.scheduled_for) = datetime(t.due_at, '-15 minutes')) " +
+    "ORDER BY t.due_at ASC LIMIT 100"
+  ).bind(now,now).all();
+  let created = 0;
+  for (const task of result.results || []) {
+    const reminderAt = new Date(Date.parse(task.due_at) - 15 * 60 * 1000).toISOString();
+    const inserted = await env.DB.prepare(
+      "INSERT OR IGNORE INTO jarvis_notifications (id, user_id, task_id, kind, title, message, scheduled_for) " +
+      "VALUES (?, ?, ?, 'task_due', ?, ?, ?)"
+    ).bind(crypto.randomUUID(), task.user_id, task.task_id,
+      "任务即将到期："+String(task.title).slice(0,200),
+      "这项任务将在 15 分钟内到期，请提前检查进度。", reminderAt).run();
+    created += Number(inserted.meta && inserted.meta.changes || 0);
+  }
+  return { skipped: false, created };
+}
