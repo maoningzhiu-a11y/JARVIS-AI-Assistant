@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/worker.mjs";
+import { hashSessionToken } from "../src/auth.mjs";
 
 const env = {
   ALLOWED_ORIGINS: "https://maoningzhiu-a11y.github.io",
@@ -106,4 +107,45 @@ test("model exceptions return a safe error response", async () => {
   assert.equal(response.status, 502);
   const body = await response.json();
   assert.doesNotMatch(JSON.stringify(body), /private upstream detail/);
+});
+
+test("authenticated chat receives only the current user's stored context", async () => {
+  const token = "a".repeat(48);
+  const tokenHash = await hashSessionToken(token);
+  const db = {
+    prepare(sql) {
+      return {
+        args: [],
+        bind(...args) { this.args=args; return this; },
+        async first() {
+          if (sql.includes("JOIN jarvis_users")) return this.args[0] === tokenHash
+            ? { id:"user-1", username:"tester", created_at:"2026-01-01", session_id:"session-1" } : null;
+          return null;
+        },
+        async all() {
+          if (sql.includes("jarvis_memories")) return { results:[{category:"preference",content:"Prefer concise Chinese replies",importance:5}] };
+          if (sql.includes("jarvis_tasks")) return { results:[{title:"Review weekly plan",status:"todo",priority:"high",due_at:null}] };
+          return { results:[] };
+        },
+        async run() { return { success:true }; }
+      };
+    }
+  };
+  let modelMessages;
+  const response = await worker.fetch(post(
+    { messages:[{role:"user",content:"帮我安排今天"}] },
+    { Authorization:"Bearer "+token }
+  ), { ...env, DB:db, AI:{ run:async (_model,args)=>{modelMessages=args.messages;return {response:"好的。"};} } });
+  assert.equal(response.status,200);
+  assert.equal(modelMessages[0].role,"system");
+  assert.match(modelMessages[0].content,/Prefer concise Chinese replies/);
+  assert.match(modelMessages[0].content,/Review weekly plan/);
+});
+
+test("authenticated chat rejects expired or invalid sessions", async () => {
+  const response = await worker.fetch(post(
+    { messages:[{role:"user",content:"你好"}] },
+    { Authorization:"Bearer "+"b".repeat(48) }
+  ), { ...env, DB:{ prepare:()=>({bind(){return this;},async first(){return null;},async run(){return {success:true};}})} });
+  assert.equal(response.status,401);
 });
