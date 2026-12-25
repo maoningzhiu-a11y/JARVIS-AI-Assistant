@@ -217,7 +217,8 @@ async function send() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Accept": "application/json"
+        "Accept": "application/json",
+        ...(jarvisToken ? { "Authorization": "Bearer " + jarvisToken } : {})
       },
       signal: controller.signal,
       body: JSON.stringify({
