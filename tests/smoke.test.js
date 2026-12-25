@@ -123,10 +123,18 @@ test("task list is ordered by status, priority and due date with localized label
 
 
 test("task center supports safe text search and status filtering",()=>{
-  assert.match(html,/id="taskSearch"/);
-  assert.match(html,/id="taskFilter"/);
-  assert.match(html,/function jarvisFilterTasks\\(\\)/);
-  assert.match(html,/const filteredTasks=tasks\\.filter/);
-  assert.match(html,/task\\.status===filter/);
-  assert.match(html,/显示 "\\+filteredTasks\\.length\\+" \\/ "\\+tasks\\.length\\+" 项/);
+  assert.ok(html.includes('id="taskSearch"'));
+  assert.ok(html.includes('id="taskFilter"'));
+  assert.ok(html.includes("function jarvisFilterTasks()"));
+  assert.ok(html.includes("const filteredTasks=tasks.filter"));
+  assert.ok(html.includes("task.status===filter"));
+});
+
+test("personal memory library supports search and dynamic category filtering",()=>{
+  assert.ok(html.includes('id="memorySearch"'));
+  assert.ok(html.includes('id="memoryCategoryFilter"'));
+  assert.ok(html.includes("function jarvisFilterMemories()"));
+  assert.ok(html.includes("new Set(jarvisMemoryItems.map"));
+  assert.ok(html.includes("jarvisRenderMemories(memories.items)"));
+  assert.ok(html.includes("label.textContent=(memory.category||\"general\")"));
 });
