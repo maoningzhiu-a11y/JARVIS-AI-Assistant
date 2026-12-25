@@ -19,3 +19,11 @@ Do not run the migration until the target account and database have been verifie
 ## Security boundary
 
 All records are designed to be scoped by `user_id`. API routes must derive that ID from a verified server-side session, never trust a user_id sent in a request body. The schema alone does not implement authentication or authorization.
+
+## Account API prerequisites
+
+The Worker account endpoints are implemented at `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, and `POST /auth/logout`.
+
+Before enabling them, configure both a D1 binding named `DB` and a Cloudflare Rate Limiting binding named `AUTH_LIMITER`. The auth routes fail closed when the limiter is missing. Registration is disabled unless the Worker variable `ALLOW_REGISTRATION` is explicitly set to `true`. Keep registration disabled after creating the intended first account.
+
+The login and registration limiter uses the client IP key; configure a conservative limit in Cloudflare. Tokens are returned once by the API and must be held only in session-scoped client memory/storage. Never put tokens in URLs or logs. This initial account API is not production-ready until deployed integration tests, abuse monitoring, and recovery flows are completed.
