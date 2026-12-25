@@ -289,3 +289,5 @@ test("task calendar groups overdue and next-seven-day due tasks and filters with
   assert.ok(html.includes('不代表 Android 推送通知'));
   assert.ok(html.includes('站内提醒由后台定时任务检查'));
 });
+
+test("task overdue status compares the actual due timestamp rather than only the calendar day",()=>{assert.ok(html.includes("function jarvisIsTaskOverdue(task,now=Date.now())"));assert.ok(html.includes("return Number.isFinite(due)&&due<now&&task.status!==\"completed\"&&task.status!==\"cancelled\""));assert.ok(html.includes("const overdue=active.filter(task=>jarvisIsTaskOverdue(task))"));});
