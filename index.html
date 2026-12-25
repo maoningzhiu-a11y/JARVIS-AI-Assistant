@@ -133,6 +133,11 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
     <button type="button" data-notification-filter="unread" aria-pressed="false" onclick="jarvisSetNotificationFilter('unread')">未读</button>
     <button type="button" data-notification-filter="read" aria-pressed="false" onclick="jarvisSetNotificationFilter('read')">已读</button>
   </div>
+  <div class="memory-tools" style="margin-top:9px">
+    <input id="notificationSearch" type="search" maxlength="120" placeholder="搜索提醒标题或内容" aria-label="搜索提醒标题或内容" oninput="jarvisRenderNotifications()">
+    <input id="notificationDateFilter" type="date" aria-label="按提醒日期筛选" onchange="jarvisRenderNotifications()">
+  </div>
+  <small class="notification-note">可按关键词和提醒日期筛选当前已加载的最近 100 条记录；筛选只影响显示，不会删除或修改提醒。</small>
   <div id="notificationList" class="account-list" style="margin-top:8px">登录后查看任务到期提醒。</div>
   <small class="notification-note">提醒记录来自当前账户；标记已读只更新提醒状态，不会改变关联任务。</small>
 </div>
@@ -216,7 +221,7 @@ async function jarvisLogout() {
   try { if(jarvisToken) await jarvisRequest("/auth/logout",{method:"POST"}); } catch(error) { console.warn("Logout request:",error.message); }
   jarvisToken=""; sessionStorage.removeItem("jarvis_session_token");
   jarvisClearChat();
-  jarvisNotificationItems=[];jarvisNotificationFilter="all";jarvisRenderNotifications();
+  jarvisNotificationItems=[];jarvisNotificationFilter="all";const notificationSearch=document.getElementById("notificationSearch");if(notificationSearch)notificationSearch.value="";const notificationDate=document.getElementById("notificationDateFilter");if(notificationDate)notificationDate.value="";jarvisRenderNotifications();
   ["projectList","memoryList","taskList"].forEach(id=>document.getElementById(id).replaceChildren());jarvisTaskDateFilter="";jarvisRenderTaskCalendar([]);
   jarvisText("accountStatus","已退出登录。");
 }
@@ -514,15 +519,31 @@ function jarvisSetNotificationFilter(filter){
   document.querySelectorAll("[data-notification-filter]").forEach(button=>button.setAttribute("aria-pressed",button.dataset.notificationFilter===filter?"true":"false"));
   jarvisRenderNotifications();
 }
+function jarvisNotificationLocalDate(value){
+  const date=new Date(value);
+  if(Number.isNaN(date.getTime()))return "";
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:jarvisNotificationTimezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
+  const part=name=>parts.find(item=>item.type===name)?.value||"";
+  return part("year")+"-"+part("month")+"-"+part("day");
+}
 function jarvisRenderNotifications(){
   const root=document.getElementById("notificationList");if(!root)return;
   const items=Array.isArray(jarvisNotificationItems)?jarvisNotificationItems:[];
   const unread=items.filter(item=>!item.read_at).length,read=items.length-unread;
   jarvisText("notificationSummary","最近 "+items.length+" 条 · 未读 "+unread+" 条 · 已读 "+read+" 条");
   root.replaceChildren();
-  const visible=items.filter(item=>jarvisNotificationFilter==="all"||(jarvisNotificationFilter==="unread"?!item.read_at:!!item.read_at));
+  const search=(document.getElementById("notificationSearch")?.value||"").trim().toLocaleLowerCase();
+  const selectedDate=document.getElementById("notificationDateFilter")?.value||"";
+  const visible=items.filter(item=>{
+    const stateMatch=jarvisNotificationFilter==="all"||(jarvisNotificationFilter==="unread"?!item.read_at:!!item.read_at);
+    const textMatch=!search||[item.title,item.message].some(value=>String(value||"").toLocaleLowerCase().includes(search));
+    const dateMatch=!selectedDate||jarvisNotificationLocalDate(item.scheduled_for||item.created_at)===selectedDate;
+    return stateMatch&&textMatch&&dateMatch;
+  });
   if(!visible.length){
-    const empty=document.createElement("small");empty.textContent=items.length?(jarvisNotificationFilter==="unread"?"没有未读提醒。":"没有已读提醒。"):"目前没有任务到期提醒。";root.appendChild(empty);return;
+    const empty=document.createElement("small");
+    empty.textContent=items.length?"没有符合当前筛选条件的提醒。":"目前没有任务到期提醒。";
+    root.appendChild(empty);return;
   }
   visible.forEach(item=>{
     const row=document.createElement("div");row.className="notification-item";
