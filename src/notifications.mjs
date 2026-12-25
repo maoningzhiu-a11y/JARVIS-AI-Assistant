@@ -9,7 +9,7 @@ export async function createDueTaskNotifications(env, now = new Date().toISOStri
   if (!env.DB || typeof env.DB.prepare !== "function") return { skipped: true, created: 0 };
   const result = await env.DB.prepare(
     "SELECT t.id AS task_id, t.user_id, t.title, t.due_at FROM jarvis_tasks t " +
-    "WHERE t.deleted_at IS NULL AND t.status IN ('todo','in_progress') AND t.due_at IS NOT NULL AND t.due_at <= ? " +
+    "WHERE t.deleted_at IS NULL AND t.status IN ('todo','in_progress') AND t.due_at IS NOT NULL AND datetime(t.due_at) <= datetime(?) " +
     "AND NOT EXISTS (SELECT 1 FROM jarvis_notifications n WHERE n.task_id = t.id AND n.kind = 'task_due' AND n.scheduled_for = t.due_at) " +
     "ORDER BY t.due_at ASC LIMIT 100"
   ).bind(now).all();
