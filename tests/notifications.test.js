@@ -68,7 +68,7 @@ test("upcoming task reminders use the per-user lead time and avoid disabled acco
   assert.match(DB.calls[0].sql, /COALESCE\(p\.reminders_enabled,1\)=1/);
   assert.match(DB.calls[0].sql, /reminder_lead_minutes/);
   assert.equal(DB.calls[1].args[1], "user-a");
-  assert.equal(DB.calls[1].args[6], "2026-12-25T12:00:00.000Z");
+  assert.equal(DB.calls[1].args[5], "2026-12-25T12:00:00.000Z");
   assert.match(DB.calls[0].sql, /datetime\(n\.scheduled_for\) < datetime\(t\.due_at\)/);
 });
 
