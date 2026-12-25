@@ -10,7 +10,7 @@ This directory contains the source for the JARVIS chat API.
 - `PATCH /notifications/:id` — mark one of the user's reminders as read
 - `POST /assistant/daily-summary` — generate a read-only, date-specific task summary for the authenticated user
 
-The Worker also runs a scheduled check every 15 minutes. It creates one in-app notification when an unfinished task reaches its due time. Notifications are private to the owning account and duplicate reminders are prevented by a unique database index. This is an in-app inbox only; Android push delivery is not implemented.
+The Worker also runs a scheduled check every 15 minutes. It creates an in-app reminder 15 minutes before an unfinished task is due when the scheduler sees it in that window, and another reminder when the task reaches its due time. Notifications are private to the owning account and duplicate reminders are prevented by a unique database index. This is an in-app inbox only; Android push delivery is not implemented.
 
 ## Configuration
 The Worker requires the Cloudflare Workers AI binding named `AI` and a Cloudflare D1 binding named `DB` for accounts, tasks, and notifications. Apply `migrations/0001_init.sql` followed by `migrations/0002_notifications.sql` to the intended D1 database before enabling account and reminder features. The default model is configured by `JARVIS_MODEL`; override it in Worker variables if that model is unavailable in your account or region.
