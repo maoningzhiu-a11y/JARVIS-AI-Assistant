@@ -144,3 +144,10 @@ test("personal memories can be saved with a user-defined category",()=>{
   assert.ok(html.includes('const category=document.getElementById("memoryCategoryInput").value.trim()||"general"'));
   assert.ok(html.includes('JSON.stringify({content,category})'));
 });
+
+test("personal memories support importance levels from 1 to 5",()=>{
+  assert.ok(html.includes('id="memoryImportance"'));
+  assert.ok(html.includes('const importance=Number(document.getElementById("memoryImportance").value||3)'));
+  assert.ok(html.includes('JSON.stringify({content,category,importance})'));
+  assert.ok(html.includes('["","低","较低","普通","重要","核心"]'));
+});
