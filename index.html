@@ -575,6 +575,7 @@ async function jarvisSaveNotificationPreferences(){
   if(state)state.textContent="正在保存……";
   try{
     await jarvisRequest("/notification-preferences",{method:"PATCH",body:JSON.stringify(payload)});
+    jarvisNotificationTimezone=payload.timezone;
     if(state)state.textContent="设置已保存";
     await jarvisLoadNotifications();
   }catch(error){if(state)state.textContent="保存失败："+error.message;}
