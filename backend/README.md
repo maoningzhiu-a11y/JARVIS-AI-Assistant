@@ -17,6 +17,9 @@ The Worker requires the Cloudflare Workers AI binding named `AI` and a Cloudflar
 
 Set `ALLOWED_ORIGINS` to a comma-separated list of exact browser origins. Do not use a wildcard for a credentialed or private assistant.
 
+## Android / PWA
+The static frontend includes a web app manifest and a service worker for installing the shell on supported Android browsers. The interface shell can load from cache after a first successful visit; AI chat, account, task, memory, and reminder APIs still require an internet connection. Serve the site over HTTPS (GitHub Pages qualifies) before installing it.
+
 ## Deploy
 From this repository root, with Wrangler authenticated to the intended Cloudflare account:
 
