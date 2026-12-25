@@ -108,7 +108,7 @@ export async function createUpcomingTaskNotifications(env, now = new Date().toIS
     "FROM jarvis_tasks t LEFT JOIN jarvis_notification_preferences p ON p.user_id=t.user_id " +
     "WHERE COALESCE(p.reminders_enabled,1)=1 AND t.deleted_at IS NULL AND t.status IN ('todo','in_progress') AND t.due_at IS NOT NULL " +
     "AND datetime(t.due_at) > datetime(?) AND datetime(t.due_at) <= datetime(?, '+' || COALESCE(p.reminder_lead_minutes,15) || ' minutes') " +
-    "AND NOT EXISTS (SELECT 1 FROM jarvis_notifications n WHERE n.task_id = t.id AND n.kind = 'task_due' AND datetime(n.scheduled_for) = datetime(t.due_at, '-' || COALESCE(p.reminder_lead_minutes,15) || ' minutes')) " +
+    "AND NOT EXISTS (SELECT 1 FROM jarvis_notifications n WHERE n.task_id = t.id AND n.kind = 'task_due' AND datetime(n.scheduled_for) < datetime(t.due_at)) " +
     "ORDER BY t.due_at ASC LIMIT 100"
   ).bind(now,now).all();
   let created = 0;
