@@ -150,10 +150,13 @@ async function send() {
   }
 }
 
-}
 function safe(s){
 return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+document.getElementById('question').addEventListener('keydown',e=>{
+if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}
+});
+
 function voice(){
 if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
 alert('当前浏览器暂不支持语音识别，请使用文字输入。');return;
@@ -163,6 +166,10 @@ let r=new R();r.lang='zh-CN';
 r.onresult=e=>{
 document.getElementById('question').value=e.results[0][0].transcript;
 };
+r.onerror=e=>{
+document.getElementById('status').innerText='语音识别暂不可用：'+(e.error||'请重试');
+};
+r.onend=()=>{document.getElementById('question').focus();};
 r.start();
 }
 </script>
