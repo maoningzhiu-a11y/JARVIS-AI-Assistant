@@ -200,3 +200,21 @@ test("memory and task views can filter by project, including unassigned records"
   assert.ok(html.includes('projectFilter==="none"?!item.project_id:item.project_id===projectFilter'));
   assert.ok(html.includes('projectFilter==="none"?!task.project_id:task.project_id===projectFilter'));
 });
+
+
+test("memory duplicate review is advisory and never mutates stored records",()=>{
+  assert.ok(html.includes('onclick="jarvisReviewDuplicateMemories()"'));
+  assert.ok(html.includes("function jarvisReviewDuplicateMemories()"));
+  assert.ok(html.includes('score>=0.72'));
+  assert.ok(html.includes("不会自动合并或删除"));
+  assert.ok(html.includes('id="memoryReviewList"'));
+});
+
+test("task priority suggestions explain urgency and require explicit application",()=>{
+  assert.ok(html.includes('onclick="jarvisSuggestTaskPriorities()"'));
+  assert.ok(html.includes("function jarvisSuggestTaskPriorities()"));
+  assert.ok(html.includes("将在24小时内到期"));
+  assert.ok(html.includes('textContent="应用建议"'));
+  assert.ok(html.includes('JSON.stringify({priority:item.priority})'));
+  assert.ok(html.includes('id="taskSuggestionList"'));
+});
