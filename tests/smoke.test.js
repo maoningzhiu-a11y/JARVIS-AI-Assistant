@@ -243,3 +243,16 @@ test("daily plan center previews a selected date and requires explicit user acti
   assert.ok(html.includes("不会自动创建或修改任务"));
   assert.ok(html.includes("document.execCommand(\"copy\")"));
 });
+
+test("personal data backup exports only the authenticated user's workspace collections on explicit request",()=>{
+  assert.ok(html.includes('id="exportBackupButton"'));
+  assert.ok(html.includes('onclick="jarvisExportBackup()"'));
+  assert.ok(html.includes("async function jarvisExportBackup()"));
+  assert.ok(html.includes('jarvisRequest("/projects")'));
+  assert.ok(html.includes('jarvisRequest("/memory")'));
+  assert.ok(html.includes('jarvisRequest("/tasks")'));
+  assert.ok(html.includes('format:"jarvis-personal-backup"'));
+  assert.ok(html.includes('type:"application/json;charset=utf-8"'));
+  assert.ok(html.includes('link.download="jarvis-backup-"+jarvisLocalDate()+".json"'));
+  assert.ok(html.includes("请先登录，再导出个人数据"));
+});
