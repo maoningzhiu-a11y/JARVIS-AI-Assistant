@@ -1069,11 +1069,12 @@ function jarvisStartContinuousRecognition(){
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!Recognition){jarvisText("status","当前浏览器不支持连续语音识别。");jarvisStopContinuousVoice();return;}
   const recognition=new Recognition();jarvisContinuousRecognition=recognition;
-  recognition.lang="zh-CN";recognition.interimResults=false;recognition.maxAlternatives=1;recognition.continuous=true;
+  recognition.lang="zh-CN";recognition.interimResults=true;recognition.maxAlternatives=1;recognition.continuous=true;
   recognition.onresult=event=>{
     const result=event.results&&event.results[event.results.length-1];
     const transcript=result&&result[0]?String(result[0].transcript||"").trim():"";
     if(!transcript||jarvisContinuousPending)return;
+    if(!result.isFinal){jarvisSetVoiceState("实时识别："+transcript.slice(0,90),null);return;}
     jarvisContinuousPending=true;
     const input=document.getElementById("question");input.value=transcript;
     jarvisSetVoiceState("已识别，正在发送","等待贾维斯回复");
@@ -1110,9 +1111,16 @@ if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
 jarvisSetVoiceState("浏览器不支持","未启用");jarvisText("status","当前浏览器暂不支持语音识别，请使用文字输入。");return;
 }
 const R=window.SpeechRecognition||window.webkitSpeechRecognition;
-const r=new R();r.lang='zh-CN';r.interimResults=false;r.maxAlternatives=1;
+const r=new R();r.lang='zh-CN';r.interimResults=true;r.maxAlternatives=1;
 jarvisSetVoiceState("正在聆听","待命");jarvisSetCoreState("listening","Listening");
-r.onresult=e=>{const transcript=e.results&&e.results[0]&&e.results[0][0]?e.results[0][0].transcript:"";if(transcript){document.getElementById("question").value=transcript;jarvisSetVoiceState("识别完成","待命");jarvisText("status","语音识别完成，请检查文字后发送。");}};
+r.onresult=e=>{
+  const result=e.results&&e.results[e.results.length-1];
+  const transcript=result&&result[0]?String(result[0].transcript||"").trim():"";
+  if(!transcript)return;
+  if(!result.isFinal){jarvisSetVoiceState("实时识别："+transcript.slice(0,90),"待命");return;}
+  document.getElementById("question").value=transcript;
+  jarvisSetVoiceState("识别完成","待命");jarvisText("status","语音识别完成，请检查文字后发送。");
+};
 r.onerror=e=>{jarvisSetVoiceState("识别失败："+(e.error||"请重试"),"待命");jarvisSetCoreState("error","Voice error");jarvisText("status","语音识别暂不可用："+(e.error||"请重试"));};
 r.onend=()=>{document.getElementById("question").focus();if(document.getElementById("neuralReactor")?.dataset.state==="listening")jarvisSetCoreState("idle","Standby");};
 try{r.start();}catch(error){jarvisSetVoiceState("无法启动："+error.message,"待命");jarvisSetCoreState("error","Voice error");}
