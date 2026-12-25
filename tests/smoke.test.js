@@ -437,3 +437,13 @@ test("device capability hints are local-only, optional and update with motion pr
   assert.ok(html.includes('jarvisReducedMotionQuery.addEventListener("change",jarvisUpdateRuntimeStatus)'));
   assert.ok(html.includes('jarvisReducedMotionQuery.addListener(jarvisUpdateRuntimeStatus)'));
 });
+
+test("neural core diagnostics expose current state and elapsed time in that state",()=>{
+  assert.ok(html.includes('id="neuralCoreStatus"'));
+  assert.ok(html.includes('id="neuralCoreDuration"'));
+  assert.ok(html.includes('let jarvisCoreStateStartedAt=performance.now()'));
+  assert.ok(html.includes('let jarvisCoreStateName="idle"'));
+  assert.ok(html.includes('if(state!==jarvisCoreStateName)'));
+  assert.ok(html.includes('jarvisText("neuralCoreStatus",label)'));
+  assert.ok(html.includes('jarvisFormatDuration(performance.now()-jarvisCoreStateStartedAt).slice(3)'));
+});
