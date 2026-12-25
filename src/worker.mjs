@@ -1,7 +1,7 @@
 import { handlePersonalData } from "./personal-data.mjs";
 import { handleProjects } from "./projects.mjs";
 import { handleDailyPlan, handleExtractTasks, handleDailySummary } from "./assistant.mjs";
-import { handleNotifications, createDueTaskNotifications, createUpcomingTaskNotifications } from "./notifications.mjs";
+import { handleNotifications, handleNotificationPreferences, createDueTaskNotifications, createUpcomingTaskNotifications } from "./notifications.mjs";
 import { hashPassword, verifyPassword, createSessionToken, hashSessionToken } from "./auth.mjs";
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const DEFAULT_ORIGINS = [
@@ -234,6 +234,12 @@ export default {
       const auth = await authenticate(request, env.DB);
       if (!auth) return json({ success: false, error: "请先登录。" }, 401, headers);
       return handleExtractTasks(request, env, auth.user, headers);
+    }
+    if (url.pathname === "/notification-preferences") {
+      if (!env.DB || typeof env.DB.prepare !== "function") return json({ success: false, error: "账户数据库尚未配置。" }, 503, headers);
+      const auth = await authenticate(request, env.DB);
+      if (!auth) return json({ success: false, error: "请先登录。" }, 401, headers);
+      return handleNotificationPreferences(request, env, auth.user, headers);
     }
     if (url.pathname === "/notifications" || url.pathname.startsWith("/notifications/")) {
       if (!env.DB || typeof env.DB.prepare !== "function") {
