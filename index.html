@@ -523,7 +523,7 @@ function jarvisRenderNotifications(){
       const task=jarvisTaskItems.find(task=>task.id===item.task_id);
       if(task){
         const locate=document.createElement("button");locate.type="button";locate.textContent="定位关联任务";
-        locate.onclick=()=>{const search=document.getElementById("taskSearch");if(search){search.value=task.title||"";jarvisRenderTasks(jarvisTaskItems);}document.getElementById("taskList")?.scrollIntoView({behavior:"smooth",block:"center"});};
+        locate.onclick=()=>{jarvisTaskDateFilter="";jarvisRenderTaskCalendar(jarvisTaskItems);const search=document.getElementById("taskSearch");if(search){search.value=task.title||"";jarvisRenderTasks(jarvisTaskItems);}document.getElementById("taskList")?.scrollIntoView({behavior:"smooth",block:"center"});};
         actions.appendChild(locate);
       }
     }
