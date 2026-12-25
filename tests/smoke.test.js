@@ -70,3 +70,14 @@ test("health check reports actual API reachability rather than static deployment
   assert.match(html,/id="aiStatus"/);
   assert.match(html,/id="computerStatus"/);
 });
+
+
+test("command center has a live clock and safe quick prompt actions",()=>{
+  assert.match(html,/id="systemClock"/);
+  assert.match(html,/function jarvisUpdateClock\(\)/);
+  assert.match(html,/setInterval\(jarvisUpdateClock,1000\)/);
+  assert.match(html,/id="quickCommands"/);
+  assert.match(html,/function jarvisSetPrompt\(prompt\)/);
+  assert.match(html,/快捷指令已准备好，请检查内容后发送/);
+  assert.match(html,/event\.key\.toLowerCase\(\)==="k"/);
+});
