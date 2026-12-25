@@ -108,6 +108,9 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
 <div class="msg">贾维斯：系统界面已就绪，请输入你的指令。</div>
 </div>
 <input id="question" placeholder="输入你想对贾维斯说的话...">
+<input id="jarvisFileInput" type="file" accept=".txt,.md" hidden onchange="jarvisReadTextFile(event)">
+<button onclick="document.getElementById('jarvisFileInput').click()">选择 TXT / MD 文件</button>
+<div id="fileStatus" class="account-list">仅支持 TXT、MD，最大 256 KB。</div>
 <button onclick="send()">发送指令</button>
 <button onclick="voice()">语音输入</button>
 <button onclick="jarvisClearChat()">清空对话</button>
@@ -312,6 +315,34 @@ function jarvisClearChat() {
   sessionStorage.removeItem("jarvis_chat_history");
   const chat=document.getElementById("chat");chat.replaceChildren();
   const intro=document.createElement("div");intro.className="msg";intro.textContent="贾维斯：对话已清空，请输入新的指令。";chat.appendChild(intro);
+}
+
+
+async function jarvisReadTextFile(event) {
+  const input=event.target;
+  const file=input.files && input.files[0];
+  if(!file) return;
+  if(!/\.(txt|md)$/i.test(file.name)) {
+    jarvisText("fileStatus","文件格式不支持，请选择 TXT 或 MD。");
+    input.value="";
+    return;
+  }
+  if(file.size>256*1024) {
+    jarvisText("fileStatus","文件超过 256 KB 限制。");
+    input.value="";
+    return;
+  }
+  try {
+    const content=await file.text();
+    if(content.includes(String.fromCharCode(0))) throw new Error("文件包含二进制内容。");
+    const excerpt=content.slice(0,12000);
+    document.getElementById("question").value="请分析以下文件，提炼重点并提出建议。文件名："+file.name+"\n文件内容：\n"+excerpt+(content.length>excerpt.length?"\n（已截取前 12000 个字符）":"");
+    jarvisText("fileStatus","已在本机读取 "+file.name+"。请检查输入框，确认后再发送给 AI。");
+  } catch(error) {
+    jarvisText("fileStatus","读取失败："+error.message);
+  } finally {
+    input.value="";
+  }
 }
 
 async function send() {
