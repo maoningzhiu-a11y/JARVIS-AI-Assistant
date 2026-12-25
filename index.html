@@ -384,6 +384,10 @@ function jarvisDateKey(value){
   if(Number.isNaN(date.getTime()))return "";
   return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,10);
 }
+function jarvisIsTaskOverdue(task,now=Date.now()){
+  const due=task&&task.due_at?Date.parse(task.due_at):NaN;
+  return Number.isFinite(due)&&due<now&&task.status!=="completed"&&task.status!=="cancelled";
+}
 function jarvisSelectTaskCalendarDate(value){
   jarvisTaskDateFilter=value||"";
   const input=document.getElementById("taskCalendarDate");if(input)input.value=jarvisTaskDateFilter;
@@ -401,7 +405,7 @@ function jarvisRenderTaskCalendar(tasks){
   if(dateInput&&dateInput.value!==jarvisTaskDateFilter)dateInput.value=jarvisTaskDateFilter;
   const days=document.getElementById("taskCalendarDays");if(!days)return;
   days.replaceChildren();
-  const overdue=active.filter(task=>task.due_at&&jarvisDateKey(task.due_at)<today);
+  const overdue=active.filter(task=>jarvisIsTaskOverdue(task));
   const overdueButton=document.createElement("button");overdueButton.type="button";overdueButton.setAttribute("aria-pressed",jarvisTaskDateFilter==="overdue"?"true":"false");
   const overdueTitle=document.createElement("strong");overdueTitle.textContent="已逾期";
   const overdueCount=document.createElement("small");overdueCount.textContent=overdue.length+" 项待处理";
@@ -417,7 +421,7 @@ function jarvisRenderTaskCalendar(tasks){
   const selected=jarvisTaskDateFilter==="overdue"?overdue:jarvisTaskDateFilter?items.filter(task=>task.due_at&&jarvisDateKey(task.due_at)===jarvisTaskDateFilter):[];
   const label=jarvisTaskDateFilter==="overdue"?"已逾期":jarvisTaskDateFilter||"未筛选";
   jarvisText("taskCalendarSelectedCount",jarvisTaskDateFilter?(label+" · "+selected.length+" 项"):"选择日期查看当天任务");
-  const nextSeven=active.filter(task=>task.due_at&&jarvisDateKey(task.due_at)>=today&&jarvisDateKey(task.due_at)<=jarvisDateKey(new Date(Date.now()+7*86400000)));
+  const nextSeven=active.filter(task=>task.due_at&&Date.parse(task.due_at)>=Date.now()&&jarvisDateKey(task.due_at)>=today&&jarvisDateKey(task.due_at)<=jarvisDateKey(new Date(Date.now()+7*86400000)));
   jarvisText("taskCalendarSummary","待处理任务 "+active.length+" 项 · 已逾期 "+overdue.length+" 项 · 未来 7 天到期 "+nextSeven.length+" 项。"+(jarvisTaskDateFilter?" 当前列表已按 "+label+" 筛选。":" 点击日期卡片可筛选任务列表。"));
 }
 function jarvisRenderTasks(tasks) {
@@ -431,7 +435,7 @@ function jarvisRenderTasks(tasks) {
   const query=(document.getElementById("taskSearch")?.value||"").trim().toLocaleLowerCase();
   const filter=document.getElementById("taskFilter")?.value||"all";
   const projectFilter=document.getElementById("taskProjectFilter")?.value||"all";
-  const filteredTasks=tasks.filter(task=>(filter==="all"||task.status===filter)&&(projectFilter==="all"||(projectFilter==="none"?!task.project_id:task.project_id===projectFilter))&&(!jarvisTaskDateFilter||(jarvisTaskDateFilter==="overdue"?(task.due_at&&jarvisDateKey(task.due_at)<jarvisLocalDate()&&task.status!=="completed"&&task.status!=="cancelled"):(task.due_at&&jarvisDateKey(task.due_at)===jarvisTaskDateFilter)))&&(!query||(String(task.title||"")+" "+String(task.description||"")).toLocaleLowerCase().includes(query)));
+  const filteredTasks=tasks.filter(task=>(filter==="all"||task.status===filter)&&(projectFilter==="all"||(projectFilter==="none"?!task.project_id:task.project_id===projectFilter))&&(!jarvisTaskDateFilter||(jarvisTaskDateFilter==="overdue"?jarvisIsTaskOverdue(task):(task.due_at&&jarvisDateKey(task.due_at)===jarvisTaskDateFilter)))&&(!query||(String(task.title||"")+" "+String(task.description||"")).toLocaleLowerCase().includes(query)));
   jarvisText("taskFilterCount","显示 "+filteredTasks.length+" / "+tasks.length+" 项");
   if(!filteredTasks.length){const empty=document.createElement("small");empty.textContent="没有符合条件的任务";root.appendChild(empty);return;}
   const sortedTasks=[...filteredTasks].sort((a,b)=>{
