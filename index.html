@@ -369,7 +369,7 @@ async function jarvisExtractTasks() {
       const create=document.createElement("button");create.textContent="确认并创建任务";create.style.marginTop="6px";
       create.onclick=async()=>{
         create.disabled=true;
-        try {const payload={title:draft.title,description:draft.description,priority:draft.priority};if(draft.due_at)payload.due_at=draft.due_at;
+        try {const payload={title:draft.title,description:draft.description,priority:draft.priority};const projectId=document.getElementById("taskProject").value;if(projectId)payload.project_id=projectId;if(draft.due_at)payload.due_at=draft.due_at;
           await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)});
           item.textContent="已创建："+draft.title;await jarvisLoadWorkspace();
         } catch(error){create.disabled=false;details.textContent="创建失败："+error.message;}
