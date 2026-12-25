@@ -114,9 +114,9 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
         <div style="margin-top:14px"><b>每日工作总结</b><input id="summaryDate" type="date" aria-label="总结日期"><button onclick="jarvisDailySummary()">生成指定日期总结</button><div id="dailySummary" class="account-list" style="white-space:pre-wrap;margin-top:8px">按日期汇总任务进度。</div></div>
         <div style="margin-top:14px"><b>站内提醒</b> <button onclick="jarvisLoadNotifications()">刷新提醒</button><div id="notificationList" class="account-list" style="margin-top:8px">登录后查看任务到期提醒。</div></div>
       </div>
-      <div class="account-panel"><b>个人长期记忆</b><div class="memory-tools"><input id="memorySearch" type="search" placeholder="搜索记忆内容" aria-label="搜索个人记忆" oninput="jarvisFilterMemories()"><select id="memoryCategoryFilter" aria-label="按记忆分类筛选" onchange="jarvisFilterMemories()"><option value="all">全部分类</option></select></div><div id="memoryFilterCount" class="memory-count" aria-live="polite">登录后加载记忆</div><input id="memoryCategoryInput" maxlength="40" placeholder="记忆分类（默认 general）" aria-label="记忆分类"><select id="memoryImportance" aria-label="记忆重要程度"><option value="3">普通重要度</option><option value="4">重要记忆</option><option value="5">核心记忆</option><option value="2">较低重要度</option><option value="1">低重要度</option></select><textarea id="memoryContent" maxlength="8000" placeholder="输入希望贾维斯保存的个人知识或偏好" aria-label="个人长期记忆"></textarea><button onclick="jarvisCreateMemory()">保存记忆</button><div id="memoryList" class="account-list"></div></div>
+      <div class="account-panel"><b>个人长期记忆</b><div class="memory-tools"><input id="memorySearch" type="search" placeholder="搜索记忆内容" aria-label="搜索个人记忆" oninput="jarvisFilterMemories()"><select id="memoryCategoryFilter" aria-label="按记忆分类筛选" onchange="jarvisFilterMemories()"><option value="all">全部分类</option></select></div><div id="memoryFilterCount" class="memory-count" aria-live="polite">登录后加载记忆</div><input id="memoryCategoryInput" maxlength="40" placeholder="记忆分类（默认 general）" aria-label="记忆分类"><select id="memoryProject" aria-label="关联项目"><option value="">不关联项目</option></select><select id="memoryImportance" aria-label="记忆重要程度"><option value="3">普通重要度</option><option value="4">重要记忆</option><option value="5">核心记忆</option><option value="2">较低重要度</option><option value="1">低重要度</option></select><textarea id="memoryContent" maxlength="8000" placeholder="输入希望贾维斯保存的个人知识或偏好" aria-label="个人长期记忆"></textarea><button onclick="jarvisCreateMemory()">保存记忆</button><div id="memoryList" class="account-list"></div></div>
     </div>
-    <div class="account-grid"><div class="account-panel"><b>任务中心 · 智能提取</b><textarea id="taskExtractText" maxlength="5000" placeholder="粘贴想法或对话，贾维斯将识别待办事项（仅生成草稿）" aria-label="任务提取文本"></textarea><button onclick="jarvisExtractTasks()">识别任务草稿</button><div id="taskDrafts" class="account-list" style="margin-top:8px"></div><input id="taskTitle" maxlength="200" placeholder="任务标题" aria-label="任务标题"><input id="taskDue" type="datetime-local" aria-label="任务截止时间（可选）"><button onclick="jarvisCreateTask()">添加任务</button><div class="task-overview" id="taskOverview" aria-live="polite"><div class="task-overview-head"><b>任务态势</b><span id="taskProgressLabel">登录后同步</span></div><div class="task-progress"><span id="taskProgressBar"></span></div><div class="task-stats"><div><strong id="taskTotal">—</strong><small>全部任务</small></div><div><strong id="taskPending">—</strong><small>待处理</small></div><div><strong id="taskActive">—</strong><small>进行中</small></div><div><strong id="taskCompleted">—</strong><small>已完成</small></div></div></div><div class="task-tools"><input id="taskSearch" type="search" placeholder="搜索任务标题或说明" aria-label="搜索任务" oninput="jarvisFilterTasks()"><select id="taskFilter" aria-label="按状态筛选任务" onchange="jarvisFilterTasks()"><option value="all">全部状态</option><option value="todo">待处理</option><option value="in_progress">进行中</option><option value="completed">已完成</option><option value="cancelled">已取消</option></select><span id="taskFilterCount" aria-live="polite">显示全部任务</span></div><div id="taskList" class="account-list"></div></div></div>
+    <div class="account-grid"><div class="account-panel"><b>任务中心 · 智能提取</b><textarea id="taskExtractText" maxlength="5000" placeholder="粘贴想法或对话，贾维斯将识别待办事项（仅生成草稿）" aria-label="任务提取文本"></textarea><button onclick="jarvisExtractTasks()">识别任务草稿</button><div id="taskDrafts" class="account-list" style="margin-top:8px"></div><input id="taskTitle" maxlength="200" placeholder="任务标题" aria-label="任务标题"><input id="taskDue" type="datetime-local" aria-label="任务截止时间（可选）"><select id="taskProject" aria-label="任务所属项目"><option value="">不关联项目</option></select><button onclick="jarvisCreateTask()">添加任务</button><div class="task-overview" id="taskOverview" aria-live="polite"><div class="task-overview-head"><b>任务态势</b><span id="taskProgressLabel">登录后同步</span></div><div class="task-progress"><span id="taskProgressBar"></span></div><div class="task-stats"><div><strong id="taskTotal">—</strong><small>全部任务</small></div><div><strong id="taskPending">—</strong><small>待处理</small></div><div><strong id="taskActive">—</strong><small>进行中</small></div><div><strong id="taskCompleted">—</strong><small>已完成</small></div></div></div><div class="task-tools"><input id="taskSearch" type="search" placeholder="搜索任务标题或说明" aria-label="搜索任务" oninput="jarvisFilterTasks()"><select id="taskFilter" aria-label="按状态筛选任务" onchange="jarvisFilterTasks()"><option value="all">全部状态</option><option value="todo">待处理</option><option value="in_progress">进行中</option><option value="completed">已完成</option><option value="cancelled">已取消</option></select><span id="taskFilterCount" aria-live="polite">显示全部任务</span></div><div id="taskList" class="account-list"></div></div></div>
   </section>
   <section class="panel" id="assistant-chat">
     <div class="section-head"><div><div class="eyebrow">VOICE & LANGUAGE INTERFACE</div><h3>贾维斯 · 智能对话</h3></div><small>语音交互 / 文件输入</small></div>
@@ -193,6 +193,7 @@ async function jarvisLoadWorkspace() {
   if(!jarvisToken) return;
   try {
     const [projects,memories,tasks]=await Promise.all([jarvisRequest("/projects"),jarvisRequest("/memory"),jarvisRequest("/tasks")]);
+    jarvisProjectItems=Array.isArray(projects.items)?projects.items:[];jarvisRenderProjectSelectors();
     jarvisAddList("projectList",projects.items,p=>p.name+" — "+(p.description||"无说明"),{label:"归档",run:async p=>{await jarvisRequest("/projects/"+p.id,{method:"DELETE"});await jarvisLoadWorkspace();}});
     jarvisRenderMemories(memories.items);
     jarvisRenderTaskOverview(tasks.items);
@@ -201,6 +202,10 @@ async function jarvisLoadWorkspace() {
   } catch(error) { jarvisText("accountStatus","工作空间加载失败："+error.message); }
 }
 let jarvisMemoryItems=[];
+let jarvisProjectItems=[];
+function jarvisRenderProjectSelectors(){
+  ["memoryProject","taskProject"].forEach(id=>{const select=document.getElementById(id);if(!select)return;const current=select.value;select.replaceChildren();const none=document.createElement("option");none.value="";none.textContent="不关联项目";select.appendChild(none);jarvisProjectItems.forEach(project=>{const option=document.createElement("option");option.value=project.id;option.textContent=project.name;select.appendChild(option);});select.value=jarvisProjectItems.some(project=>project.id===current)?current:"";});
+}
 function jarvisFilterMemories(){jarvisRenderMemories(jarvisMemoryItems);}
 function jarvisEditMemory(memory,row){
   row.replaceChildren();
@@ -209,11 +214,12 @@ function jarvisEditMemory(memory,row){
   [["1","低重要度"],["2","较低重要度"],["3","普通重要度"],["4","重要记忆"],["5","核心记忆"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;importance.appendChild(option);});
   importance.value=String(memory.importance||3);
   const content=document.createElement("textarea");content.maxLength=8000;content.value=memory.content||"";content.setAttribute("aria-label","编辑记忆内容");
+  const project=document.createElement("select");project.setAttribute("aria-label","记忆关联项目");const none=document.createElement("option");none.value="";none.textContent="不关联项目";project.appendChild(none);jarvisProjectItems.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name;project.appendChild(option);});project.value=memory.project_id||"";
   const save=document.createElement("button");save.type="button";save.textContent="保存修改";
   const cancel=document.createElement("button");cancel.type="button";cancel.textContent="取消";cancel.style.marginLeft="6px";
   cancel.onclick=()=>jarvisRenderMemories(jarvisMemoryItems);
-  save.onclick=async()=>{const nextContent=content.value.trim(),nextCategory=category.value.trim();if(!nextContent||!nextCategory){jarvisText("accountStatus","记忆内容和分类不能为空。");return;}save.disabled=true;try{await jarvisRequest("/memory/"+memory.id,{method:"PATCH",body:JSON.stringify({content:nextContent,category:nextCategory,importance:Number(importance.value)})});await jarvisLoadWorkspace();}catch(error){save.disabled=false;jarvisText("accountStatus","修改记忆失败："+error.message);}};
-  row.append(category,importance,content,save,cancel);
+  save.onclick=async()=>{const nextContent=content.value.trim(),nextCategory=category.value.trim();if(!nextContent||!nextCategory){jarvisText("accountStatus","记忆内容和分类不能为空。");return;}save.disabled=true;try{await jarvisRequest("/memory/"+memory.id,{method:"PATCH",body:JSON.stringify({content:nextContent,category:nextCategory,importance:Number(importance.value),project_id:project.value||null})});await jarvisLoadWorkspace();}catch(error){save.disabled=false;jarvisText("accountStatus","修改记忆失败："+error.message);}};
+  row.append(category,importance,project,content,save,cancel);
 }
 
 function jarvisRenderMemories(items){
@@ -237,7 +243,9 @@ function jarvisRenderMemories(items){
   if(!filtered.length){const empty=document.createElement("small");empty.textContent=jarvisMemoryItems.length?"没有符合条件的记忆":"暂无记忆";root.appendChild(empty);return;}
   filtered.forEach(memory=>{
     const row=document.createElement("div");row.className="account-item";
-    const label=document.createElement("span");label.textContent=(memory.category||"general")+" · "+(["","低","较低","普通","重要","核心"][Number(memory.importance)||3]||"普通")+" · "+(memory.content||"");row.appendChild(label);
+    const label=document.createElement("span");label.textContent=(memory.category||"general")+" · "+(["","低","较低","普通","重要","核心"][Number(memory.importance)||3]||"普通")+" · "+(memory.content||"");const projectName=jarvisProjectItems.find(item=>item.id===memory.project_id)?.name;
+    if(projectName) label.textContent+=" · 项目："+projectName;
+    row.appendChild(label);
     const edit=document.createElement("button");edit.type="button";edit.textContent="编辑";edit.setAttribute("aria-label","编辑记忆："+String(memory.content||"").slice(0,40));edit.style.marginLeft="8px";edit.style.padding="6px 9px";edit.onclick=()=>jarvisEditMemory(memory,row);
     const button=document.createElement("button");button.type="button";button.textContent="删除";button.setAttribute("aria-label","删除记忆："+String(memory.content||"").slice(0,40));button.style.marginLeft="6px";button.style.padding="6px 9px";
     button.onclick=async()=>{button.disabled=true;try{await jarvisRequest("/memory/"+memory.id,{method:"DELETE"});await jarvisLoadWorkspace();}catch(error){button.disabled=false;jarvisText("accountStatus","删除记忆失败："+error.message);}};
@@ -272,8 +280,9 @@ function jarvisRenderTasks(tasks) {
   sortedTasks.forEach(task=>{
     const row=document.createElement("div");row.className="account-item";
     const label=document.createElement("span");
+    const projectName=jarvisProjectItems.find(item=>item.id===task.project_id)?.name;
     const due=task.due_at?" · 截止 "+new Date(task.due_at).toLocaleString():"";
-    label.textContent=task.title+" · "+(labels[task.status]||task.status)+" · "+(priorities[task.priority]||task.priority)+due;
+    label.textContent=task.title+" · "+(labels[task.status]||task.status)+" · "+(priorities[task.priority]||task.priority)+(projectName?" · 项目："+projectName:"")+due;
     row.appendChild(label);
     const next=task.status==="todo"?"in_progress":task.status==="in_progress"?"completed":task.status==="completed"?"todo":null;
     if(next){
@@ -322,7 +331,7 @@ async function jarvisCreateProject() {
   catch(error){jarvisText("accountStatus","创建项目失败："+error.message);}
 }
 async function jarvisCreateMemory() {
-  try { const content=document.getElementById("memoryContent").value.trim(); const category=document.getElementById("memoryCategoryInput").value.trim()||"general"; const importance=Number(document.getElementById("memoryImportance").value||3); if(!content){jarvisText("accountStatus","请先填写记忆内容。");return;} await jarvisRequest("/memory",{method:"POST",body:JSON.stringify({content,category,importance})}); document.getElementById("memoryContent").value="";document.getElementById("memoryCategoryInput").value="";document.getElementById("memoryImportance").value="3";await jarvisLoadWorkspace(); }
+  try { const content=document.getElementById("memoryContent").value.trim(); const category=document.getElementById("memoryCategoryInput").value.trim()||"general"; const importance=Number(document.getElementById("memoryImportance").value||3); const projectId=document.getElementById("memoryProject").value; if(!content){jarvisText("accountStatus","请先填写记忆内容。");return;} await jarvisRequest("/memory",{method:"POST",body:JSON.stringify({content,category,importance,...(projectId?{project_id:projectId}:{})})}); document.getElementById("memoryContent").value="";document.getElementById("memoryCategoryInput").value="";document.getElementById("memoryImportance").value="3";document.getElementById("memoryProject").value="";await jarvisLoadWorkspace(); }
   catch(error){jarvisText("accountStatus","保存记忆失败："+error.message);}
 }
 function jarvisLocalDate() { const now=new Date(); return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10); }
@@ -370,7 +379,7 @@ async function jarvisExtractTasks() {
   } catch(error){root.replaceChildren();const message=document.createElement("small");message.textContent="识别失败："+error.message;root.appendChild(message);}
 }
 async function jarvisCreateTask() {
-  try { const title=document.getElementById("taskTitle").value.trim(); const due=document.getElementById("taskDue").value; const payload={title}; if(due) payload.due_at=new Date(due).toISOString(); await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)}); document.getElementById("taskTitle").value="";document.getElementById("taskDue").value="";await jarvisLoadWorkspace(); }
+  try { const title=document.getElementById("taskTitle").value.trim(); const due=document.getElementById("taskDue").value; const payload={title}; const projectId=document.getElementById("taskProject").value;if(projectId)payload.project_id=projectId;if(due) payload.due_at=new Date(due).toISOString(); await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)}); document.getElementById("taskTitle").value="";document.getElementById("taskDue").value="";document.getElementById("taskProject").value="";await jarvisLoadWorkspace(); }
   catch(error){jarvisText("accountStatus","创建任务失败："+error.message);}
 }
 document.getElementById("summaryDate").value=jarvisLocalDate();
