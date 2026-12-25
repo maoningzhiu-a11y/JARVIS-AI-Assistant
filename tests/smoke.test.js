@@ -60,3 +60,11 @@ test("text file import is local-first and bounded before explicit send",()=>{
   assert.match(html,/content\.slice\(0,12000\)/);
   assert.match(html,/请检查输入框，确认后再发送给 AI/);
 });
+
+test("health check reports actual API reachability rather than static deployment claims",()=>{
+  assert.match(html,/async function jarvisCheckHealth\(\)/);
+  assert.match(html,/JARVIS_BASE\+"\/health"/);
+  assert.match(html,/id="cloudStatus"/);
+  assert.match(html,/id="aiStatus"/);
+  assert.match(html,/id="computerStatus"/);
+});
