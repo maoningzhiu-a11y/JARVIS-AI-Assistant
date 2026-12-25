@@ -104,6 +104,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
   <section class="account" id="workspace">
     <div class="section-head"><div><div class="eyebrow">PERSONAL WORKSPACE</div><h3>个人工作空间</h3></div><small>登录后管理你的专属数据</small></div>
     <div id="accountStatus"><small>尚未登录。登录后可同步管理自己的项目、记忆和任务。</small></div>
+    <div class="account-actions" style="margin-top:10px"><button type="button" id="exportBackupButton" onclick="jarvisExportBackup()">导出个人数据备份</button><small id="backupStatus" aria-live="polite">仅导出当前账户的项目、记忆和任务；文件保存在你的设备上。</small></div>
     <div class="account-grid">
       <div class="account-panel"><b>账户登录</b><input id="accountUsername" autocomplete="username" placeholder="用户名（3–32位）" aria-label="用户名"><input id="accountPassword" type="password" autocomplete="current-password" placeholder="密码" aria-label="密码"><div class="account-actions"><button onclick="jarvisLogin()">登录</button><button onclick="jarvisLogout()">退出登录</button></div><small>目前注册入口关闭，账户注册服务尚未开放。</small></div>
       <div class="account-panel"><b>我的项目</b><input id="projectName" maxlength="80" placeholder="新项目名称" aria-label="新项目名称"><input id="projectDescription" maxlength="2000" placeholder="项目说明（可选）" aria-label="项目说明"><button onclick="jarvisCreateProject()">创建项目</button><div id="projectList" class="account-list"></div></div>
@@ -188,6 +189,44 @@ async function jarvisLogout() {
   jarvisClearChat();
   ["projectList","memoryList","taskList"].forEach(id=>document.getElementById(id).replaceChildren());
   jarvisText("accountStatus","已退出登录。");
+}
+async function jarvisExportBackup() {
+  const button=document.getElementById("exportBackupButton");
+  const status=document.getElementById("backupStatus");
+  if(!jarvisToken){jarvisText("backupStatus","请先登录，再导出个人数据。");return;}
+  if(button)button.disabled=true;
+  jarvisText("backupStatus","正在从账户安全读取数据……");
+  try {
+    const [projects,memories,tasks]=await Promise.all([
+      jarvisRequest("/projects"),jarvisRequest("/memory"),jarvisRequest("/tasks")
+    ]);
+    const payload={
+      format:"jarvis-personal-backup",
+      version:1,
+      exported_at:new Date().toISOString(),
+      data:{
+        projects:Array.isArray(projects.items)?projects.items:[],
+        memories:Array.isArray(memories.items)?memories.items:[],
+        tasks:Array.isArray(tasks.items)?tasks.items:[]
+      }
+    };
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="jarvis-backup-"+jarvisLocalDate()+".json";
+    link.style.display="none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const counts=payload.data;
+    jarvisText("backupStatus","备份已生成：项目 "+counts.projects.length+" 个、记忆 "+counts.memories.length+" 条、任务 "+counts.tasks.length+" 项。请妥善保管文件。");
+  } catch(error) {
+    jarvisText("backupStatus","备份失败："+error.message);
+  } finally {
+    if(button)button.disabled=false;
+  }
 }
 async function jarvisLoadWorkspace() {
   if(!jarvisToken) return;
