@@ -80,3 +80,32 @@ test("invalid read payloads are rejected",async()=>{
   const req=new Request("https://api.example/notifications/123e4567-e89b-42d3-a456-426614174000",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({read:false,admin:true})});
   assert.equal((await handleNotifications(req,{DB:db},new URL(req.url),user,headers)).status,400);
 });
+
+
+test("scheduler creates a single reminder 15 minutes before a task is due",async()=>{
+  const notifications=[];
+  const db={
+    prepare(sql){
+      let args=[];
+      return {
+        bind(...values){args=values;return this;},
+        async all(){
+          assert.match(sql,/datetime\(t\.due_at\) <= datetime\(\?, '\+15 minutes'\)/);
+          return {results:[{id:"task-upcoming",task_id:"task-upcoming",user_id:user.id,title:"Review document",due_at:"2026-12-25T10:15:00.000Z"}]};
+        },
+        async run(){
+          const [id,userId,taskId,title,message,scheduledFor]=args;
+          if(notifications.some(n=>n.task_id===taskId&&n.scheduled_for===scheduledFor)) return {meta:{changes:0}};
+          notifications.push({id,user_id:userId,task_id:taskId,kind:"task_due",title,message,scheduled_for:scheduledFor});
+          return {meta:{changes:1}};
+        }
+      };
+    },
+    notifications
+  };
+  const {createUpcomingTaskNotifications}=await import("../src/notifications.mjs");
+  const result=await createUpcomingTaskNotifications({DB:db},"2026-12-25T10:00:00.000Z");
+  assert.equal(result.created,1);
+  assert.equal(notifications[0].title,"任务即将到期：Review document");
+  assert.equal(notifications[0].scheduled_for,"2026-12-25T10:00:00.000Z");
+});
