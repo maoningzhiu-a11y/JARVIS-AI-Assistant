@@ -275,6 +275,16 @@ test("memory library shows category counts and category chips only filter the cu
   assert.ok(html.includes('保存记忆后，这里会显示分类数量。'));
 });
 
+test("task workspace can filter by priority together with existing status, project, date and text filters",()=>{
+  assert.ok(html.includes('id="taskPriorityFilter"'));
+  assert.ok(html.includes('aria-label="按优先级筛选任务"'));
+  for(const value of ["urgent","high","normal","low"])assert.ok(html.includes('<option value="'+value+'">'));
+  assert.ok(html.includes('const priorityFilter=document.getElementById("taskPriorityFilter")?.value||"all"'));
+  assert.ok(html.includes('(priorityFilter==="all"||(task.priority||"normal")===priorityFilter)'));
+  assert.ok(html.includes('onchange="jarvisFilterTasks()"'));
+  assert.ok(html.includes('@media(max-width:760px){.task-tools{grid-template-columns:1fr 1fr}'));
+});
+
 test("task calendar groups overdue and next-seven-day due tasks and filters without mutating records",()=>{
   assert.ok(html.includes('id="taskCalendarDate"'));
   assert.ok(html.includes('id="taskCalendarDays"'));
