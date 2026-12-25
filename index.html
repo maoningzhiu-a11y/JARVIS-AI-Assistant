@@ -505,7 +505,8 @@ function jarvisRenderTaskOverview(tasks) {
   const bar=document.getElementById("taskProgressBar");
   if(bar) bar.style.width=percent+"%";
 }
-let jarvisNotificationItems=[];\nlet jarvisNotificationTimezone="UTC";
+let jarvisNotificationItems=[];
+let jarvisNotificationTimezone="UTC";
 let jarvisNotificationFilter="all";
 function jarvisSetNotificationFilter(filter){
   if(!["all","unread","read"].includes(filter))return;
