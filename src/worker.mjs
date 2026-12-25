@@ -7,6 +7,7 @@ const DEFAULT_ORIGINS = [
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_TOTAL_CHARS = 12000;
+const MAX_REQUEST_BYTES = 20000;
 
 function allowedOrigins(env) {
   if (typeof env.ALLOWED_ORIGINS === "string" && env.ALLOWED_ORIGINS.trim()) {
@@ -82,9 +83,11 @@ export default {
 
     let body;
     try {
-      const length = Number(request.headers.get("Content-Length") || 0);
-      if (length > 20000) return json({ success: false, error: "请求内容过大。" }, 413, headers);
-      body = await request.json();
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+        return json({ success: false, error: "请求内容过大。" }, 413, headers);
+      }
+      body = JSON.parse(rawBody);
     } catch {
       return json({ success: false, error: "请求必须是有效的 JSON。" }, 400, headers);
     }
