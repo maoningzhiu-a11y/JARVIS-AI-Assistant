@@ -333,3 +333,9 @@ test("worker exposes authenticated notification preference API and scheduler rea
   assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS jarvis_notification_preferences"));
   assert.ok(migration.includes("CHECK (reminder_lead_minutes IN (5,15,30,60))"));
 });
+
+test("notification center offers a bulk mark-as-read action scoped to the signed-in user",()=>{
+  assert.ok(html.includes('onclick="jarvisMarkAllNotificationsRead()"'));
+  assert.ok(html.includes('function jarvisMarkAllNotificationsRead()'));
+  assert.ok(html.includes('jarvisRequest("/notifications",{method:"PATCH",body:JSON.stringify({read:true})})'));
+});
