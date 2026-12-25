@@ -73,15 +73,83 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
 function greet(){
 document.getElementById('status').innerText='贾维斯：我在这里，随时为你服务。';
 }
-function send(){
-let input=document.getElementById('question');
-let value=input.value.trim();
-if(!value)return;
-let chat=document.getElementById('chat');
-chat.innerHTML+='<div class="msg">你：'+safe(value)+'</div>';
-chat.innerHTML+='<div class="msg">贾维斯：我已收到指令。目前为界面原型，AI 大脑将在下一阶段连接。</div>';
-input.value='';
-chat.scrollTop=chat.scrollHeight;
+
+const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
+
+let jarvisMessages = [];
+let jarvisSending = false;
+
+async function send() {
+  const input = document.getElementById("question");
+  const chat = document.getElementById("chat");
+  const value = input.value.trim();
+
+  if (!value || jarvisSending) return;
+
+  jarvisSending = true;
+  input.disabled = true;
+
+  function addMessage(text) {
+    const div = document.createElement("div");
+    div.className = "msg";
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  addMessage("你：" + value);
+  input.value = "";
+
+  jarvisMessages.push({
+    role: "user",
+    content: value
+  });
+
+  addMessage("贾维斯：正在思考，请稍候……");
+
+  const loading = chat.lastElementChild;
+
+  try {
+    const response = await fetch(JARVIS_API, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        messages: jarvisMessages.slice(-12)
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success || !data.reply) {
+      throw new Error(data.detail || data.error || "AI连接失败");
+    }
+
+    loading.textContent = "贾维斯：" + data.reply;
+
+    jarvisMessages.push({
+      role: "assistant",
+      content: data.reply
+    });
+
+    document.getElementById("status").innerText =
+      "贾维斯：AI 已连接，正在为你服务。";
+
+  } catch (error) {
+    jarvisMessages.pop();
+    loading.textContent =
+      "贾维斯：连接暂时失败，请稍后重试。错误：" +
+      error.message;
+
+  } finally {
+    jarvisSending = false;
+    input.disabled = false;
+    input.focus();
+    chat.scrollTop = chat.scrollHeight;
+  }
+}
+
 }
 function safe(s){
 return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
