@@ -309,3 +309,26 @@ test("notification center filters read states, summarizes counts and locates lin
   assert.ok(html.includes('标记已读只更新提醒状态，不会改变关联任务'));
   assert.ok(html.includes('jarvisRequest("/notifications?limit=100")'));
 });
+
+\ntest("notification preferences UI supports enablement, lead time, IANA timezone and explicit save",()=>{
+  assert.ok(html.includes('id="remindersEnabled"'));
+  assert.ok(html.includes('id="reminderLeadMinutes"'));
+  for(const value of ["5","15","30","60"])assert.ok(html.includes('value="'+value+'"'));
+  assert.ok(html.includes('id="reminderTimezone"'));
+  assert.ok(html.includes('function jarvisLoadNotificationPreferences()'));
+  assert.ok(html.includes('function jarvisSaveNotificationPreferences()'));
+  assert.ok(html.includes('jarvisRequest("/notification-preferences",{method:"PATCH"'));
+  assert.ok(html.includes('当前为站内提醒，不是 Android 系统推送'));
+  assert.ok(html.includes('timeZone:jarvisNotificationTimezone'));
+});
+test("worker exposes authenticated notification preference API and scheduler reads per-user settings",()=>{
+  assert.ok(readFileSync(new URL("../src/worker.mjs",import.meta.url),"utf8").includes('url.pathname === "/notification-preferences"'));
+  const notifications=readFileSync(new URL("../src/notifications.mjs",import.meta.url),"utf8");
+  assert.ok(notifications.includes("export async function handleNotificationPreferences"));
+  assert.ok(notifications.includes("reminder_lead_minutes"));
+  assert.ok(notifications.includes("COALESCE(p.reminders_enabled,1)=1"));
+  assert.ok(notifications.includes("validTimezone(payload.timezone)"));
+  const migration=readFileSync(new URL("../migrations/0003_notification_preferences.sql",import.meta.url),"utf8");
+  assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS jarvis_notification_preferences"));
+  assert.ok(migration.includes("CHECK (reminder_lead_minutes IN (5,15,30,60))"));
+});
