@@ -195,7 +195,7 @@ async function jarvisDailySummary() {
   try {
     const date=document.getElementById("summaryDate").value||jarvisLocalDate();
     jarvisText("dailySummary","正在汇总指定日期的任务……");
-    const result=await jarvisRequest("/assistant/daily-summary",{method:"POST",body:JSON.stringify({date})});
+    const result=await jarvisRequest("/assistant/daily-summary",{method:"POST",body:JSON.stringify({date,timezoneOffsetMinutes:new Date().getTimezoneOffset()})});
     jarvisText("dailySummary",result.summary);
   } catch(error) { jarvisText("dailySummary","总结生成失败："+error.message); }
 }
