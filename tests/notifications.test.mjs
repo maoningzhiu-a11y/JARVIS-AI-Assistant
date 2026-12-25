@@ -110,3 +110,18 @@ test("scheduler creates a single reminder 15 minutes before a task is due",async
   assert.equal(notifications[0].title,"任务即将到期：Review document");
   assert.equal(notifications[0].scheduled_for,"2026-12-25T10:00:00.000Z");
 });
+
+test("user can mark all their own unread notifications as read",async()=>{
+  const db=makeDB();
+  db.notifications.push(
+    {id:"n-own",user_id:user.id,title:"My reminder",read_at:null},
+    {id:"n-other",user_id:"user-2",title:"Other reminder",read_at:null}
+  );
+  const req=new Request("https://api.example/notifications",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({read:true})});
+  const response=await handleNotifications(req,{DB:db},new URL(req.url),user,headers);
+  const data=await response.json();
+  assert.equal(response.status,200);
+  assert.equal(data.updated,1);
+  assert.ok(db.notifications[0].read_at);
+  assert.equal(db.notifications[1].read_at,null);
+});
