@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const sql = await readFile(new URL("../migrations/0001_init.sql", import.meta.url), "utf8");
+const notificationsSql = await readFile(new URL("../migrations/0002_notifications.sql", import.meta.url), "utf8");
 
 test("D1 migration defines isolated user-owned records", () => {
   for (const table of [
@@ -32,3 +33,5 @@ test("project records are user-created with no seeded business data", () => {
   assert.match(sql, /UNIQUE\(user_id, name\)/);
   assert.doesNotMatch(sql, /INSERT INTO/i);
 });
+
+test("notification migration creates private inbox and idempotency indexes", () => {\n  assert.match(notificationsSql, /CREATE TABLE IF NOT EXISTS jarvis_notifications/);\n  assert.match(notificationsSql, /user_id TEXT NOT NULL REFERENCES jarvis_users\\(id\\) ON DELETE CASCADE/);\n  assert.match(notificationsSql, /idx_notifications_task_due_once/);\n  assert.match(notificationsSql, /idx_notifications_user_unread/);\n});\n
