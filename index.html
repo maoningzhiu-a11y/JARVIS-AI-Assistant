@@ -558,7 +558,8 @@ async function jarvisLoadNotificationPreferences(){
     document.getElementById("remindersEnabled").checked=p.reminders_enabled!==false;
     document.getElementById("reminderLeadMinutes").value=String(p.reminder_lead_minutes||15);
     const browserZone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
-    jarvisNotificationTimezone=p.exists?p.timezone:browserZone;\n    document.getElementById("reminderTimezone").value=jarvisNotificationTimezone;
+    jarvisNotificationTimezone=p.exists?p.timezone:browserZone;
+    document.getElementById("reminderTimezone").value=jarvisNotificationTimezone;
     if(state)state.textContent=p.exists?"已加载账户设置":"尚未保存，当前显示设备时区";
   }catch(error){if(state)state.textContent="读取失败："+error.message;}
 }
