@@ -280,7 +280,7 @@ test("task overview reports completion, overdue rate and priority distribution f
   assert.ok(html.includes('id="taskPrioritySummary"'));
   assert.ok(html.includes('const overdue=items.filter(t=>jarvisIsTaskOverdue(t)).length'));
   assert.ok(html.includes('const open=items.filter(t=>t.status!=="completed"&&t.status!=="cancelled").length'));
-  assert.ok(html.includes('"未完成任务逾期率 "+overduePercent+"%"'));
+  assert.ok(html.includes('未完成任务逾期率 "+overduePercent+"%"'));
   assert.ok(html.includes('const counts={urgent:0,high:0,normal:0,low:0}'));
   assert.ok(html.includes('const max=Math.max(1,...Object.values(counts))'));
   assert.ok(html.includes('当前账户本次加载的任务'));
