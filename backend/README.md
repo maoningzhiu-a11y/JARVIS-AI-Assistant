@@ -6,9 +6,13 @@ This directory contains the source for the JARVIS chat API.
 - `GET /health` — health check
 - `POST /chat` — Cloudflare Workers AI chat completion
 - `OPTIONS /chat` — browser CORS preflight
+- `GET /notifications` — list the signed-in user's in-app reminders
+- `PATCH /notifications/:id` — mark one of the user's reminders as read
+
+The Worker also runs a scheduled check every 15 minutes. It creates one in-app notification when an unfinished task reaches its due time. Notifications are private to the owning account and duplicate reminders are prevented by a unique database index. This is an in-app inbox only; Android push delivery is not implemented.
 
 ## Configuration
-The Worker requires the Cloudflare Workers AI binding named `AI`. The default model is configured by `JARVIS_MODEL`; override it in Worker variables if that model is unavailable in your account or region.
+The Worker requires the Cloudflare Workers AI binding named `AI` and a Cloudflare D1 binding named `DB` for accounts, tasks, and notifications. Apply `migrations/0001_init.sql` followed by `migrations/0002_notifications.sql` to the intended D1 database before enabling account and reminder features. The default model is configured by `JARVIS_MODEL`; override it in Worker variables if that model is unavailable in your account or region.
 
 Set `ALLOWED_ORIGINS` to a comma-separated list of exact browser origins. Do not use a wildcard for a credentialed or private assistant.
 
@@ -23,7 +27,7 @@ Before deploying, verify the Worker name and account in Wrangler. This config ta
 
 ## Local tests
 ```sh
-node --test tests/smoke.test.js tests/worker.test.mjs
+node --test tests/smoke.test.js tests/worker.test.mjs tests/notifications.test.mjs
 ```
 
-The current API validates message count and size, accepts only user/assistant messages, enforces an exact CORS allowlist, and does not expose internal model errors to browsers. It does not yet provide user login, per-user memory, durable rate limiting, or execution approvals.
+The current API validates message count and size, accepts only user/assistant messages, enforces an exact CORS allowlist, and does not expose internal model errors to browsers. The reminder scheduler needs the D1 `DB` binding and both migrations applied. Without D1 it safely skips scheduled reminder work. Android push notifications, email/SMS delivery, user-configurable reminder times, durable rate limiting, and external execution approvals are not implemented.
