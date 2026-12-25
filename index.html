@@ -356,7 +356,7 @@ async function jarvisReadTextFile(event) {
   try {
     const content=await file.text();
     if(content.includes(String.fromCharCode(0))) throw new Error("文件包含二进制内容。");
-    if(/\\.json$/i.test(file.name)) JSON.parse(content);
+    if(/\.json$/i.test(file.name)) JSON.parse(content);
     const excerpt=content.slice(0,12000);
     document.getElementById("question").value="请分析以下文件，提炼重点并提出建议。文件名："+file.name+"\n文件内容：\n"+excerpt+(content.length>excerpt.length?"\n（已截取前 12000 个字符）":"");
     jarvisText("fileStatus","已在本机读取 "+file.name+"。请检查输入框，确认后再发送给 AI。");
