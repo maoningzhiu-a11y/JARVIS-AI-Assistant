@@ -56,6 +56,12 @@ main{max-width:1440px;margin:auto;padding:24px clamp(14px,3vw,38px) 60px}
 .status-list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.status-row{padding:13px;border:1px solid #1b4661;border-radius:10px;background:#061628;font-size:12px;color:#9abbd0}.status-row strong{display:block;color:#dff8ff;margin-top:7px;font-size:13px}
 .lab{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}.lab-visual{min-height:190px;display:grid;place-items:center;background:radial-gradient(circle,#0d456b,#06172a 65%);border:1px solid #235a79;border-radius:12px;position:relative;overflow:hidden}.lab-visual:before{content:"";width:130px;height:130px;border-radius:50%;border:1px solid #55e6ff;box-shadow:0 0 35px #16a7df66,inset 0 0 25px #16a7df66;transform:rotateX(65deg);position:absolute}.lab-ring{width:105px;height:105px;border:2px dashed #45cfff;border-radius:50%;animation:spin 18s linear infinite;display:grid;place-items:center;color:#aef4ff;text-shadow:0 0 12px #45cfff}
 footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding:28px 12px}
+
+.quick-command{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.quick-command button{font-size:11px;min-height:38px;padding:8px 12px;background:rgba(7,49,75,.75);border-color:#286d91;color:#aeefff}
+.quick-command button:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.clock-label{font-variant-numeric:tabular-nums;letter-spacing:1.5px;color:#9deeff}
+
 @media(max-width:800px){.hero{grid-template-columns:1fr}.core-panel{min-height:230px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,1fr)}.chat-layout{grid-template-columns:1fr}}
 @media(max-width:560px){header{height:60px}.header-right .header-extra{display:none}main{padding-top:14px}.hero-copy{padding:22px}.hero h2{font-size:30px}.core-panel{min-height:210px}.grid{grid-template-columns:1fr 1fr;gap:9px}.card{padding:13px;min-height:105px}.card b{font-size:12px}.card p{font-size:10px}.account{padding:13px}.account-grid,.lab{grid-template-columns:1fr}.panel{padding:14px}.metrics{gap:8px}.metric{padding:11px}.metric strong{font-size:16px}.status-list{grid-template-columns:1fr 1fr}}
 </style>
@@ -63,7 +69,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
 <body>
 <header>
   <div class="brand"><div class="brand-mark">J</div><div><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI COMMAND SYSTEM</div></div></div>
-  <div class="header-right"><span><i class="live-dot"></i>系统在线</span><span class="header-extra">SECURE CONNECTION · v0.2</span><button id="installAppButton" hidden onclick="jarvisInstallApp()">安装到设备</button></div>
+  <div class="header-right"><span><i class="live-dot"></i>系统在线</span><span class="header-extra" id="systemClock">--:--:--</span><span class="header-extra">SECURE CONNECTION · v0.3</span><button id="installAppButton" hidden onclick="jarvisInstallApp()">安装到设备</button></div>
 </header>
 <main>
   <section class="hero" id="home">
@@ -114,7 +120,8 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
   </section>
   <section class="panel" id="assistant-chat">
     <div class="section-head"><div><div class="eyebrow">VOICE & LANGUAGE INTERFACE</div><h3>贾维斯 · 智能对话</h3></div><small>语音交互 / 文件输入</small></div>
-    <div class="chat-layout"><div><div class="chat" id="chat"><div class="msg">JARVIS：系统界面已就绪。主人，我随时待命。</div></div><input id="question" placeholder="输入你想对贾维斯说的话..." aria-label="对话输入框"><input id="jarvisFileInput" type="file" accept=".txt,.md,.csv,.json" hidden onchange="jarvisReadTextFile(event)"><div id="fileStatus" class="account-list">支持 TXT、MD、CSV、JSON，最大 256 KB。</div><div class="chat-tools"><button onclick="document.getElementById('jarvisFileInput').click()">＋ 导入文件</button><button onclick="send()">发送指令</button><button onclick="voice()">🎙 语音输入</button><button onclick="jarvisClearChat()">清空对话</button><button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button><button onclick="jarvisStopSpeech()">停止播报</button></div></div><div class="account-panel"><b>交互状态</b><p style="font-size:12px;color:#8baec7;line-height:1.8">语音输入与播报由设备浏览器能力支持。发送前可检查文件内容，AI不会自动执行文件中的指令。</p><div class="status-row">VOICE INPUT<strong>READY</strong></div><div class="status-row" style="margin-top:8px">FILE READER<strong>LOCAL PREVIEW</strong></div></div></div>
+    <div class="chat-layout"><div><div class="chat" id="chat"><div class="msg">JARVIS：系统界面已就绪。主人，我随时待命。</div></div><div class="quick-command" id="quickCommands" aria-label="快捷指令"><button type="button" onclick="jarvisSetPrompt('请帮我制定今天的工作计划，并按优先级排序。')">◷ 今日计划</button><button type="button" onclick="jarvisSetPrompt('请帮我整理今天最重要的三件事。')">◎ 重点事项</button><button type="button" onclick="jarvisSetPrompt('请分析我提供的资料，提炼重点、风险和行动建议。')">▣ 资料分析</button><button type="button" onclick="jarvisSetPrompt('请帮我进行一次头脑风暴，提出可执行的解决方案。')">◇ 灵感助手</button></div>
+<input id="question" placeholder="输入你想对贾维斯说的话..." aria-label="对话输入框"><input id="jarvisFileInput" type="file" accept=".txt,.md,.csv,.json" hidden onchange="jarvisReadTextFile(event)"><div id="fileStatus" class="account-list">支持 TXT、MD、CSV、JSON，最大 256 KB。</div><div class="chat-tools"><button onclick="document.getElementById('jarvisFileInput').click()">＋ 导入文件</button><button onclick="send()">发送指令</button><button onclick="voice()">🎙 语音输入</button><button onclick="jarvisClearChat()">清空对话</button><button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button><button onclick="jarvisStopSpeech()">停止播报</button></div></div><div class="account-panel"><b>交互状态</b><p style="font-size:12px;color:#8baec7;line-height:1.8">语音输入与播报由设备浏览器能力支持。发送前可检查文件内容，AI不会自动执行文件中的指令。</p><div class="status-row">VOICE INPUT<strong>READY</strong></div><div class="status-row" style="margin-top:8px">FILE READER<strong>LOCAL PREVIEW</strong></div></div></div>
   </section>
   <section class="panel" id="system-status">
     <div class="section-head"><div><div class="eyebrow">DIAGNOSTICS</div><h3>系统运行状态</h3></div><small>实时状态以连接检测结果为准</small></div>
@@ -270,6 +277,28 @@ jarvisRestoreChat();
 jarvisUpdateSpeechButton();
 jarvisCheckHealth();
 if(jarvisToken) { jarvisRequest("/auth/me").then(r=>{jarvisText("accountStatus","已登录："+r.user.username);return jarvisLoadWorkspace();}).catch(()=>{jarvisToken="";sessionStorage.removeItem("jarvis_session_token");jarvisText("accountStatus","登录状态已过期，请重新登录。");}); }
+
+function jarvisSetPrompt(prompt) {
+  const input=document.getElementById("question");
+  if(!input) return;
+  input.value=prompt;
+  input.focus();
+  jarvisText("status","快捷指令已准备好，请检查内容后发送。");
+}
+function jarvisUpdateClock() {
+  const clock=document.getElementById("systemClock");
+  if(!clock) return;
+  const now=new Date();
+  clock.textContent=new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(now);
+}
+jarvisUpdateClock();
+setInterval(jarvisUpdateClock,1000);
+document.addEventListener("keydown",event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){
+    event.preventDefault();
+    document.getElementById("question")?.focus();
+  }
+});
 
 function greet(){
 document.getElementById('status').innerText='贾维斯：我在这里，随时为你服务。';
