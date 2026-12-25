@@ -1,3 +1,4 @@
+import { handlePersonalData } from "./personal-data.mjs";
 import { hashPassword, verifyPassword, createSessionToken, hashSessionToken } from "./auth.mjs";
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const DEFAULT_ORIGINS = [
@@ -197,6 +198,15 @@ export default {
     }
     if (url.pathname.startsWith("/auth/")) {
       return handleAuth(request, env, url, headers);
+    }
+    if (url.pathname === "/memory" || url.pathname.startsWith("/memory/") ||
+        url.pathname === "/tasks" || url.pathname.startsWith("/tasks/")) {
+      if (!env.DB || typeof env.DB.prepare !== "function") {
+        return json({ success: false, error: "账户数据库尚未配置。" }, 503, headers);
+      }
+      const auth = await authenticate(request, env.DB);
+      if (!auth) return json({ success: false, error: "请先登录。" }, 401, headers);
+      return handlePersonalData(request, env, url, auth.user, headers);
     }
     if (url.pathname !== "/chat") {
       return json({ success: false, error: "接口不存在。" }, 404, headers);
