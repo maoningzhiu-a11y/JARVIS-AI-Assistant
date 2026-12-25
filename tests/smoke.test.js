@@ -304,6 +304,7 @@ test("notification center filters read states, summarizes counts and locates lin
   assert.ok(html.includes('jarvisRequest("/notifications/"+item.id,{method:"PATCH",body:JSON.stringify({read:true})})'));
   assert.ok(html.includes('定位关联任务'));
   assert.ok(html.includes('jarvisRenderTasks(jarvisTaskItems)'));
+  assert.ok(html.includes('locate.onclick=()=>{jarvisTaskDateFilter="";jarvisRenderTaskCalendar(jarvisTaskItems)'));
   assert.ok(html.includes('jarvisNotificationItems=[];jarvisNotificationFilter="all"'));
   assert.ok(html.includes('标记已读只更新提醒状态，不会改变关联任务'));
   assert.ok(html.includes('jarvisRequest("/notifications?limit=100")'));
