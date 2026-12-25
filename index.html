@@ -110,7 +110,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
     </div>
     <div class="account-grid">
       <div class="account-panel">
-        <b>每日智能计划</b><button onclick="jarvisDailyPlan()">生成今日计划</button><div id="dailyPlan" class="account-list" style="white-space:pre-wrap;margin-top:10px">登录后可根据你的未完成任务生成每日计划。</div>
+        <b>智能计划中心</b><div class="account-actions" style="margin-top:8px"><input id="dailyPlanDate" type="date" aria-label="计划日期"><button type="button" onclick="jarvisDailyPlan()">生成计划草稿</button></div><div id="dailyPlan" class="account-list" aria-live="polite" style="white-space:pre-wrap;margin-top:10px">登录后可根据你的未完成任务生成每日计划。计划仅供预览，不会自动修改任务。</div><div class="account-actions" style="margin-top:8px"><button id="copyDailyPlanButton" type="button" onclick="jarvisCopyDailyPlan()" disabled>复制计划</button><button id="refineDailyPlanButton" type="button" onclick="jarvisUseDailyPlanInChat()" disabled>交给贾维斯细化</button></div><small id="dailyPlanMeta" aria-live="polite">生成后可复制，或发送到对话继续细化；保存任务仍需你逐项确认。</small>
         <div style="margin-top:14px"><b>每日工作总结</b><input id="summaryDate" type="date" aria-label="总结日期"><button onclick="jarvisDailySummary()">生成指定日期总结</button><div id="dailySummary" class="account-list" style="white-space:pre-wrap;margin-top:8px">按日期汇总任务进度。</div></div>
         <div style="margin-top:14px"><b>站内提醒</b> <button onclick="jarvisLoadNotifications()">刷新提醒</button><div id="notificationList" class="account-list" style="margin-top:8px">登录后查看任务到期提醒。</div></div>
       </div>
@@ -407,12 +407,44 @@ async function jarvisDailySummary() {
     jarvisText("dailySummary",result.summary);
   } catch(error) { jarvisText("dailySummary","总结生成失败："+error.message); }
 }
+let jarvisCurrentDailyPlan="";
 async function jarvisDailyPlan() {
+  const date=document.getElementById("dailyPlanDate").value||jarvisLocalDate();
+  const copyButton=document.getElementById("copyDailyPlanButton");
+  const refineButton=document.getElementById("refineDailyPlanButton");
+  if(copyButton)copyButton.disabled=true;
+  if(refineButton)refineButton.disabled=true;
+  jarvisCurrentDailyPlan="";
+  jarvisText("dailyPlan","正在整理 "+date+" 的任务并生成计划草稿……");
+  jarvisText("dailyPlanMeta","正在分析未完成任务；本次生成只读数据，不会自动创建或修改任务。");
   try {
-    jarvisText("dailyPlan","正在整理你的任务并生成计划……");
-    const result=await jarvisRequest("/assistant/daily-plan",{method:"POST",body:JSON.stringify({date:new Date().toISOString().slice(0,10)})});
-    jarvisText("dailyPlan",result.plan);
-  } catch(error) { jarvisText("dailyPlan","计划生成失败："+error.message); }
+    const result=await jarvisRequest("/assistant/daily-plan",{method:"POST",body:JSON.stringify({date})});
+    if(!result||result.success!==true||typeof result.plan!=="string"||!result.plan.trim())throw new Error("计划服务返回内容无效。");
+    jarvisCurrentDailyPlan=result.plan.trim();
+    jarvisText("dailyPlan",jarvisCurrentDailyPlan);
+    if(copyButton)copyButton.disabled=false;
+    if(refineButton)refineButton.disabled=false;
+    jarvisText("dailyPlanMeta",date+" · 参考任务 "+result.taskCount+" 项 · 草稿预览，不会自动修改任务。");
+  } catch(error) {
+    jarvisText("dailyPlan","计划生成失败："+error.message);
+    jarvisText("dailyPlanMeta","请检查登录状态和服务连接后重试。");
+  }
+}
+async function jarvisCopyDailyPlan() {
+  if(!jarvisCurrentDailyPlan)return;
+  try {
+    if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(jarvisCurrentDailyPlan);
+    else {
+      const field=document.createElement("textarea");field.value=jarvisCurrentDailyPlan;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();
+      const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("当前浏览器不支持复制。");
+    }
+    jarvisText("dailyPlanMeta","计划已复制到剪贴板。");
+  } catch(error) { jarvisText("dailyPlanMeta","复制失败："+error.message); }
+}
+function jarvisUseDailyPlanInChat() {
+  if(!jarvisCurrentDailyPlan)return;
+  jarvisSetPrompt("请在以下计划草稿基础上进一步细化时间安排、检查冲突并给出可执行步骤。不要自动创建或修改任务。\n\n"+jarvisCurrentDailyPlan);
+  document.getElementById("assistant-chat")?.scrollIntoView({behavior:"smooth"});
 }
 async function jarvisExtractTasks() {
   const text=document.getElementById("taskExtractText").value.trim();
@@ -447,6 +479,7 @@ async function jarvisCreateTask() {
   catch(error){jarvisText("accountStatus","创建任务失败："+error.message);}
 }
 document.getElementById("summaryDate").value=jarvisLocalDate();
+document.getElementById("dailyPlanDate").value=jarvisLocalDate();
 jarvisRestoreChat();
 jarvisUpdateSpeechButton();
 jarvisCheckHealth();
