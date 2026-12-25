@@ -112,7 +112,9 @@ export async function handleDailySummary(request, env, user, headers) {
   if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z"))||new Date(date+"T00:00:00Z").toISOString().slice(0,10)!==date) {
     return respond({success:false,error:"日期格式须为 YYYY-MM-DD。"},400,headers);
   }
-  const start=date+"T00:00:00.000Z";
+  const timezoneOffsetMinutes=payload.timezoneOffsetMinutes===undefined?0:payload.timezoneOffsetMinutes;
+  if(!Number.isInteger(timezoneOffsetMinutes)||timezoneOffsetMinutes < -840||timezoneOffsetMinutes > 840) return respond({success:false,error:"时区偏移无效。"},400,headers);
+  const start=new Date(Date.parse(date+"T00:00:00.000Z")+timezoneOffsetMinutes*60000).toISOString();
   const end=new Date(Date.parse(start)+86400000).toISOString();
   try {
     const result=await env.DB.prepare(
@@ -130,7 +132,7 @@ export async function handleDailySummary(request, env, user, headers) {
     });
     const summary=output&&typeof output.response==="string"?output.response.trim():"";
     if(!summary) return respond({success:false,error:"暂时无法生成每日总结，请稍后重试。"},502,headers);
-    return respond({success:true,date,taskCount:tasks.length,summary},200,headers);
+    return respond({success:true,date,timezoneOffsetMinutes,taskCount:tasks.length,summary},200,headers);
   } catch(error) {
     console.error("JARVIS daily summary failed:",error&&error.message?error.message:"unknown");
     return respond({success:false,error:"每日总结服务暂时不可用。"},502,headers);
