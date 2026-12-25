@@ -386,3 +386,17 @@ test("notification center offers a bulk mark-as-read action scoped to the signed
   assert.ok(html.includes('function jarvisMarkAllNotificationsRead()'));
   assert.ok(html.includes('jarvisRequest("/notifications",{method:"PATCH",body:JSON.stringify({read:true})})'));
 });
+
+test("diagnostics report browser capability separately from permission and actual connectivity",()=>{
+  assert.ok(html.includes('id="speechRecognitionCapability"'));
+  assert.ok(html.includes('id="speechSynthesisCapability"'));
+  assert.ok(html.includes('id="offlineCapability"'));
+  assert.ok(html.includes('id="browserNetworkStatus"'));
+  assert.ok(html.includes("function jarvisRefreshBrowserCapabilities()"));
+  assert.ok(html.includes('"SpeechRecognition" in window||"webkitSpeechRecognition" in window'));
+  assert.ok(html.includes('浏览器支持（权限待用户授予）'));
+  assert.ok(html.includes('Service Worker 可用（缓存状态另行验证）'));
+  assert.ok(html.includes('window.addEventListener("online",jarvisRefreshBrowserCapabilities)'));
+  assert.ok(html.includes('window.addEventListener("offline",jarvisRefreshBrowserCapabilities)'));
+  assert.ok(html.includes('jarvisRefreshBrowserCapabilities();'));
+});
