@@ -274,3 +274,18 @@ test("memory library shows category counts and category chips only filter the cu
   assert.ok(html.includes('chip.onclick=()=>{if(select){select.value=name;jarvisFilterMemories();}}'));
   assert.ok(html.includes('保存记忆后，这里会显示分类数量。'));
 });
+
+test("task calendar groups overdue and next-seven-day due tasks and filters without mutating records",()=>{
+  assert.ok(html.includes('id="taskCalendarDate"'));
+  assert.ok(html.includes('id="taskCalendarDays"'));
+  assert.ok(html.includes('function jarvisRenderTaskCalendar(tasks)'));
+  assert.ok(html.includes('function jarvisSelectTaskCalendarDate(value)'));
+  assert.ok(html.includes('function jarvisClearTaskDateFilter()'));
+  assert.ok(html.includes('const overdue=active.filter(task=>task.due_at&&jarvisDateKey(task.due_at)<today)'));
+  assert.ok(html.includes('const nextSeven=active.filter(task=>task.due_at'));
+  assert.ok(html.includes('jarvisTaskDateFilter==="overdue"'));
+  assert.ok(html.includes('jarvisRenderTaskCalendar(tasks.items)'));
+  assert.ok(html.includes('预计到期前 15 分钟提醒'));
+  assert.ok(html.includes('不代表 Android 推送通知'));
+  assert.ok(html.includes('站内提醒由后台定时任务检查'));
+});
