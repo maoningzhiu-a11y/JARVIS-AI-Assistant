@@ -22,3 +22,10 @@ test("service worker caches only the app shell and skips cross-origin API reques
   assert.match(worker,/url\.origin !== self\.location\.origin/);
   assert.match(worker,/caches\.match\("\.\/index\.html"\)/);
 });
+
+test("PWA exposes an install button for supported browsers",async()=>{
+  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
+  assert.match(html,/id="installAppButton"/);
+  assert.match(html,/beforeinstallprompt/);
+  assert.match(html,/function jarvisInstallApp\(\)/);
+});
