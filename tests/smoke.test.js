@@ -183,3 +183,12 @@ test("existing tasks can change or clear their linked project",()=>{
   assert.ok(html.includes('method:"PATCH",body:JSON.stringify({project_id:select.value||null})'));
   assert.ok(html.includes('textContent="保存项目"'));
 });
+
+test("memory and task views can filter by project, including unassigned records",()=>{
+  assert.ok(html.includes('id="memoryProjectFilter"'));
+  assert.ok(html.includes('id="taskProjectFilter"'));
+  assert.ok(html.includes('["memoryProjectFilter","筛选全部记忆"],["taskProjectFilter","筛选全部任务"]'));
+  assert.ok(html.includes('unassigned.value="none"'));
+  assert.ok(html.includes('projectFilter==="none"?!item.project_id:item.project_id===projectFilter'));
+  assert.ok(html.includes('projectFilter==="none"?!task.project_id:task.project_id===projectFilter'));
+});
