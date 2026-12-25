@@ -142,7 +142,7 @@ test("personal memory library supports search and dynamic category filtering",()
 test("personal memories can be saved with a user-defined category",()=>{
   assert.ok(html.includes('id="memoryCategoryInput"'));
   assert.ok(html.includes('const category=document.getElementById("memoryCategoryInput").value.trim()||"general"'));
-  assert.ok(html.includes('JSON.stringify({content,category,importance})'));
+  assert.ok(html.includes('JSON.stringify({content,category,importance,...(projectId?{project_id:projectId}:{})})'));
 });
 
 test("personal memories support importance levels from 1 to 5",()=>{
@@ -165,4 +165,14 @@ test("holographic reactor includes orbital HUD and reduced-motion support",()=>{
   assert.ok(html.includes('@keyframes orbit-a'));
   assert.ok(html.includes('@keyframes particle-a'));
   assert.ok(html.includes('@media(prefers-reduced-motion:reduce)'));
+});
+
+test("projects can be linked to personal memories and tasks",()=>{
+  assert.ok(html.includes('id="memoryProject"'));
+  assert.ok(html.includes('id="taskProject"'));
+  assert.ok(html.includes("function jarvisRenderProjectSelectors()"));
+  assert.ok(html.includes("jarvisProjectItems=Array.isArray(projects.items)?projects.items:[]"));
+  assert.ok(html.includes('project_id:project.value||null'));
+  assert.ok(html.includes('if(projectId)payload.project_id=projectId'));
+  assert.ok(html.includes('项目：'));
 });
