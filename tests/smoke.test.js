@@ -281,7 +281,7 @@ test("task calendar groups overdue and next-seven-day due tasks and filters with
   assert.ok(html.includes('function jarvisRenderTaskCalendar(tasks)'));
   assert.ok(html.includes('function jarvisSelectTaskCalendarDate(value)'));
   assert.ok(html.includes('function jarvisClearTaskDateFilter()'));
-  assert.ok(html.includes('const overdue=active.filter(task=>task.due_at&&jarvisDateKey(task.due_at)<today)'));
+  assert.ok(html.includes('const overdue=active.filter(task=>jarvisIsTaskOverdue(task))'));
   assert.ok(html.includes('const nextSeven=active.filter(task=>task.due_at'));
   assert.ok(html.includes('jarvisTaskDateFilter==="overdue"'));
   assert.ok(html.includes('jarvisRenderTaskCalendar(tasks.items)'));
