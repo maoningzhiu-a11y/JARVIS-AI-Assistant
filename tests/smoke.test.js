@@ -34,3 +34,11 @@ test("chat requests have timeout and strict response validation", () => {
   assert.match(html, /typeof data\.reply !== "string"/);
   assert.match(html, /clearTimeout\(timeoutId\)/);
 });
+
+test("chat history is bounded and scoped to the current tab",async()=>{
+  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
+  assert.match(html,/sessionStorage\.setItem\("jarvis_chat_history"/);
+  assert.match(html,/jarvisMessages\.slice\(-12\)/);
+  assert.match(html,/function jarvisRestoreChat\(\)/);
+  assert.match(html,/function jarvisClearChat\(\)/);
+});
