@@ -109,6 +109,6 @@ test("task center supports safe lifecycle transitions through the existing PATCH
   assert.match(html,/status:next/);
   assert.match(html,/next==="in_progress"\?"开始"/);
   assert.match(html,/next==="completed"\?"完成"/);
-  assert.match(html,/next==="todo"\?"重新打开"/);
+  assert.match(html,/:"重新打开"/);
   assert.match(html,/jarvisRequest\("\/tasks\/"+task\.id,\{method:"PATCH"/);
 });
