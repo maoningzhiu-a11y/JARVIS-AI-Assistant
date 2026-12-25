@@ -102,3 +102,13 @@ test("voice input and speech output expose live status and graceful errors",()=>
   assert.match(html,/utterance\.onerror=/);
   assert.match(html,/jarvisSetVoiceState\("正在聆听","待命"\)/);
 });
+
+test("task center supports safe lifecycle transitions through the existing PATCH API",()=>{
+  assert.match(html,/function jarvisRenderTasks\(tasks\)/);
+  assert.match(html,/jarvisRenderTasks\(tasks\.items\)/);
+  assert.match(html,/status:next/);
+  assert.match(html,/next==="in_progress"\?"开始"/);
+  assert.match(html,/next==="completed"\?"完成"/);
+  assert.match(html,/next==="todo"\?"重新打开"/);
+  assert.match(html,/jarvisRequest\("\/tasks\/"+task\.id,\{method:"PATCH"/);
+});
