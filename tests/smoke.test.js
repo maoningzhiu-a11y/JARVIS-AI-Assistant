@@ -447,3 +447,12 @@ test("neural core diagnostics expose current state and elapsed time in that stat
   assert.ok(html.includes('jarvisText("neuralCoreStatus",label)'));
   assert.ok(html.includes('jarvisFormatDuration(performance.now()-jarvisCoreStateStartedAt).slice(3)'));
 });
+
+test("single and continuous voice input expose interim transcription without auto-sending partial speech",()=>{
+  assert.ok(html.includes("r.interimResults=true"));
+  assert.ok(html.includes("recognition.interimResults=true"));
+  assert.ok(html.includes('if(!result.isFinal){jarvisSetVoiceState("实时识别："+transcript.slice(0,90),null);return;}'));
+  assert.ok(html.includes('if(!result.isFinal){jarvisSetVoiceState("实时识别："+transcript.slice(0,90),"待命");return;}'));
+  assert.ok(html.includes('jarvisContinuousPending=true'));
+  assert.ok(html.includes('语音识别完成，请检查文字后发送。'));
+});
