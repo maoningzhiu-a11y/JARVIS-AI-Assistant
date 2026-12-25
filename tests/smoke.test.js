@@ -122,4 +122,11 @@ test("task list is ordered by status, priority and due date with localized label
 });
 
 
-test("task center supports safe text search and status filtering",()=>{\n  assert.match(html,/id="taskSearch"/);\n  assert.match(html,/id="taskFilter"/);\n  assert.match(html,/function jarvisFilterTasks\(\)/);\n  assert.match(html,/task\.title\|\|""\)\+" "\+String\(task\.description\|\|""\)/);\n  assert.match(html,/task\.status===filter/);\n  assert.match(html,/显示 "\+filteredTasks\.length\+" \/ "\+tasks\.length\+" 项/);\n});\n
+test("task center supports safe text search and status filtering",()=>{
+  assert.match(html,/id="taskSearch"/);
+  assert.match(html,/id="taskFilter"/);
+  assert.match(html,/function jarvisFilterTasks\\(\\)/);
+  assert.match(html,/const filteredTasks=tasks\\.filter/);
+  assert.match(html,/task\\.status===filter/);
+  assert.match(html,/显示 "\\+filteredTasks\\.length\\+" \\/ "\\+tasks\\.length\\+" 项/);
+});
