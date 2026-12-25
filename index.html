@@ -160,7 +160,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
   </section>
   <section class="panel" id="system-status">
     <div class="section-head"><div><div class="eyebrow">DIAGNOSTICS</div><h3>系统运行状态</h3></div><small>实时状态以连接检测结果为准</small></div>
-    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatusDetail">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatusDetail">正在检测……</strong></div></div>
+    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatusDetail">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatusDetail" aria-live="polite">正在检测……</strong></div><div class="status-row">API 响应耗时<strong id="cloudLatency">等待检测</strong></div><div class="status-row">最近检测时间<strong id="cloudCheckedAt">尚未检测</strong></div></div><div class="account-actions" style="margin-top:12px"><button type="button" onclick="jarvisCheckHealth()">重新检测云端连接</button></div>
   </section>
 </main>
 <footer>J.A.R.V.I.S · PERSONAL AI COMMAND SYSTEM · DESIGNED FOR HUMAN-AI COLLABORATION</footer>
@@ -172,19 +172,31 @@ let jarvisToken = sessionStorage.getItem("jarvis_session_token") || "";
 async function jarvisCheckHealth() {
   const status=document.getElementById("cloudStatus");
   if(!status) return;
+  const detail=document.getElementById("cloudStatusDetail");
+  const latency=document.getElementById("cloudLatency");
+  const checked=document.getElementById("cloudCheckedAt");
+  const started=performance.now();
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
+  if(detail)detail.textContent="正在检测接口……";
+  if(latency)latency.textContent="检测中";
   try {
     const response=await fetch(JARVIS_BASE+"/health",{method:"GET",headers:{"Accept":"application/json"},signal:controller.signal,cache:"no-store"});
     const data=await response.json();
     if(!response.ok||data.success!==true||data.status!=="ok") throw new Error("health check failed");
+    const elapsed=Math.max(0,Math.round(performance.now()-started));
     status.textContent="连接正常";
     status.style.color="#54e8a4";
+    if(detail)detail.textContent="API 可访问";
+    if(latency)latency.textContent=elapsed+" ms";
   } catch {
     status.textContent="暂时无法连接";
     status.style.color="#ffb36b";
+    if(detail)detail.textContent="检测失败 · 请检查网络或服务";
+    if(latency)latency.textContent="不可用";
   } finally {
     clearTimeout(timeout);
+    if(checked)checked.textContent=new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());
   }
 }
 
