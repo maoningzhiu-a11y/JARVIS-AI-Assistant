@@ -275,6 +275,19 @@ test("memory library shows category counts and category chips only filter the cu
   assert.ok(html.includes('保存记忆后，这里会显示分类数量。'));
 });
 
+test("task overview reports completion, overdue rate and priority distribution from loaded account tasks",()=>{
+  assert.ok(html.includes('id="taskOverdue"'));
+  assert.ok(html.includes('id="taskPrioritySummary"'));
+  assert.ok(html.includes('const overdue=items.filter(t=>jarvisIsTaskOverdue(t)).length'));
+  assert.ok(html.includes('const open=items.filter(t=>t.status!=="completed"&&t.status!=="cancelled").length'));
+  assert.ok(html.includes('"未完成任务逾期率 "+overduePercent+"%"'));
+  assert.ok(html.includes('const counts={urgent:0,high:0,normal:0,low:0}'));
+  assert.ok(html.includes('const max=Math.max(1,...Object.values(counts))'));
+  assert.ok(html.includes('当前账户本次加载的任务'));
+  assert.ok(html.includes('grid-template-columns:repeat(5,minmax(0,1fr))'));
+  assert.ok(html.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
+});
+
 test("task workspace can filter by priority together with existing status, project, date and text filters",()=>{
   assert.ok(html.includes('id="taskPriorityFilter"'));
   assert.ok(html.includes('aria-label="按优先级筛选任务"'));
