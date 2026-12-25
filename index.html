@@ -505,7 +505,7 @@ function jarvisRenderTaskOverview(tasks) {
   const bar=document.getElementById("taskProgressBar");
   if(bar) bar.style.width=percent+"%";
 }
-let jarvisNotificationItems=[];
+let jarvisNotificationItems=[];\nlet jarvisNotificationTimezone="UTC";
 let jarvisNotificationFilter="all";
 function jarvisSetNotificationFilter(filter){
   if(!["all","unread","read"].includes(filter))return;
@@ -529,7 +529,7 @@ function jarvisRenderNotifications(){
     const title=document.createElement("b");title.textContent=item.title||"任务提醒";title.style.fontSize="11px";head.appendChild(title);
     const state=document.createElement("span");state.className="notification-state";state.textContent=item.read_at?"已读":"未读";head.appendChild(state);row.appendChild(head);
     const message=document.createElement("p");message.textContent=item.message||"";row.appendChild(message);
-    const time=document.createElement("small");const date=new Date(item.scheduled_for||item.created_at);time.textContent="提醒时间："+(Number.isNaN(date.getTime())?"时间未知":date.toLocaleString());row.appendChild(time);
+    const time=document.createElement("small");const date=new Date(item.scheduled_for||item.created_at);time.textContent="提醒时间："+(Number.isNaN(date.getTime())?"时间未知":date.toLocaleString("zh-CN",{timeZone:jarvisNotificationTimezone}));row.appendChild(time);
     const actions=document.createElement("div");actions.className="notification-item-actions";
     if(item.task_id){
       const task=jarvisTaskItems.find(task=>task.id===item.task_id);
@@ -558,7 +558,7 @@ async function jarvisLoadNotificationPreferences(){
     document.getElementById("remindersEnabled").checked=p.reminders_enabled!==false;
     document.getElementById("reminderLeadMinutes").value=String(p.reminder_lead_minutes||15);
     const browserZone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
-    document.getElementById("reminderTimezone").value=p.exists?p.timezone:browserZone;
+    jarvisNotificationTimezone=p.exists?p.timezone:browserZone;\n    document.getElementById("reminderTimezone").value=jarvisNotificationTimezone;
     if(state)state.textContent=p.exists?"已加载账户设置":"尚未保存，当前显示设备时区";
   }catch(error){if(state)state.textContent="读取失败："+error.message;}
 }
