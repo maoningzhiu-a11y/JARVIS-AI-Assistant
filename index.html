@@ -160,7 +160,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
   </section>
   <section class="panel" id="system-status">
     <div class="section-head"><div><div class="eyebrow">DIAGNOSTICS</div><h3>系统运行状态</h3></div><small>实时状态以连接检测结果为准</small></div>
-    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatusDetail">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatusDetail" aria-live="polite">正在检测……</strong></div><div class="status-row">API 响应耗时<strong id="cloudLatency">等待检测</strong></div><div class="status-row">最近检测时间<strong id="cloudCheckedAt">尚未检测</strong></div></div><div class="account-actions" style="margin-top:12px"><button type="button" onclick="jarvisCheckHealth()">重新检测云端连接</button></div>
+    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatusDetail">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatusDetail" aria-live="polite">正在检测……</strong></div><div class="status-row">API 响应耗时<strong id="cloudLatency">等待检测</strong></div><div class="status-row">最近检测时间<strong id="cloudCheckedAt">尚未检测</strong></div><div class="status-row">语音识别能力<strong id="speechRecognitionCapability">检测中</strong></div><div class="status-row">语音播报能力<strong id="speechSynthesisCapability">检测中</strong></div><div class="status-row">离线缓存能力<strong id="offlineCapability">检测中</strong></div><div class="status-row">网络状态<strong id="browserNetworkStatus" aria-live="polite">检测中</strong></div></div><div class="account-actions" style="margin-top:12px"><button type="button" onclick="jarvisCheckHealth()">重新检测云端连接</button></div>
   </section>
 </main>
 <footer>J.A.R.V.I.S · PERSONAL AI COMMAND SYSTEM · DESIGNED FOR HUMAN-AI COLLABORATION</footer>
@@ -169,6 +169,21 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
 const JARVIS_BASE = "https://jarvis-ai-backend.maoningzhiu.workers.dev";
 let jarvisToken = sessionStorage.getItem("jarvis_session_token") || "";
 
+function jarvisRefreshBrowserCapabilities() {
+  const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
+  set("speechRecognitionCapability",("SpeechRecognition" in window||"webkitSpeechRecognition" in window)?"浏览器支持（权限待用户授予）":"浏览器未提供接口");
+  set("speechSynthesisCapability",("speechSynthesis" in window&&"SpeechSynthesisUtterance" in window)?"浏览器支持":"浏览器未提供接口");
+  set("offlineCapability",("serviceWorker" in navigator)?"Service Worker 可用（缓存状态另行验证）":"浏览器不支持");
+  const online=navigator.onLine;
+  set("browserNetworkStatus",online?"浏览器报告在线":"浏览器报告离线");
+  const dot=document.querySelector(".header-right .live-dot");
+  const networkLabel=dot?.parentElement;
+  if(dot)dot.style.background=online?"var(--green)":"var(--amber)";
+  if(dot)dot.style.boxShadow=online?"0 0 10px var(--green)":"0 0 10px var(--amber)";
+  if(networkLabel)networkLabel.lastChild.textContent=online?"网络在线":"网络离线";
+}
+window.addEventListener("online",jarvisRefreshBrowserCapabilities);
+window.addEventListener("offline",jarvisRefreshBrowserCapabilities);
 async function jarvisCheckHealth() {
   const status=document.getElementById("cloudStatus");
   if(!status) return;
@@ -746,6 +761,7 @@ document.getElementById("summaryDate").value=jarvisLocalDate();
 document.getElementById("dailyPlanDate").value=jarvisLocalDate();
 jarvisRestoreChat();
 jarvisUpdateSpeechButton();
+jarvisRefreshBrowserCapabilities();
 jarvisCheckHealth();
 if(jarvisToken) { jarvisRequest("/auth/me").then(r=>{jarvisText("accountStatus","已登录："+r.user.username);return jarvisLoadWorkspace();}).catch(()=>{jarvisToken="";sessionStorage.removeItem("jarvis_session_token");jarvisText("accountStatus","登录状态已过期，请重新登录。");}); }
 
