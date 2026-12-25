@@ -38,6 +38,7 @@ test("daily summary is scoped to the authenticated user and uses a bounded task 
 test("daily summary rejects invalid dates and wrong methods",async()=>{
   const env={DB:{prepare(){}},AI:{run:async()=>({response:"ok"})}};
   assert.equal((await handleDailySummary(request({date:"tomorrow"}),env,user,headers)).status,400);
+  assert.equal((await handleDailySummary(request({date:"2026-02-31"}),env,user,headers)).status,400);
   assert.equal((await handleDailySummary(new Request("https://api.example/assistant/daily-summary"),env,user,headers)).status,405);
 });
 
