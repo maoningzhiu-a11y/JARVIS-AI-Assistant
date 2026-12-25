@@ -176,3 +176,10 @@ test("projects can be linked to personal memories and tasks",()=>{
   assert.ok(html.includes('if(projectId)payload.project_id=projectId'));
   assert.ok(html.includes('项目：'));
 });
+
+test("existing tasks can change or clear their linked project",()=>{
+  assert.ok(html.includes("function jarvisEditTaskProject(task,row)"));
+  assert.ok(html.includes('textContent="关联项目"'));
+  assert.ok(html.includes('method:"PATCH",body:JSON.stringify({project_id:select.value||null})'));
+  assert.ok(html.includes('textContent="保存项目"'));
+});
