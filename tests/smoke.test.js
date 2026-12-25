@@ -142,7 +142,7 @@ test("personal memory library supports search and dynamic category filtering",()
 test("personal memories can be saved with a user-defined category",()=>{
   assert.ok(html.includes('id="memoryCategoryInput"'));
   assert.ok(html.includes('const category=document.getElementById("memoryCategoryInput").value.trim()||"general"'));
-  assert.ok(html.includes('JSON.stringify({content,category})'));
+  assert.ok(html.includes('JSON.stringify({content,category,importance})'));
 });
 
 test("personal memories support importance levels from 1 to 5",()=>{
