@@ -90,7 +90,8 @@ test("scheduler creates a single reminder 15 minutes before a task is due",async
       return {
         bind(...values){args=values;return this;},
         async all(){
-          assert.match(sql,/datetime\(t\.due_at\) <= datetime\(\?, '\+15 minutes'\)/);
+          assert.match(sql,/COALESCE\(p\.reminder_lead_minutes,15\)/);
+          assert.match(sql,/datetime\(t\.due_at\) <= datetime\(\?,/);
           return {results:[{id:"task-upcoming",task_id:"task-upcoming",user_id:user.id,title:"Review document",due_at:"2026-12-25T10:15:00.000Z"}]};
         },
         async run(){
