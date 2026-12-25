@@ -114,6 +114,18 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
         <b>智能计划中心</b><div class="account-actions" style="margin-top:8px"><input id="dailyPlanDate" type="date" aria-label="计划日期"><button type="button" onclick="jarvisDailyPlan()">生成计划草稿</button></div><div id="dailyPlan" class="account-list" aria-live="polite" style="white-space:pre-wrap;margin-top:10px">登录后可根据你的未完成任务生成每日计划。计划仅供预览，不会自动修改任务。</div><div class="account-actions" style="margin-top:8px"><button id="copyDailyPlanButton" type="button" onclick="jarvisCopyDailyPlan()" disabled>复制计划</button><button id="refineDailyPlanButton" type="button" onclick="jarvisUseDailyPlanInChat()" disabled>交给贾维斯细化</button></div><small id="dailyPlanMeta" aria-live="polite">生成后可复制，或发送到对话继续细化；保存任务仍需你逐项确认。</small>
         <div style="margin-top:14px"><b>每日工作总结</b><input id="summaryDate" type="date" aria-label="总结日期"><button onclick="jarvisDailySummary()">生成指定日期总结</button><div id="dailySummary" class="account-list" style="white-space:pre-wrap;margin-top:8px">按日期汇总任务进度。</div></div>
         <div class="notification-center" style="margin-top:14px">
+  <div class="notification-center-head"><b>站内提醒设置</b><span id="notificationPreferenceState" class="notification-note">登录后管理</span></div>
+  <label style="display:flex;align-items:center;gap:9px;margin:10px 0;color:#c7e8f7;font-size:12px"><input id="remindersEnabled" type="checkbox" checked style="width:18px;min-height:18px;margin:0">开启任务到期站内提醒</label>
+  <div class="memory-tools">
+    <label for="reminderLeadMinutes">提前提醒</label>
+    <select id="reminderLeadMinutes" aria-label="提前提醒时间"><option value="5">5 分钟</option><option value="15" selected>15 分钟</option><option value="30">30 分钟</option><option value="60">60 分钟</option></select>
+    <label for="reminderTimezone">时区（IANA）</label>
+    <input id="reminderTimezone" type="text" maxlength="80" aria-label="提醒时区，例如 Africa/Harare" placeholder="例如 Africa/Harare">
+  </div>
+  <div class="account-actions"><button type="button" id="saveNotificationPreferencesButton" onclick="jarvisSaveNotificationPreferences()">保存提醒设置</button></div>
+  <small class="notification-note">关闭后不再生成新的提前或逾期提醒；已有提醒记录保留。时区用于账户时间显示，不改变任务截止时间。当前为站内提醒，不是 Android 系统推送。</small>
+</div>
+<div class="notification-center" style="margin-top:10px">
   <div class="notification-center-head"><b>站内提醒中心</b><button type="button" onclick="jarvisLoadNotifications()">刷新提醒</button></div>
   <div id="notificationSummary" class="notification-summary" aria-live="polite">登录后同步提醒统计。</div>
   <div class="notification-filters" role="group" aria-label="提醒状态筛选">
@@ -256,7 +268,7 @@ async function jarvisLoadWorkspace() {
     jarvisRenderTaskOverview(tasks.items);
     jarvisRenderTaskCalendar(tasks.items);
     jarvisRenderTasks(tasks.items);
-    await jarvisLoadNotifications();
+    await Promise.all([jarvisLoadNotifications(),jarvisLoadNotificationPreferences()]);
   } catch(error) { jarvisText("accountStatus","工作空间加载失败："+error.message); }
 }
 let jarvisMemoryItems=[];
@@ -535,6 +547,38 @@ function jarvisRenderNotifications(){
     if(actions.childElementCount)row.appendChild(actions);
     root.appendChild(row);
   });
+}
+async function jarvisLoadNotificationPreferences(){
+  if(!jarvisToken){jarvisText("notificationPreferenceState","请先登录");return;}
+  const state=document.getElementById("notificationPreferenceState");
+  if(state)state.textContent="正在读取……";
+  try{
+    const result=await jarvisRequest("/notification-preferences");
+    const p=result.preferences||{};
+    document.getElementById("remindersEnabled").checked=p.reminders_enabled!==false;
+    document.getElementById("reminderLeadMinutes").value=String(p.reminder_lead_minutes||15);
+    const browserZone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+    document.getElementById("reminderTimezone").value=p.exists?p.timezone:browserZone;
+    if(state)state.textContent=p.exists?"已加载账户设置":"尚未保存，当前显示设备时区";
+  }catch(error){if(state)state.textContent="读取失败："+error.message;}
+}
+async function jarvisSaveNotificationPreferences(){
+  const button=document.getElementById("saveNotificationPreferencesButton");
+  const state=document.getElementById("notificationPreferenceState");
+  if(!jarvisToken){if(state)state.textContent="请先登录";return;}
+  const payload={
+    reminders_enabled:document.getElementById("remindersEnabled").checked,
+    reminder_lead_minutes:Number(document.getElementById("reminderLeadMinutes").value),
+    timezone:document.getElementById("reminderTimezone").value.trim()
+  };
+  if(button)button.disabled=true;
+  if(state)state.textContent="正在保存……";
+  try{
+    await jarvisRequest("/notification-preferences",{method:"PATCH",body:JSON.stringify(payload)});
+    if(state)state.textContent="设置已保存";
+    await jarvisLoadNotifications();
+  }catch(error){if(state)state.textContent="保存失败："+error.message;}
+  finally{if(button)button.disabled=false;}
 }
 async function jarvisLoadNotifications() {
   const root=document.getElementById("notificationList");
