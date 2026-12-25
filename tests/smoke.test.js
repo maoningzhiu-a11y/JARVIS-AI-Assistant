@@ -151,3 +151,10 @@ test("personal memories support importance levels from 1 to 5",()=>{
   assert.ok(html.includes('JSON.stringify({content,category,importance})'));
   assert.ok(html.includes('["","低","较低","普通","重要","核心"]'));
 });
+
+test("personal memories can be edited inline with the authenticated PATCH endpoint",()=>{
+  assert.ok(html.includes("function jarvisEditMemory(memory,row)"));
+  assert.ok(html.includes('textContent="编辑"'));
+  assert.ok(html.includes('method:"PATCH",body:JSON.stringify({content:nextContent,category:nextCategory,importance:Number(importance.value)})'));
+  assert.ok(html.includes('textContent="保存修改"'));
+});
