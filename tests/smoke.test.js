@@ -83,3 +83,22 @@ test("command center has a live clock and safe quick prompt actions",()=>{
 });
 
 test("task center renders live totals and completion progress from workspace data",()=>{assert.match(html,/id="taskOverview"/);assert.match(html,/id="taskTotal"/);assert.match(html,/id="taskPending"/);assert.match(html,/id="taskActive"/);assert.match(html,/id="taskCompleted"/);assert.match(html,/id="taskProgressBar"/);assert.match(html,/function jarvisRenderTaskOverview\(tasks\)/);assert.match(html,/jarvisRenderTaskOverview\(tasks\.items\)/);assert.match(html,/Math\.round\(completed\/total\*100\)/);});
+
+test("holographic reactor reflects thinking, listening, speaking and error states",()=>{
+  assert.match(html,/id="neuralReactor" data-state="idle"/);
+  assert.match(html,/function jarvisSetCoreState\(state,label\)/);
+  for(const state of ["thinking","listening","speaking","error"]) assert.match(html,new RegExp('data-state="'+state+'"'));
+  assert.match(html,/jarvisSetCoreState\("thinking","Thinking"\)/);
+  assert.match(html,/jarvisSetCoreState\("speaking","Speaking"\)/);
+});
+
+test("voice input and speech output expose live status and graceful errors",()=>{
+  assert.match(html,/id="voiceInputState"/);
+  assert.match(html,/id="voiceOutputState"/);
+  assert.match(html,/function jarvisSetVoiceState\(input,output\)/);
+  assert.match(html,/r\.onerror=e=>/);
+  assert.match(html,/utterance\.onstart=/);
+  assert.match(html,/utterance\.onend=/);
+  assert.match(html,/utterance\.onerror=/);
+  assert.match(html,/jarvisSetVoiceState\("正在聆听","待命"\)/);
+});
