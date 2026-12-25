@@ -243,7 +243,15 @@ export default {
       if (!auth) return json({ success: false, error: "请先登录。" }, 401, headers);
       return handleNotifications(request, env, url, auth.user, headers);
     }
-    if (url.pathname === "/assistant/daily-summary") {\n      if (!env.DB || typeof env.DB.prepare !== "function") {\n        return json({ success: false, error: "账户数据库尚未配置。" }, 503, headers);\n      }\n      const auth = await authenticate(request, env.DB);\n      if (!auth) return json({ success: false, error: "请先登录。" }, 401, headers);\n      return handleDailySummary(request, env, auth.user, headers);\n    }\n    if (url.pathname === "/assistant/daily-plan") {
+    if (url.pathname === "/assistant/daily-summary") {
+      if (!env.DB || typeof env.DB.prepare !== "function") {
+        return json({ success: false, error: "账户数据库尚未配置。" }, 503, headers);
+      }
+      const auth = await authenticate(request, env.DB);
+      if (!auth) return json({ success: false, error: "请先登录。" }, 401, headers);
+      return handleDailySummary(request, env, auth.user, headers);
+    }
+    if (url.pathname === "/assistant/daily-plan") {
       if (!env.DB || typeof env.DB.prepare !== "function") {
         return json({ success: false, error: "账户数据库尚未配置。" }, 503, headers);
       }
