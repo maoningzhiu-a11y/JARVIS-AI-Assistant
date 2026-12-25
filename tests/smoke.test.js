@@ -291,3 +291,20 @@ test("task calendar groups overdue and next-seven-day due tasks and filters with
 });
 
 test("task overdue status compares the actual due timestamp rather than only the calendar day",()=>{assert.ok(html.includes("function jarvisIsTaskOverdue(task,now=Date.now())"));assert.ok(html.includes("return Number.isFinite(due)&&due<now&&task.status!==\"completed\"&&task.status!==\"cancelled\""));assert.ok(html.includes("const overdue=active.filter(task=>jarvisIsTaskOverdue(task))"));});
+
+test("notification center filters read states, summarizes counts and locates linked tasks",()=>{
+  assert.ok(html.includes('id="notificationSummary"'));
+  assert.ok(html.includes('data-notification-filter="all"'));
+  assert.ok(html.includes('data-notification-filter="unread"'));
+  assert.ok(html.includes('data-notification-filter="read"'));
+  assert.ok(html.includes('function jarvisSetNotificationFilter(filter)'));
+  assert.ok(html.includes('function jarvisRenderNotifications()'));
+  assert.ok(html.includes('jarvisNotificationItems=Array.isArray(result.items)?result.items:[]'));
+  assert.ok(html.includes('const unread=items.filter(item=>!item.read_at).length,read=items.length-unread'));
+  assert.ok(html.includes('jarvisRequest("/notifications/"+item.id,{method:"PATCH",body:JSON.stringify({read:true})})'));
+  assert.ok(html.includes('定位关联任务'));
+  assert.ok(html.includes('jarvisRenderTasks(jarvisTaskItems)'));
+  assert.ok(html.includes('jarvisNotificationItems=[];jarvisNotificationFilter="all"'));
+  assert.ok(html.includes('标记已读只更新提醒状态，不会改变关联任务'));
+  assert.ok(html.includes('jarvisRequest("/notifications?limit=100")'));
+});
