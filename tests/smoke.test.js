@@ -230,3 +230,16 @@ test("continuous voice mode is opt-in, stoppable, and waits for speech playback"
   assert.ok(html.includes("jarvisSpeechPending=true"));
   assert.ok(html.includes("if(jarvisContinuousVoice&&!jarvisSpeechPending)"));
 });
+
+test("daily plan center previews a selected date and requires explicit user action for follow-up",()=>{
+  assert.ok(html.includes('id="dailyPlanDate"'));
+  assert.ok(html.includes('onclick="jarvisDailyPlan()"'));
+  assert.ok(html.includes('id="copyDailyPlanButton"'));
+  assert.ok(html.includes('id="refineDailyPlanButton"'));
+  assert.ok(html.includes("let jarvisCurrentDailyPlan=\"\""));
+  assert.ok(html.includes("async function jarvisCopyDailyPlan()"));
+  assert.ok(html.includes("function jarvisUseDailyPlanInChat()"));
+  assert.ok(html.includes('body:JSON.stringify({date})'));
+  assert.ok(html.includes("不会自动创建或修改任务"));
+  assert.ok(html.includes("document.execCommand(\"copy\")"));
+});
