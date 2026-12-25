@@ -310,7 +310,8 @@ test("notification center filters read states, summarizes counts and locates lin
   assert.ok(html.includes('jarvisRequest("/notifications?limit=100")'));
 });
 
-\ntest("notification preferences UI supports enablement, lead time, IANA timezone and explicit save",()=>{
+
+test("notification preferences UI supports enablement, lead time, IANA timezone and explicit save",()=>{
   assert.ok(html.includes('id="remindersEnabled"'));
   assert.ok(html.includes('id="reminderLeadMinutes"'));
   for(const value of ["5","15","30","60"])assert.ok(html.includes('value="'+value+'"'));
