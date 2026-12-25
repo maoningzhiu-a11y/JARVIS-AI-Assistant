@@ -27,6 +27,11 @@ function makeDB(tasks=[]) {
             return {meta:{changes:1}};
           }
           if(sql.includes("UPDATE jarvis_notifications SET read_at")) {
+            if(args.length===2) {
+              const unread=notifications.filter(x=>x.user_id===args[1]&&!x.read_at);
+              for(const n of unread)n.read_at=args[0];
+              return {meta:{changes:unread.length}};
+            }
             const n=notifications.find(x=>x.id===args[1]&&x.user_id===args[2]&&!x.read_at);
             if(n)n.read_at=args[0];
             return {meta:{changes:n?1:0}};
