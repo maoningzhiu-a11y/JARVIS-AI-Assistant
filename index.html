@@ -85,6 +85,9 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
     </div>
     <div class="account-panel">
       <b>任务中心</b>
+      <textarea id="taskExtractText" maxlength="5000" placeholder="粘贴聊天内容或想法，贾维斯将识别其中的待办事项（仅生成草稿）"></textarea>
+      <button onclick="jarvisExtractTasks()">识别任务草稿</button>
+      <div id="taskDrafts" class="account-list" style="margin-top:8px"></div>
       <input id="taskTitle" maxlength="200" placeholder="任务标题">
       <input id="taskDue" type="datetime-local" aria-label="任务截止时间（可选）">
       <button onclick="jarvisCreateTask()">添加任务</button>
@@ -174,6 +177,34 @@ async function jarvisDailyPlan() {
     const result=await jarvisRequest("/assistant/daily-plan",{method:"POST",body:JSON.stringify({date:new Date().toISOString().slice(0,10)})});
     jarvisText("dailyPlan",result.plan);
   } catch(error) { jarvisText("dailyPlan","计划生成失败："+error.message); }
+}
+async function jarvisExtractTasks() {
+  const text=document.getElementById("taskExtractText").value.trim();
+  const root=document.getElementById("taskDrafts");
+  root.replaceChildren();
+  if(!jarvisToken){jarvisText("accountStatus","请先登录，再使用任务识别。");return;}
+  if(!text){jarvisText("accountStatus","请先输入需要识别的内容。");return;}
+  const loading=document.createElement("small");loading.textContent="正在识别待办事项……";root.appendChild(loading);
+  try {
+    const result=await jarvisRequest("/assistant/extract-tasks",{method:"POST",body:JSON.stringify({text})});
+    root.replaceChildren();
+    if(!result.drafts.length){const empty=document.createElement("small");empty.textContent="没有识别到明确的待办事项。";root.appendChild(empty);return;}
+    result.drafts.forEach(draft=>{
+      const item=document.createElement("div");item.className="account-item";
+      const details=document.createElement("div");
+      details.textContent=draft.title+" · "+draft.priority+(draft.due_at?" · "+draft.due_at:"")+(draft.description?" · "+draft.description:"");
+      item.appendChild(details);
+      const create=document.createElement("button");create.textContent="确认并创建任务";create.style.marginTop="6px";
+      create.onclick=async()=>{
+        create.disabled=true;
+        try {const payload={title:draft.title,description:draft.description,priority:draft.priority};if(draft.due_at)payload.due_at=draft.due_at;
+          await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)});
+          item.textContent="已创建："+draft.title;await jarvisLoadWorkspace();
+        } catch(error){create.disabled=false;details.textContent="创建失败："+error.message;}
+      };
+      item.appendChild(create);root.appendChild(item);
+    });
+  } catch(error){root.replaceChildren();const message=document.createElement("small");message.textContent="识别失败："+error.message;root.appendChild(message);}
 }
 async function jarvisCreateTask() {
   try { const title=document.getElementById("taskTitle").value.trim(); const due=document.getElementById("taskDue").value; const payload={title}; if(due) payload.due_at=new Date(due).toISOString(); await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)}); document.getElementById("taskTitle").value="";document.getElementById("taskDue").value="";await jarvisLoadWorkspace(); }
