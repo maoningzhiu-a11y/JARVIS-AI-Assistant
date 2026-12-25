@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS jarvis_users (
   username_normalized TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   password_salt TEXT NOT NULL,
+  password_algorithm TEXT NOT NULL DEFAULT 'PBKDF2-SHA256',
+  password_iterations INTEGER NOT NULL DEFAULT 310000,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   disabled_at TEXT
