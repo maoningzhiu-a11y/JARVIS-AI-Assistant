@@ -74,7 +74,11 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
   </div>
   <div class="account-grid">
     <div class="account-panel">
-      <b>个人长期记忆</b>
+      <div class="account-panel">
+      <b>每日智能计划</b>
+      <button onclick="jarvisDailyPlan()">生成今日计划</button>
+      <div id="dailyPlan" class="account-list" style="white-space:pre-wrap;margin-top:10px">登录后可根据你的未完成任务生成每日计划。</div>
+    </div>\n      <b>个人长期记忆</b>
       <textarea id="memoryContent" maxlength="8000" placeholder="输入希望贾维斯保存的个人知识或偏好"></textarea>
       <button onclick="jarvisCreateMemory()">保存记忆</button>
       <div id="memoryList" class="account-list"></div>
@@ -163,6 +167,13 @@ async function jarvisCreateProject() {
 async function jarvisCreateMemory() {
   try { const content=document.getElementById("memoryContent").value.trim(); await jarvisRequest("/memory",{method:"POST",body:JSON.stringify({content})}); document.getElementById("memoryContent").value="";await jarvisLoadWorkspace(); }
   catch(error){jarvisText("accountStatus","保存记忆失败："+error.message);}
+}
+async function jarvisDailyPlan() {
+  try {
+    jarvisText("dailyPlan","正在整理你的任务并生成计划……");
+    const result=await jarvisRequest("/assistant/daily-plan",{method:"POST",body:JSON.stringify({date:new Date().toISOString().slice(0,10)})});
+    jarvisText("dailyPlan",result.plan);
+  } catch(error) { jarvisText("dailyPlan","计划生成失败："+error.message); }
 }
 async function jarvisCreateTask() {
   try { const title=document.getElementById("taskTitle").value.trim(); const due=document.getElementById("taskDue").value; const payload={title}; if(due) payload.due_at=new Date(due).toISOString(); await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)}); document.getElementById("taskTitle").value="";document.getElementById("taskDue").value="";await jarvisLoadWorkspace(); }
