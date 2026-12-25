@@ -425,3 +425,15 @@ test("system diagnostics show live page uptime, visibility and reduced-motion pr
   assert.ok(html.includes('document.addEventListener("visibilitychange",jarvisUpdateRuntimeStatus)'));
   assert.ok(html.includes('jarvisUpdateRuntimeStatus();'));
 });
+
+test("device capability hints are local-only, optional and update with motion preference changes",()=>{
+  assert.ok(html.includes('id="processorHintStatus"'));
+  assert.ok(html.includes('id="deviceMemoryHintStatus"'));
+  assert.ok(html.includes('const jarvisReducedMotionQuery=window.matchMedia("(prefers-reduced-motion: reduce)")'));
+  assert.ok(html.includes('Number.isFinite(navigator.hardwareConcurrency)'));
+  assert.ok(html.includes('Number.isFinite(navigator.deviceMemory)'));
+  assert.ok(html.includes('浏览器未提供'));
+  assert.ok(html.includes('约 "+navigator.deviceMemory+" GB（浏览器估算）'));
+  assert.ok(html.includes('jarvisReducedMotionQuery.addEventListener("change",jarvisUpdateRuntimeStatus)'));
+  assert.ok(html.includes('jarvisReducedMotionQuery.addListener(jarvisUpdateRuntimeStatus)'));
+});
