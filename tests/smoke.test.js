@@ -25,3 +25,12 @@ test("keyboard and voice input handlers are present", () => {
   assert.match(html, /SpeechRecognition/);
   assert.match(html, /r\.onerror/);
 });
+
+test("chat requests have timeout and strict response validation", () => {
+  assert.match(html, /new AbortController\(\)/);
+  assert.match(html, /setTimeout\(\(\) => controller\.abort\(\), 30000\)/);
+  assert.match(html, /contentType\.toLowerCase\(\)\.includes\(['"]application\/json['"]\)/);
+  assert.match(html, /data\.success !== true/);
+  assert.match(html, /typeof data\.reply !== "string"/);
+  assert.match(html, /clearTimeout\(timeoutId\)/);
+});
