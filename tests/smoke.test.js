@@ -334,6 +334,18 @@ test("worker exposes authenticated notification preference API and scheduler rea
   assert.ok(migration.includes("CHECK (reminder_lead_minutes IN (5,15,30,60))"));
 });
 
+test("notification center supports safe keyword and timezone-aware date filtering without mutating records",()=>{
+  assert.ok(html.includes('id="notificationSearch"'));
+  assert.ok(html.includes('id="notificationDateFilter"'));
+  assert.ok(html.includes('function jarvisNotificationLocalDate(value)'));
+  assert.ok(html.includes('timeZone:jarvisNotificationTimezone,year:"numeric",month:"2-digit",day:"2-digit"'));
+  assert.ok(html.includes('[item.title,item.message].some(value=>String(value||"").toLocaleLowerCase().includes(search))'));
+  assert.ok(html.includes('jarvisNotificationLocalDate(item.scheduled_for||item.created_at)===selectedDate'));
+  assert.ok(html.includes('return stateMatch&&textMatch&&dateMatch'));
+  assert.ok(html.includes('没有符合当前筛选条件的提醒。'));
+  assert.ok(html.includes('筛选只影响显示，不会删除或修改提醒'));
+});
+
 test("notification center offers a bulk mark-as-read action scoped to the signed-in user",()=>{
   assert.ok(html.includes('onclick="jarvisMarkAllNotificationsRead()"'));
   assert.ok(html.includes('function jarvisMarkAllNotificationsRead()'));
