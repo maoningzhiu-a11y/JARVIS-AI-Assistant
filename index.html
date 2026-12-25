@@ -25,6 +25,8 @@ input{width:100%;padding:13px;background:#10263c;border:1px solid #246080;border
 .chat{height:180px;overflow:auto;background:#09182a;padding:12px;border-radius:9px;margin:12px 0;font-size:14px}
 .msg{padding:8px;margin:6px 0;border-radius:7px;background:#12324b}
 footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
+
+.account{margin:16px 0;padding:16px;background:#0b1d32;border:1px solid #17628b;border-radius:12px}.account h3{margin:4px 0 12px;color:#55d9ff}.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.account-panel{background:#09182a;border-radius:9px;padding:12px;margin-top:12px}.account-panel input,.account-panel textarea{width:100%;padding:11px;background:#10263c;border:1px solid #246080;border-radius:8px;color:white;margin:6px 0}.account-panel textarea{min-height:64px;resize:vertical}.account-list{font-size:13px;color:#c7e8f7;max-height:180px;overflow:auto}.account-item{padding:8px;border-bottom:1px solid #16415e;overflow-wrap:anywhere}.account-actions{display:flex;gap:8px;flex-wrap:wrap}.account small{color:#91b4ca}@media(max-width:600px){.account-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -50,6 +52,43 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
 <div class="card"><b>⚙ 系统设置</b><p>连接、权限与安全管理</p></div>
 </div>
 
+
+<section class="account">
+  <h3>账户与个人工作空间</h3>
+  <div id="accountStatus"><small>尚未登录。登录后可同步管理自己的项目、记忆和任务。</small></div>
+  <div class="account-grid">
+    <div class="account-panel">
+      <b>账户登录</b>
+      <input id="accountUsername" autocomplete="username" placeholder="用户名（3–32位）">
+      <input id="accountPassword" type="password" autocomplete="current-password" placeholder="密码">
+      <div class="account-actions"><button onclick="jarvisLogin()">登录</button><button onclick="jarvisLogout()">退出登录</button></div>
+      <small>目前注册入口关闭，账户注册服务尚未开放。</small>
+    </div>
+    <div class="account-panel">
+      <b>我的项目</b>
+      <input id="projectName" maxlength="80" placeholder="新项目名称">
+      <input id="projectDescription" maxlength="2000" placeholder="项目说明（可选）">
+      <button onclick="jarvisCreateProject()">创建项目</button>
+      <div id="projectList" class="account-list"></div>
+    </div>
+  </div>
+  <div class="account-grid">
+    <div class="account-panel">
+      <b>个人长期记忆</b>
+      <textarea id="memoryContent" maxlength="8000" placeholder="输入希望贾维斯保存的个人知识或偏好"></textarea>
+      <button onclick="jarvisCreateMemory()">保存记忆</button>
+      <div id="memoryList" class="account-list"></div>
+    </div>
+    <div class="account-panel">
+      <b>任务中心</b>
+      <input id="taskTitle" maxlength="200" placeholder="任务标题">
+      <input id="taskDue" type="datetime-local" aria-label="任务截止时间（可选）">
+      <button onclick="jarvisCreateTask()">添加任务</button>
+      <div id="taskList" class="account-list"></div>
+    </div>
+  </div>
+</section>
+
 <section class="card">
 <b>贾维斯 · 智能对话</b>
 <div class="chat" id="chat">
@@ -70,6 +109,67 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
 </main>
 <footer>JARVIS PERSONAL AI · VERSION 0.1</footer>
 <script>
+
+const JARVIS_BASE = "https://jarvis-ai-backend.maoningzhiu.workers.dev";
+let jarvisToken = sessionStorage.getItem("jarvis_session_token") || "";
+async function jarvisRequest(path, options = {}) {
+  const headers = { "Accept":"application/json", ...(options.body ? {"Content-Type":"application/json"} : {}), ...(jarvisToken ? {"Authorization":"Bearer "+jarvisToken} : {}), ...(options.headers || {}) };
+  const response = await fetch(JARVIS_BASE + path, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success !== true) throw new Error(data.error || ("请求失败（HTTP "+response.status+"）"));
+  return data;
+}
+function jarvisText(id, value) { const el=document.getElementById(id); if(el) el.textContent=value; }
+function jarvisAddList(id, rows, formatter, action) {
+  const root=document.getElementById(id); root.replaceChildren();
+  if (!rows.length) { const empty=document.createElement("small"); empty.textContent="暂无记录"; root.appendChild(empty); return; }
+  rows.forEach(row=>{
+    const item=document.createElement("div"); item.className="account-item";
+    const label=document.createElement("span"); label.textContent=formatter(row); item.appendChild(label);
+    if(action){ const btn=document.createElement("button"); btn.textContent=action.label; btn.style.marginLeft="8px"; btn.style.padding="6px 9px"; btn.onclick=()=>action.run(row); item.appendChild(btn); }
+    root.appendChild(item);
+  });
+}
+async function jarvisLogin() {
+  const username=document.getElementById("accountUsername").value.trim();
+  const password=document.getElementById("accountPassword").value;
+  try {
+    const response=await jarvisRequest("/auth/login",{method:"POST",body:JSON.stringify({username,password})});
+    jarvisToken=response.token; sessionStorage.setItem("jarvis_session_token",jarvisToken);
+    document.getElementById("accountPassword").value="";
+    jarvisText("accountStatus","已登录："+response.user.username);
+    await jarvisLoadWorkspace();
+  } catch(error) { jarvisText("accountStatus","登录失败："+error.message); }
+}
+async function jarvisLogout() {
+  try { if(jarvisToken) await jarvisRequest("/auth/logout",{method:"POST"}); } catch(error) { console.warn("Logout request:",error.message); }
+  jarvisToken=""; sessionStorage.removeItem("jarvis_session_token");
+  ["projectList","memoryList","taskList"].forEach(id=>document.getElementById(id).replaceChildren());
+  jarvisText("accountStatus","已退出登录。");
+}
+async function jarvisLoadWorkspace() {
+  if(!jarvisToken) return;
+  try {
+    const [projects,memories,tasks]=await Promise.all([jarvisRequest("/projects"),jarvisRequest("/memory"),jarvisRequest("/tasks")]);
+    jarvisAddList("projectList",projects.items,p=>p.name+" — "+(p.description||"无说明"),{label:"归档",run:async p=>{await jarvisRequest("/projects/"+p.id,{method:"DELETE"});await jarvisLoadWorkspace();}});
+    jarvisAddList("memoryList",memories.items,m=>m.category+" · "+m.content,{label:"删除",run:async m=>{await jarvisRequest("/memory/"+m.id,{method:"DELETE"});await jarvisLoadWorkspace();}});
+    jarvisAddList("taskList",tasks.items,t=>t.title+" · "+t.status+" · "+t.priority,{label:"完成",run:async t=>{await jarvisRequest("/tasks/"+t.id,{method:"PATCH",body:JSON.stringify({status:"completed"})});await jarvisLoadWorkspace();}});
+  } catch(error) { jarvisText("accountStatus","工作空间加载失败："+error.message); }
+}
+async function jarvisCreateProject() {
+  try { const name=document.getElementById("projectName").value.trim(); const description=document.getElementById("projectDescription").value; await jarvisRequest("/projects",{method:"POST",body:JSON.stringify({name,description})}); document.getElementById("projectName").value="";document.getElementById("projectDescription").value="";await jarvisLoadWorkspace(); }
+  catch(error){jarvisText("accountStatus","创建项目失败："+error.message);}
+}
+async function jarvisCreateMemory() {
+  try { const content=document.getElementById("memoryContent").value.trim(); await jarvisRequest("/memory",{method:"POST",body:JSON.stringify({content})}); document.getElementById("memoryContent").value="";await jarvisLoadWorkspace(); }
+  catch(error){jarvisText("accountStatus","保存记忆失败："+error.message);}
+}
+async function jarvisCreateTask() {
+  try { const title=document.getElementById("taskTitle").value.trim(); const due=document.getElementById("taskDue").value; const payload={title}; if(due) payload.due_at=new Date(due).toISOString(); await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)}); document.getElementById("taskTitle").value="";document.getElementById("taskDue").value="";await jarvisLoadWorkspace(); }
+  catch(error){jarvisText("accountStatus","创建任务失败："+error.message);}
+}
+if(jarvisToken) { jarvisRequest("/auth/me").then(r=>{jarvisText("accountStatus","已登录："+r.user.username);return jarvisLoadWorkspace();}).catch(()=>{jarvisToken="";sessionStorage.removeItem("jarvis_session_token");jarvisText("accountStatus","登录状态已过期，请重新登录。");}); }
+
 function greet(){
 document.getElementById('status').innerText='贾维斯：我在这里，随时为你服务。';
 }
