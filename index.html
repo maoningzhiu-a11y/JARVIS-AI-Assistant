@@ -126,7 +126,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
   <small class="notification-note">关闭后不再生成新的提前或逾期提醒；已有提醒记录保留。时区用于账户时间显示，不改变任务截止时间。当前为站内提醒，不是 Android 系统推送。</small>
 </div>
 <div class="notification-center" style="margin-top:10px">
-  <div class="notification-center-head"><b>站内提醒中心</b><button type="button" onclick="jarvisLoadNotifications()">刷新提醒</button></div>
+  <div class="notification-center-head"><b>站内提醒中心</b><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="jarvisMarkAllNotificationsRead()">全部标记已读</button><button type="button" onclick="jarvisLoadNotifications()">刷新提醒</button></div></div>
   <div id="notificationSummary" class="notification-summary" aria-live="polite">登录后同步提醒统计。</div>
   <div class="notification-filters" role="group" aria-label="提醒状态筛选">
     <button type="button" data-notification-filter="all" aria-pressed="true" onclick="jarvisSetNotificationFilter('all')">全部</button>
@@ -582,6 +582,14 @@ async function jarvisSaveNotificationPreferences(){
     await jarvisLoadNotifications();
   }catch(error){if(state)state.textContent="保存失败："+error.message;}
   finally{if(button)button.disabled=false;}
+}
+async function jarvisMarkAllNotificationsRead(){
+  if(!jarvisToken){jarvisText("notificationSummary","请先登录");return;}
+  try{
+    const result=await jarvisRequest("/notifications",{method:"PATCH",body:JSON.stringify({read:true})});
+    jarvisText("notificationSummary","已将 "+Number(result.updated||0)+" 条提醒标记为已读。");
+    await jarvisLoadNotifications();
+  }catch(error){jarvisText("notificationSummary","批量标记失败："+error.message);}
 }
 async function jarvisLoadNotifications() {
   const root=document.getElementById("notificationList");
