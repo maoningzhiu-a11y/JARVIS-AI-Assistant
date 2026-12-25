@@ -45,6 +45,7 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
 <h2>你好，主人</h2>
 <p id="status">贾维斯系统界面已启动</p>
 <button onclick="greet()">呼叫贾维斯</button>
+<button id="installAppButton" hidden onclick="jarvisInstallApp()">安装贾维斯</button>
 </section>
 
 <div class="grid">
@@ -392,6 +393,19 @@ document.getElementById('status').innerText='语音识别暂不可用：'+(e.err
 r.onend=()=>{document.getElementById('question').focus();};
 r.start();
 }
+let jarvisInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",event=>{
+  event.preventDefault();jarvisInstallPrompt=event;
+  document.getElementById("installAppButton").hidden=false;
+});
+async function jarvisInstallApp() {
+  if(!jarvisInstallPrompt){document.getElementById("status").textContent="请打开浏览器菜单，选择“添加到主屏幕”。";return;}
+  jarvisInstallPrompt.prompt();
+  const choice=await jarvisInstallPrompt.userChoice;
+  if(choice.outcome==="accepted") document.getElementById("status").textContent="JARVIS 已开始安装。";
+  jarvisInstallPrompt=null;document.getElementById("installAppButton").hidden=true;
+}
+window.addEventListener("appinstalled",()=>{document.getElementById("status").textContent="JARVIS 已安装到设备。";});
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("JARVIS offline shell unavailable:", error))); }
 </script>
 </body>
