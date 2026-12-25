@@ -138,3 +138,9 @@ test("personal memory library supports search and dynamic category filtering",()
   assert.ok(html.includes("jarvisRenderMemories(memories.items)"));
   assert.ok(html.includes("label.textContent=(memory.category||\"general\")"));
 });
+
+test("personal memories can be saved with a user-defined category",()=>{
+  assert.ok(html.includes('id="memoryCategoryInput"'));
+  assert.ok(html.includes('const category=document.getElementById("memoryCategoryInput").value.trim()||"general"'));
+  assert.ok(html.includes('JSON.stringify({content,category})'));
+});
