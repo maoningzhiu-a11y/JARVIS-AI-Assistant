@@ -412,3 +412,16 @@ test("diagnostics show secure context, registered offline worker and local stora
   assert.ok(html.includes('尚未注册'));
   assert.ok(html.includes('浏览器未提供用量'));
 });
+
+test("system diagnostics show live page uptime, visibility and reduced-motion preference",()=>{
+  assert.ok(html.includes('id="pageUptime"'));
+  assert.ok(html.includes('id="pageVisibilityStatus"'));
+  assert.ok(html.includes('id="reducedMotionStatus"'));
+  assert.ok(html.includes('const jarvisPageStartedAt=performance.now()'));
+  assert.ok(html.includes('function jarvisFormatDuration(milliseconds)'));
+  assert.ok(html.includes('function jarvisUpdateRuntimeStatus()'));
+  assert.ok(html.includes('document.visibilityState==="visible"'));
+  assert.ok(html.includes('window.matchMedia("(prefers-reduced-motion: reduce)")'));
+  assert.ok(html.includes('document.addEventListener("visibilitychange",jarvisUpdateRuntimeStatus)'));
+  assert.ok(html.includes('jarvisUpdateRuntimeStatus();'));
+});
