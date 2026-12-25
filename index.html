@@ -109,21 +109,33 @@ async function send() {
 
   const loading = chat.lastElementChild;
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
+
   try {
     const response = await fetch(JARVIS_API, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "Accept": "application/json"
       },
+      signal: controller.signal,
       body: JSON.stringify({
         messages: jarvisMessages.slice(-12)
       })
     });
 
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+      throw new Error("AI服务返回了非JSON响应，请检查后端接口。");
+    }
+
     const data = await response.json();
 
-    if (!response.ok || !data.success || !data.reply) {
-      throw new Error(data.detail || data.error || "AI连接失败");
+    if (!response.ok || !data || data.success !== true ||
+        typeof data.reply !== "string" || !data.reply.trim()) {
+      throw new Error((data && (data.detail || data.error)) ||
+        ("AI服务请求失败（HTTP " + response.status + "）"));
     }
 
     loading.textContent = "贾维斯：" + data.reply;
@@ -138,11 +150,13 @@ async function send() {
 
   } catch (error) {
     jarvisMessages.pop();
-    loading.textContent =
-      "贾维斯：连接暂时失败，请稍后重试。错误：" +
-      error.message;
+    const message = error.name === "AbortError"
+      ? "连接超时（30秒），请检查网络或后端服务。"
+      : error.message;
+    loading.textContent = "贾维斯：连接暂时失败。 " + message;
 
   } finally {
+    clearTimeout(timeoutId);
     jarvisSending = false;
     input.disabled = false;
     input.focus();
