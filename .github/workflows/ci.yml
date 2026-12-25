@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: 22
       - name: Run smoke tests
-        run: node --test tests/smoke.test.js tests/worker.test.mjs tests/migration.test.mjs tests/auth.test.mjs tests/auth-api.test.mjs tests/personal-data.test.mjs
+        run: node --test tests/smoke.test.js tests/worker.test.mjs tests/migration.test.mjs tests/auth.test.mjs tests/auth-api.test.mjs tests/personal-data.test.mjs tests/projects.test.mjs
