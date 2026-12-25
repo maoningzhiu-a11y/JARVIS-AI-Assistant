@@ -1056,13 +1056,17 @@ let jarvisContinuousVoice=false;
 let jarvisContinuousRecognition=null;
 let jarvisContinuousPending=false;
 let jarvisVoiceRestartTimer=null;
+let jarvisVoiceRetryAttempts=0;
 function jarvisStopRecognitionInstance(){
   if(jarvisContinuousRecognition){try{jarvisContinuousRecognition.onend=null;jarvisContinuousRecognition.stop();}catch{}jarvisContinuousRecognition=null;}
 }
 function jarvisRestartContinuousVoice(){
   if(!jarvisContinuousVoice||jarvisSending||jarvisContinuousPending)return;
   clearTimeout(jarvisVoiceRestartTimer);
-  jarvisVoiceRestartTimer=setTimeout(()=>{if(jarvisContinuousVoice&&!jarvisSending&&!jarvisContinuousPending)jarvisStartContinuousRecognition();},650);
+  const delay=Math.min(650*Math.pow(2,jarvisVoiceRetryAttempts),10000);
+  jarvisVoiceRetryAttempts=Math.min(jarvisVoiceRetryAttempts+1,4);
+  jarvisSetVoiceState("语音连接恢复中（"+Math.ceil(delay/1000)+"秒后重试）",null);
+  jarvisVoiceRestartTimer=setTimeout(()=>{if(jarvisContinuousVoice&&!jarvisSending&&!jarvisContinuousPending)jarvisStartContinuousRecognition();},delay);
 }
 function jarvisStartContinuousRecognition(){
   if(!jarvisContinuousVoice||jarvisSending||jarvisContinuousRecognition)return;
@@ -1075,7 +1079,7 @@ function jarvisStartContinuousRecognition(){
     const transcript=result&&result[0]?String(result[0].transcript||"").trim():"";
     if(!transcript||jarvisContinuousPending)return;
     if(!result.isFinal){jarvisSetVoiceState("实时识别："+transcript.slice(0,90),null);return;}
-    jarvisContinuousPending=true;
+    jarvisContinuousPending=true;jarvisVoiceRetryAttempts=0;
     const input=document.getElementById("question");input.value=transcript;
     jarvisSetVoiceState("已识别，正在发送","等待贾维斯回复");
     try{recognition.stop();}catch{}
@@ -1101,7 +1105,7 @@ function jarvisStartContinuousVoice(){
   jarvisStartContinuousRecognition();
 }
 function jarvisStopContinuousVoice(){
-  jarvisContinuousVoice=false;jarvisContinuousPending=false;clearTimeout(jarvisVoiceRestartTimer);jarvisStopRecognitionInstance();
+  jarvisContinuousVoice=false;jarvisContinuousPending=false;jarvisVoiceRetryAttempts=0;clearTimeout(jarvisVoiceRestartTimer);jarvisStopRecognitionInstance();
   const button=document.getElementById("continuousVoiceButton");if(button)button.textContent="开启连续语音";
   jarvisSetVoiceState("连续语音已停止",null);if(!jarvisSending)jarvisSetCoreState("idle","Standby");
 }
@@ -1112,18 +1116,23 @@ jarvisSetVoiceState("浏览器不支持","未启用");jarvisText("status","当�
 }
 const R=window.SpeechRecognition||window.webkitSpeechRecognition;
 const r=new R();r.lang='zh-CN';r.interimResults=true;r.maxAlternatives=1;
+let recognitionFinished=false;
+const recognitionTimeout=setTimeout(()=>{if(!recognitionFinished){recognitionFinished=true;try{r.stop();}catch{}jarvisSetVoiceState("识别超时，请靠近麦克风后重试","待命");jarvisText("status","暂未识别到语音（15秒超时），请检查麦克风权限和环境后重试。");}},15000);
 jarvisSetVoiceState("正在聆听","待命");jarvisSetCoreState("listening","Listening");
+r.onstart=()=>jarvisText("status","正在聆听，请开始说话（最长15秒）。");
 r.onresult=e=>{
   const result=e.results&&e.results[e.results.length-1];
   const transcript=result&&result[0]?String(result[0].transcript||"").trim():"";
   if(!transcript)return;
   if(!result.isFinal){jarvisSetVoiceState("实时识别："+transcript.slice(0,90),"待命");return;}
+  recognitionFinished=true;clearTimeout(recognitionTimeout);
   document.getElementById("question").value=transcript;
   jarvisSetVoiceState("识别完成","待命");jarvisText("status","语音识别完成，请检查文字后发送。");
 };
-r.onerror=e=>{jarvisSetVoiceState("识别失败："+(e.error||"请重试"),"待命");jarvisSetCoreState("error","Voice error");jarvisText("status","语音识别暂不可用："+(e.error||"请重试"));};
-r.onend=()=>{document.getElementById("question").focus();if(document.getElementById("neuralReactor")?.dataset.state==="listening")jarvisSetCoreState("idle","Standby");};
-try{r.start();}catch(error){jarvisSetVoiceState("无法启动："+error.message,"待命");jarvisSetCoreState("error","Voice error");}
+r.onnomatch=()=>{recognitionFinished=true;clearTimeout(recognitionTimeout);jarvisSetVoiceState("未听清，请重试","待命");jarvisText("status","没有识别到清晰语音，请靠近麦克风并重试。");};
+r.onerror=e=>{recognitionFinished=true;clearTimeout(recognitionTimeout);jarvisSetVoiceState("识别失败："+(e.error||"请重试"),"待命");jarvisSetCoreState("error","Voice error");jarvisText("status","语音识别暂不可用："+(e.error||"请重试"));};
+r.onend=()=>{clearTimeout(recognitionTimeout);document.getElementById("question").focus();if(document.getElementById("neuralReactor")?.dataset.state==="listening")jarvisSetCoreState("idle","Standby");};
+try{r.start();}catch(error){recognitionFinished=true;clearTimeout(recognitionTimeout);jarvisSetVoiceState("无法启动："+error.message,"待命");jarvisSetCoreState("error","Voice error");}
 }
 let jarvisInstallPrompt=null;
 window.addEventListener("beforeinstallprompt",event=>{
