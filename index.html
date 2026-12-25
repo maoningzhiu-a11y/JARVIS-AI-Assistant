@@ -10,123 +10,118 @@
 <link rel="apple-touch-icon" href="./assets/jarvis-icon.svg">
 <title>JARVIS | 私人智能助理</title>
 <style>
+:root{--bg:#030914;--panel:rgba(7,24,43,.78);--panel2:rgba(9,34,57,.78);--line:rgba(63,197,255,.25);--cyan:#55e6ff;--blue:#268dff;--muted:#8baec7;--white:#e8f8ff;--green:#63f5c4;--amber:#ffc36d}
 *{box-sizing:border-box}
-body{margin:0;background:#06101f;color:#dff7ff;font-family:Arial,"Microsoft YaHei",sans-serif}
-header{padding:20px;text-align:center;border-bottom:1px solid #164b70}
-h1{color:#48d9ff;letter-spacing:5px;margin:5px}
-.sub{color:#7eabc4;font-size:12px}
-main{max-width:900px;margin:auto;padding:18px}
-.status{text-align:center;padding:24px;background:#0b1d32;border:1px solid #17628b;border-radius:15px}
-.circle{width:110px;height:110px;border:3px solid #38cfff;border-radius:50%;margin:15px auto;display:grid;place-items:center;box-shadow:0 0 25px #087ba9}
-.circle span{font-size:38px;color:#54dfff}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}
-.card{background:#0b1d32;border:1px solid #174666;border-radius:12px;padding:17px;min-height:100px}
-.card b{color:#55d9ff}
-.card p{font-size:12px;color:#91b4ca}
-button{background:#087ca9;border:0;color:white;padding:12px 16px;border-radius:8px;cursor:pointer}
-button:active{opacity:.7}
-input{width:100%;padding:13px;background:#10263c;border:1px solid #246080;border-radius:8px;color:white;margin:8px 0}
-.chat{height:180px;overflow:auto;background:#09182a;padding:12px;border-radius:9px;margin:12px 0;font-size:14px}
-.msg{padding:8px;margin:6px 0;border-radius:7px;background:#12324b}
-footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
-
-.account{margin:16px 0;padding:16px;background:#0b1d32;border:1px solid #17628b;border-radius:12px}.account h3{margin:4px 0 12px;color:#55d9ff}.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.account-panel{background:#09182a;border-radius:9px;padding:12px;margin-top:12px}.account-panel input,.account-panel textarea{width:100%;padding:11px;background:#10263c;border:1px solid #246080;border-radius:8px;color:white;margin:6px 0}.account-panel textarea{min-height:64px;resize:vertical}.account-list{font-size:13px;color:#c7e8f7;max-height:180px;overflow:auto}.account-item{padding:8px;border-bottom:1px solid #16415e;overflow-wrap:anywhere}.account-actions{display:flex;gap:8px;flex-wrap:wrap}.account small{color:#91b4ca}@media(max-width:600px){.account-grid{grid-template-columns:1fr}}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 52% 0%,#0c2a49 0%,#061426 32%,#030914 72%);color:var(--white);font-family:Inter,Arial,"Microsoft YaHei",sans-serif;letter-spacing:.15px}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;background-image:linear-gradient(rgba(75,185,255,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(75,185,255,.13) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 85%);z-index:-1}
+button,input,textarea{font:inherit}
+button{min-height:44px;background:linear-gradient(135deg,#087cae,#1455a0);border:1px solid rgba(92,218,255,.48);color:#effcff;padding:10px 16px;border-radius:9px;cursor:pointer;box-shadow:0 0 18px rgba(18,150,220,.15);transition:.2s}
+button:hover{filter:brightness(1.18);box-shadow:0 0 22px rgba(54,194,255,.25)}
+button:active{transform:scale(.98)}
+input,textarea{width:100%;padding:13px;background:rgba(3,13,27,.82);border:1px solid #24516e;border-radius:9px;color:white;margin:7px 0;outline:none}
+input:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(85,230,255,.1)}
+input::placeholder,textarea::placeholder{color:#678ba6}
+header{height:68px;position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(14px,4vw,42px);background:rgba(3,10,22,.86);border-bottom:1px solid var(--line);backdrop-filter:blur(18px)}
+.brand{display:flex;align-items:center;gap:12px}.brand-mark{width:38px;height:38px;border:1px solid var(--cyan);border-radius:50%;display:grid;place-items:center;color:var(--cyan);font-weight:800;box-shadow:0 0 18px #087ca966,inset 0 0 12px #087ca944}
+h1{font-size:18px;letter-spacing:5px;margin:0;color:#b9f5ff}.sub{font-size:10px;letter-spacing:2px;color:#6fa8c8}
+.header-right{display:flex;align-items:center;gap:12px;font-size:11px;color:var(--muted)}.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;box-shadow:0 0 10px var(--green);margin-right:6px}
+main{max-width:1440px;margin:auto;padding:24px clamp(14px,3vw,38px) 60px}
+.eyebrow{font-size:10px;letter-spacing:2.5px;color:var(--cyan);text-transform:uppercase}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:18px;align-items:stretch}
+.hero-copy,.core-panel,.panel,.card,.account{background:linear-gradient(145deg,rgba(10,32,55,.9),rgba(4,15,29,.86));border:1px solid var(--line);border-radius:17px;box-shadow:0 14px 50px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.035)}
+.hero-copy{padding:clamp(20px,4vw,38px);position:relative;overflow:hidden}
+.hero-copy:after{content:"";position:absolute;width:260px;height:260px;right:-120px;bottom:-170px;border:1px solid #36bfff33;border-radius:50%;box-shadow:0 0 0 24px #36bfff08,0 0 0 50px #36bfff06}
+.hero h2{font-size:clamp(27px,4vw,48px);line-height:1.12;margin:14px 0 12px;letter-spacing:1px}.hero h2 span{color:var(--cyan);text-shadow:0 0 24px #28bfff55}
+.hero-copy p{max-width:600px;color:#9bbbd0;line-height:1.8;font-size:13px}
+.hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.core-panel{min-height:285px;display:grid;place-items:center;position:relative;overflow:hidden;background:radial-gradient(circle at center,#0d3d62 0,#071c33 40%,#04101e 72%)}
+.core-panel:before,.core-panel:after{content:"";position:absolute;border:1px solid #4bdcff30;border-radius:50%;width:230px;height:230px;box-shadow:0 0 35px #159bdf18}
+.core-panel:after{width:275px;height:275px;border-style:dashed;animation:spin 34s linear infinite}
+.reactor{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;position:relative;border:2px solid #58e6ff;box-shadow:0 0 18px #22bfff, inset 0 0 30px #168acb88,0 0 70px #168acb55;animation:pulse 3s ease-in-out infinite}
+.reactor:before,.reactor:after{content:"";position:absolute;border-radius:50%;border:1px solid #6be9ff88;inset:12px;transform:rotateX(68deg);box-shadow:0 0 18px #38cfff66}
+.reactor:after{inset:-17px;transform:rotateY(68deg);border-color:#238eff}
+.reactor-core{font-size:42px;color:#c6faff;text-shadow:0 0 24px #43dfff;font-weight:200;letter-spacing:4px}
+.core-label{position:absolute;bottom:20px;text-align:center;font-size:10px;letter-spacing:2px;color:#8edff5}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{filter:brightness(1.35);box-shadow:0 0 30px #22bfff,inset 0 0 45px #168acb}}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.metric{padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:rgba(7,24,42,.72)}.metric strong{display:block;font-size:18px;color:var(--cyan);margin-top:7px}.metric small{font-size:10px;color:var(--muted);letter-spacing:1px}
+.section-head{display:flex;justify-content:space-between;align-items:end;margin:30px 0 13px;gap:10px}.section-head h3{margin:5px 0 0;font-size:18px;letter-spacing:1px}.section-head small{color:var(--muted);font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 22px}
+.card{padding:18px;min-height:116px;position:relative;overflow:hidden}.card:after{content:"";position:absolute;right:-25px;top:-30px;width:90px;height:90px;border:1px solid #4bdcff20;border-radius:50%;box-shadow:0 0 0 14px #4bdcff08}
+.card b{color:#9cefff;font-size:14px}.card p{font-size:11px;color:#86a9c1;line-height:1.6;margin-bottom:0}
+.panel{padding:20px;margin-top:16px}.panel-title{font-size:15px;color:#b5efff;margin:0 0 14px}
+.account{padding:20px;margin:18px 0}.account h3{margin:4px 0 12px;color:#9cefff}.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.account-panel{background:rgba(3,14,27,.7);border:1px solid rgba(63,197,255,.14);border-radius:12px;padding:14px;margin-top:12px;min-width:0}.account-panel b{color:#a9eaff;font-size:13px}.account-panel input,.account-panel textarea{width:100%;padding:11px;background:#061426;border:1px solid #24516e;border-radius:8px;color:white;margin:6px 0}.account-panel textarea{min-height:64px;resize:vertical}.account-list{font-size:12px;color:#c7e8f7;max-height:190px;overflow:auto;line-height:1.65}.account-item{padding:9px 4px;border-bottom:1px solid #16415e;overflow-wrap:anywhere}.account-actions{display:flex;gap:8px;flex-wrap:wrap}.account small{color:#91b4ca}
+.chat-layout{display:grid;grid-template-columns:1fr minmax(220px,.32fr);gap:14px}.chat{height:260px;overflow:auto;background:rgba(2,11,23,.8);padding:14px;border:1px solid #1d4966;border-radius:11px;margin:12px 0;font-size:13px}.msg{padding:10px 12px;margin:8px 0;border-radius:8px;background:#0d2b44;border-left:2px solid #31c8f5;line-height:1.6}.chat-tools{display:flex;flex-wrap:wrap;gap:8px}.chat-tools button{font-size:12px}
+.status-list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.status-row{padding:13px;border:1px solid #1b4661;border-radius:10px;background:#061628;font-size:12px;color:#9abbd0}.status-row strong{display:block;color:#dff8ff;margin-top:7px;font-size:13px}
+.lab{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}.lab-visual{min-height:190px;display:grid;place-items:center;background:radial-gradient(circle,#0d456b,#06172a 65%);border:1px solid #235a79;border-radius:12px;position:relative;overflow:hidden}.lab-visual:before{content:"";width:130px;height:130px;border-radius:50%;border:1px solid #55e6ff;box-shadow:0 0 35px #16a7df66,inset 0 0 25px #16a7df66;transform:rotateX(65deg);position:absolute}.lab-ring{width:105px;height:105px;border:2px dashed #45cfff;border-radius:50%;animation:spin 18s linear infinite;display:grid;place-items:center;color:#aef4ff;text-shadow:0 0 12px #45cfff}
+footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding:28px 12px}
+@media(max-width:800px){.hero{grid-template-columns:1fr}.core-panel{min-height:230px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,1fr)}.chat-layout{grid-template-columns:1fr}}
+@media(max-width:560px){header{height:60px}.header-right .header-extra{display:none}main{padding-top:14px}.hero-copy{padding:22px}.hero h2{font-size:30px}.core-panel{min-height:210px}.grid{grid-template-columns:1fr 1fr;gap:9px}.card{padding:13px;min-height:105px}.card b{font-size:12px}.card p{font-size:10px}.account{padding:13px}.account-grid,.lab{grid-template-columns:1fr}.panel{padding:14px}.metrics{gap:8px}.metric{padding:11px}.metric strong{font-size:16px}.status-list{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <header>
-<h1>J.A.R.V.I.S</h1>
-<div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM</div>
+  <div class="brand"><div class="brand-mark">J</div><div><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI COMMAND SYSTEM</div></div></div>
+  <div class="header-right"><span><i class="live-dot"></i>系统在线</span><span class="header-extra">SECURE CONNECTION · v0.2</span><button id="installAppButton" hidden onclick="jarvisInstallApp()">安装到设备</button></div>
 </header>
 <main>
-<section class="status">
-<div class="sub">PERSONAL AI ASSISTANT</div>
-<div class="circle"><span>J</span></div>
-<h2>你好，主人</h2>
-<p id="status">贾维斯系统界面已启动</p>
-<button onclick="greet()">呼叫贾维斯</button>
-<button id="installAppButton" hidden onclick="jarvisInstallApp()">安装贾维斯</button>
-</section>
-
-<div class="grid">
-<div class="card"><b>◉ AI 智能中心</b><p>智能对话与问题分析</p></div>
-<div class="card"><b>◷ 任务管理</b><p>日常工作和任务安排</p></div>
-<div class="card"><b>◎ 个人记忆</b><p>保存个人知识与笔记</p></div>
-<div class="card"><b>▣ 文件中心</b><p>管理办公文件和资料</p></div>
-<div class="card"><b>◇ 3D 可视化</b><p>三维模型与机械展示</p></div>
-<div class="card"><b>⚙ 系统设置</b><p>连接、权限与安全管理</p></div>
-</div>
-
-
-<section class="account">
-  <h3>账户与个人工作空间</h3>
-  <div id="accountStatus"><small>尚未登录。登录后可同步管理自己的项目、记忆和任务。</small></div>
-  <div class="account-grid">
-    <div class="account-panel">
-      <b>账户登录</b>
-      <input id="accountUsername" autocomplete="username" placeholder="用户名（3–32位）">
-      <input id="accountPassword" type="password" autocomplete="current-password" placeholder="密码">
-      <div class="account-actions"><button onclick="jarvisLogin()">登录</button><button onclick="jarvisLogout()">退出登录</button></div>
-      <small>目前注册入口关闭，账户注册服务尚未开放。</small>
+  <section class="hero" id="home">
+    <div class="hero-copy">
+      <div class="eyebrow">PERSONAL INTELLIGENCE · COMMAND CENTER</div>
+      <h2>欢迎回来，<span>主人。</span></h2>
+      <p>我是 JARVIS，你的私人智能助理。通过自然语音与文字交互，管理日程、知识、任务和资料，并协助分析问题与执行经过授权的操作。</p>
+      <div class="hero-actions"><button onclick="greet()">⌁ 呼叫贾维斯</button><button onclick="document.getElementById('question').focus()">开始对话 ↗</button></div>
+      <p id="status">系统核心已启动 · 等待你的指令</p>
     </div>
-    <div class="account-panel">
-      <b>我的项目</b>
-      <input id="projectName" maxlength="80" placeholder="新项目名称">
-      <input id="projectDescription" maxlength="2000" placeholder="项目说明（可选）">
-      <button onclick="jarvisCreateProject()">创建项目</button>
-      <div id="projectList" class="account-list"></div>
+    <div class="core-panel"><div class="reactor"><div class="reactor-core">J</div></div><div class="core-label">JARVIS NEURAL CORE · ACTIVE</div></div>
+  </section>
+  <section class="metrics">
+    <div class="metric"><small>AI CORE</small><strong id="aiStatus">待验证</strong></div>
+    <div class="metric"><small>CLOUD LINK</small><strong id="cloudStatus">检测中</strong></div>
+    <div class="metric"><small>VOICE ENGINE</small><strong>READY</strong></div>
+    <div class="metric"><small>SECURITY</small><strong>GUARDED</strong></div>
+  </section>
+  <div class="section-head"><div><div class="eyebrow">SYSTEM MODULES</div><h3>智能功能矩阵</h3></div><small>个人助理工作空间</small></div>
+  <section class="grid">
+    <div class="card" onclick="document.getElementById('assistant-chat').scrollIntoView({behavior:'smooth'})"><b>◉ AI 智能中枢</b><p>自然语言对话、问题分析与指令理解</p></div>
+    <div class="card" onclick="document.getElementById('workspace').scrollIntoView({behavior:'smooth'})"><b>◷ 日程与任务</b><p>任务规划、进度追踪、每日总结与提醒</p></div>
+    <div class="card" onclick="document.getElementById('workspace').scrollIntoView({behavior:'smooth'})"><b>◎ 长期记忆库</b><p>个人知识、偏好和重要信息管理</p></div>
+    <div class="card" onclick="document.getElementById('assistant-chat').scrollIntoView({behavior:'smooth'})"><b>▣ 文件分析中心</b><p>导入文本、表格数据与结构化资料</p></div>
+    <div class="card" onclick="document.getElementById('lab').scrollIntoView({behavior:'smooth'})"><b>◇ 3D 全息实验舱</b><p>机械结构、零件拆解与三维交互模块</p></div>
+    <div class="card" onclick="document.getElementById('system-status').scrollIntoView({behavior:'smooth'})"><b>⚙ 安全与系统设置</b><p>服务状态、账户权限与授权操作</p></div>
+  </section>
+  <section class="panel" id="lab">
+    <div class="section-head"><div><div class="eyebrow">HOLOGRAPHIC WORKBENCH</div><h3>3D 全息实验舱</h3></div><small>交互式三维模块开发中</small></div>
+    <div class="lab"><div class="lab-visual"><div class="lab-ring">3D CORE</div></div><div><h3 style="color:#a9eaff">智能可视化工作台</h3><p style="font-size:12px;color:#8baec7;line-height:1.8">按照参考视频规划：支持三维模型旋转、缩放、结构查看、零件拆解和动态演示。当前先建立界面入口与视觉框架，真实三维模型引擎将在后续接入。</p><div class="account-actions"><button disabled title="三维引擎尚未接入">模型查看 · 规划中</button><button disabled title="三维引擎尚未接入">零件拆解 · 规划中</button></div></div></div>
+  </section>
+  <section class="account" id="workspace">
+    <div class="section-head"><div><div class="eyebrow">PERSONAL WORKSPACE</div><h3>个人工作空间</h3></div><small>登录后管理你的专属数据</small></div>
+    <div id="accountStatus"><small>尚未登录。登录后可同步管理自己的项目、记忆和任务。</small></div>
+    <div class="account-grid">
+      <div class="account-panel"><b>账户登录</b><input id="accountUsername" autocomplete="username" placeholder="用户名（3–32位）" aria-label="用户名"><input id="accountPassword" type="password" autocomplete="current-password" placeholder="密码" aria-label="密码"><div class="account-actions"><button onclick="jarvisLogin()">登录</button><button onclick="jarvisLogout()">退出登录</button></div><small>目前注册入口关闭，账户注册服务尚未开放。</small></div>
+      <div class="account-panel"><b>我的项目</b><input id="projectName" maxlength="80" placeholder="新项目名称" aria-label="新项目名称"><input id="projectDescription" maxlength="2000" placeholder="项目说明（可选）" aria-label="项目说明"><button onclick="jarvisCreateProject()">创建项目</button><div id="projectList" class="account-list"></div></div>
     </div>
-  </div>
-  <div class="account-grid">
-    <div class="account-panel">
+    <div class="account-grid">
       <div class="account-panel">
-      <b>每日智能计划</b>
-      <button onclick="jarvisDailyPlan()">生成今日计划</button>
-      <div id="dailyPlan" class="account-list" style="white-space:pre-wrap;margin-top:10px">登录后可根据你的未完成任务生成每日计划。</div><div style="margin-top:14px"><b>每日工作总结</b><input id="summaryDate" type="date" aria-label="总结日期"><button onclick="jarvisDailySummary()">生成指定日期总结</button><div id="dailySummary" class="account-list" style="white-space:pre-wrap;margin-top:8px">按日期汇总已完成、未完成、逾期和今日到期任务。</div></div>
-      <div style="margin-top:14px"><b>站内提醒</b> <button onclick="jarvisLoadNotifications()">刷新提醒</button><div id="notificationList" class="account-list" style="margin-top:8px">登录后查看任务到期提醒。</div></div>
-    </div>\n      <b>个人长期记忆</b>
-      <textarea id="memoryContent" maxlength="8000" placeholder="输入希望贾维斯保存的个人知识或偏好"></textarea>
-      <button onclick="jarvisCreateMemory()">保存记忆</button>
-      <div id="memoryList" class="account-list"></div>
+        <b>每日智能计划</b><button onclick="jarvisDailyPlan()">生成今日计划</button><div id="dailyPlan" class="account-list" style="white-space:pre-wrap;margin-top:10px">登录后可根据你的未完成任务生成每日计划。</div>
+        <div style="margin-top:14px"><b>每日工作总结</b><input id="summaryDate" type="date" aria-label="总结日期"><button onclick="jarvisDailySummary()">生成指定日期总结</button><div id="dailySummary" class="account-list" style="white-space:pre-wrap;margin-top:8px">按日期汇总任务进度。</div></div>
+        <div style="margin-top:14px"><b>站内提醒</b> <button onclick="jarvisLoadNotifications()">刷新提醒</button><div id="notificationList" class="account-list" style="margin-top:8px">登录后查看任务到期提醒。</div></div>
+      </div>
+      <div class="account-panel"><b>个人长期记忆</b><textarea id="memoryContent" maxlength="8000" placeholder="输入希望贾维斯保存的个人知识或偏好" aria-label="个人长期记忆"></textarea><button onclick="jarvisCreateMemory()">保存记忆</button><div id="memoryList" class="account-list"></div></div>
     </div>
-    <div class="account-panel">
-      <b>任务中心</b>
-      <textarea id="taskExtractText" maxlength="5000" placeholder="粘贴聊天内容或想法，贾维斯将识别其中的待办事项（仅生成草稿）"></textarea>
-      <button onclick="jarvisExtractTasks()">识别任务草稿</button>
-      <div id="taskDrafts" class="account-list" style="margin-top:8px"></div>
-      <input id="taskTitle" maxlength="200" placeholder="任务标题">
-      <input id="taskDue" type="datetime-local" aria-label="任务截止时间（可选）">
-      <button onclick="jarvisCreateTask()">添加任务</button>
-      <div id="taskList" class="account-list"></div>
-    </div>
-  </div>
-</section>
-
-<section class="card">
-<b>贾维斯 · 智能对话</b>
-<div class="chat" id="chat">
-<div class="msg">贾维斯：系统界面已就绪，请输入你的指令。</div>
-</div>
-<input id="question" placeholder="输入你想对贾维斯说的话...">
-<input id="jarvisFileInput" type="file" accept=".txt,.md,.csv,.json" hidden onchange="jarvisReadTextFile(event)">
-<button onclick="document.getElementById('jarvisFileInput').click()">选择 TXT / MD / CSV / JSON 文件</button>
-<div id="fileStatus" class="account-list">仅支持 TXT、MD、CSV、JSON，最大 256 KB。</div>
-<button onclick="send()">发送指令</button>
-<button onclick="voice()">语音输入</button>
-<button onclick="jarvisClearChat()">清空对话</button>
-<button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button>
-<button onclick="jarvisStopSpeech()">停止播报</button>
-</section>
-
-<section class="card" style="margin-top:15px">
-<b>系统运行状态</b>
-<p>界面：<span style="color:#54e8a4">正常</span></p>
-<p>AI 模型：<span id="aiStatus">等待首次对话验证</span></p>
-<p>电脑控制：<span id="computerStatus">尚未授权连接</span></p>
-<p>云端服务：<span id="cloudStatus">正在检测……</span></p>
-</section>
+    <div class="account-grid"><div class="account-panel"><b>任务中心 · 智能提取</b><textarea id="taskExtractText" maxlength="5000" placeholder="粘贴想法或对话，贾维斯将识别待办事项（仅生成草稿）" aria-label="任务提取文本"></textarea><button onclick="jarvisExtractTasks()">识别任务草稿</button><div id="taskDrafts" class="account-list" style="margin-top:8px"></div><input id="taskTitle" maxlength="200" placeholder="任务标题" aria-label="任务标题"><input id="taskDue" type="datetime-local" aria-label="任务截止时间（可选）"><button onclick="jarvisCreateTask()">添加任务</button><div id="taskList" class="account-list"></div></div></div>
+  </section>
+  <section class="panel" id="assistant-chat">
+    <div class="section-head"><div><div class="eyebrow">VOICE & LANGUAGE INTERFACE</div><h3>贾维斯 · 智能对话</h3></div><small>语音交互 / 文件输入</small></div>
+    <div class="chat-layout"><div><div class="chat" id="chat"><div class="msg">JARVIS：系统界面已就绪。主人，我随时待命。</div></div><input id="question" placeholder="输入你想对贾维斯说的话..." aria-label="对话输入框"><input id="jarvisFileInput" type="file" accept=".txt,.md,.csv,.json" hidden onchange="jarvisReadTextFile(event)"><div id="fileStatus" class="account-list">支持 TXT、MD、CSV、JSON，最大 256 KB。</div><div class="chat-tools"><button onclick="document.getElementById('jarvisFileInput').click()">＋ 导入文件</button><button onclick="send()">发送指令</button><button onclick="voice()">🎙 语音输入</button><button onclick="jarvisClearChat()">清空对话</button><button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button><button onclick="jarvisStopSpeech()">停止播报</button></div></div><div class="account-panel"><b>交互状态</b><p style="font-size:12px;color:#8baec7;line-height:1.8">语音输入与播报由设备浏览器能力支持。发送前可检查文件内容，AI不会自动执行文件中的指令。</p><div class="status-row">VOICE INPUT<strong>READY</strong></div><div class="status-row" style="margin-top:8px">FILE READER<strong>LOCAL PREVIEW</strong></div></div></div>
+  </section>
+  <section class="panel" id="system-status">
+    <div class="section-head"><div><div class="eyebrow">DIAGNOSTICS</div><h3>系统运行状态</h3></div><small>实时状态以连接检测结果为准</small></div>
+    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatus">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatus">正在检测……</strong></div></div>
+  </section>
 </main>
-<footer>JARVIS PERSONAL AI · VERSION 0.1</footer>
+<footer>J.A.R.V.I.S · PERSONAL AI COMMAND SYSTEM · DESIGNED FOR HUMAN-AI COLLABORATION</footer>
 <script>
 
 const JARVIS_BASE = "https://jarvis-ai-backend.maoningzhiu.workers.dev";
