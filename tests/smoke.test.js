@@ -63,6 +63,18 @@ test("text file import is local-first and bounded before explicit send",()=>{
   assert.match(html,/请检查输入框，确认后再发送给 AI/);
 });
 
+test("cloud diagnostics display measured API latency, check time and allow manual recheck",()=>{
+  assert.ok(html.includes('id="cloudLatency"'));
+  assert.ok(html.includes('id="cloudCheckedAt"'));
+  assert.ok(html.includes('id="cloudStatusDetail" aria-live="polite"'));
+  assert.ok(html.includes('const started=performance.now()'));
+  assert.ok(html.includes('Math.round(performance.now()-started)'));
+  assert.ok(html.includes('API 可访问'));
+  assert.ok(html.includes('检测失败 · 请检查网络或服务'));
+  assert.ok(html.includes('onclick="jarvisCheckHealth()"'));
+  assert.ok(html.includes('等待首次对话验证'));
+});
+
 test("health check reports actual API reachability rather than static deployment claims",()=>{
   assert.match(html,/async function jarvisCheckHealth\(\)/);
   assert.match(html,/JARVIS_BASE\+"\/health"/);
