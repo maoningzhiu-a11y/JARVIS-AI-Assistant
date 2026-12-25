@@ -121,9 +121,9 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
 <section class="card" style="margin-top:15px">
 <b>系统运行状态</b>
 <p>界面：<span style="color:#54e8a4">正常</span></p>
-<p>AI 模型：尚未连接</p>
-<p>电脑控制：尚未连接</p>
-<p>云端服务：尚未部署</p>
+<p>AI 模型：<span id="aiStatus">等待首次对话验证</span></p>
+<p>电脑控制：<span id="computerStatus">尚未授权连接</span></p>
+<p>云端服务：<span id="cloudStatus">正在检测……</span></p>
 </section>
 </main>
 <footer>JARVIS PERSONAL AI · VERSION 0.1</footer>
@@ -131,6 +131,26 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
 
 const JARVIS_BASE = "https://jarvis-ai-backend.maoningzhiu.workers.dev";
 let jarvisToken = sessionStorage.getItem("jarvis_session_token") || "";
+
+async function jarvisCheckHealth() {
+  const status=document.getElementById("cloudStatus");
+  if(!status) return;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),8000);
+  try {
+    const response=await fetch(JARVIS_BASE+"/health",{method:"GET",headers:{"Accept":"application/json"},signal:controller.signal,cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok||data.success!==true||data.status!=="ok") throw new Error("health check failed");
+    status.textContent="连接正常";
+    status.style.color="#54e8a4";
+  } catch {
+    status.textContent="暂时无法连接";
+    status.style.color="#ffb36b";
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function jarvisRequest(path, options = {}) {
   const headers = { "Accept":"application/json", ...(options.body ? {"Content-Type":"application/json"} : {}), ...(jarvisToken ? {"Authorization":"Bearer "+jarvisToken} : {}), ...(options.headers || {}) };
   const response = await fetch(JARVIS_BASE + path, { ...options, headers });
@@ -253,6 +273,7 @@ async function jarvisCreateTask() {
 document.getElementById("summaryDate").value=jarvisLocalDate();
 jarvisRestoreChat();
 jarvisUpdateSpeechButton();
+jarvisCheckHealth();
 if(jarvisToken) { jarvisRequest("/auth/me").then(r=>{jarvisText("accountStatus","已登录："+r.user.username);return jarvisLoadWorkspace();}).catch(()=>{jarvisToken="";sessionStorage.removeItem("jarvis_session_token");jarvisText("accountStatus","登录状态已过期，请重新登录。");}); }
 
 function greet(){
@@ -417,6 +438,7 @@ async function send() {
 
     document.getElementById("status").innerText =
       "贾维斯：AI 已连接，正在为你服务。";
+    jarvisText("aiStatus","对话接口已验证可用");
 
   } catch (error) {
     jarvisMessages.pop();
