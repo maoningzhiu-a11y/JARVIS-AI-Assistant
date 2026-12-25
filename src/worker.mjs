@@ -100,9 +100,10 @@ async function handleAuth(request, env, url, headers) {
     }
     const parsed = await readJson(request);
     if (parsed.error) return json({ success: false, error: parsed.error }, parsed.status, headers);
-    const username = typeof parsed.value.username === "string" ? parsed.value.username.trim() : "";
+    const payload = parsed.value && typeof parsed.value === "object" ? parsed.value : {};
+    const username = typeof payload.username === "string" ? payload.username.trim() : "";
     const normalized = username.toLowerCase();
-    const password = parsed.value.password;
+    const password = payload.password;
     if (!USERNAME_PATTERN.test(username) || typeof password !== "string" ||
         password.length < 12 || password.length > 256) {
       return json({ success: false, error: "用户名须为 3 至 32 位字母、数字或 . _ -；密码须为 12 至 256 个字符。" }, 400, headers);
@@ -125,12 +126,13 @@ async function handleAuth(request, env, url, headers) {
   if (request.method === "POST" && route === "/auth/login") {
     const parsed = await readJson(request);
     if (parsed.error) return json({ success: false, error: parsed.error }, parsed.status, headers);
-    const username = typeof parsed.value.username === "string" ? parsed.value.username.trim().toLowerCase() : "";
-    const password = parsed.value.password;
+    const payload = parsed.value && typeof parsed.value === "object" ? parsed.value : {};
+    const username = typeof payload.username === "string" ? payload.username.trim().toLowerCase() : "";
+    const password = payload.password;
     if (!username || typeof password !== "string" || password.length > 256) {
       return json({ success: false, error: "用户名或密码错误。" }, 401, headers);
     }
-    if (!await authRateLimit(request, env, "login:" + username)) {
+    if (!await authRateLimit(request, env, "login")) {
       return json({ success: false, error: "登录服务暂不可用或请求过于频繁。" }, 429, headers);
     }
     const row = await env.DB.prepare(
