@@ -196,9 +196,31 @@ async function jarvisLoadWorkspace() {
     jarvisAddList("projectList",projects.items,p=>p.name+" — "+(p.description||"无说明"),{label:"归档",run:async p=>{await jarvisRequest("/projects/"+p.id,{method:"DELETE"});await jarvisLoadWorkspace();}});
     jarvisAddList("memoryList",memories.items,m=>m.category+" · "+m.content,{label:"删除",run:async m=>{await jarvisRequest("/memory/"+m.id,{method:"DELETE"});await jarvisLoadWorkspace();}});
     jarvisRenderTaskOverview(tasks.items);
-    jarvisAddList("taskList",tasks.items,t=>t.title+" · "+t.status+" · "+t.priority,{label:"完成",run:async t=>{await jarvisRequest("/tasks/"+t.id,{method:"PATCH",body:JSON.stringify({status:"completed"})});await jarvisLoadWorkspace();}});
+    jarvisRenderTasks(tasks.items);
     await jarvisLoadNotifications();
   } catch(error) { jarvisText("accountStatus","工作空间加载失败："+error.message); }
+}
+function jarvisRenderTasks(tasks) {
+  const root=document.getElementById("taskList");
+  root.replaceChildren();
+  if(!Array.isArray(tasks)||!tasks.length){const empty=document.createElement("small");empty.textContent="暂无记录";root.appendChild(empty);return;}
+  const labels={todo:"待处理",in_progress:"进行中",completed:"已完成",cancelled:"已取消"};
+  tasks.forEach(task=>{
+    const row=document.createElement("div");row.className="account-item";
+    const label=document.createElement("span");
+    label.textContent=task.title+" · "+(labels[task.status]||task.status)+" · "+task.priority;
+    row.appendChild(label);
+    const next=task.status==="todo"?"in_progress":task.status==="in_progress"?"completed":task.status==="completed"?"todo":null;
+    if(next){
+      const button=document.createElement("button");
+      button.type="button";button.textContent=next==="in_progress"?"开始":next==="completed"?"完成":"重新打开";
+      button.setAttribute("aria-label",button.textContent+"任务："+task.title);
+      button.style.marginLeft="8px";button.style.padding="6px 9px";
+      button.onclick=async()=>{button.disabled=true;try{await jarvisRequest("/tasks/"+task.id,{method:"PATCH",body:JSON.stringify({status:next})});await jarvisLoadWorkspace();}catch(error){button.disabled=false;label.textContent=task.title+" · 更新失败："+error.message;}};
+      row.appendChild(button);
+    }
+    root.appendChild(row);
+  });
 }
 function jarvisRenderTaskOverview(tasks) {
   const items=Array.isArray(tasks)?tasks:[];
