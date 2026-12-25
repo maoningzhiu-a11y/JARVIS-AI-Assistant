@@ -52,7 +52,7 @@ const MAX_EXTRACT_BYTES = 6000;
 const PRIORITIES = new Set(["low", "normal", "high", "urgent"]);
 function validDueAt(value) {
   return value === null || (typeof value === "string" &&
-    /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2})?(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value) &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
     !Number.isNaN(Date.parse(value)));
 }
 export async function handleExtractTasks(request, env, user, headers) {
@@ -75,7 +75,7 @@ export async function handleExtractTasks(request, env, user, headers) {
       ]
     });
     const raw = result && typeof result.response === "string" ? result.response.trim() : "";
-    const jsonText = raw.replace(/^\`\`\`(?:json)?\\s*/i,"").replace(/\\s*\`\`\`$/,"");
+    const jsonText = raw.replace(/^\`\`\`(?:json)?\s*/i,"").replace(/\s*\`\`\`$/,"");
     const parsed = JSON.parse(jsonText);
     if (!parsed || !Array.isArray(parsed.tasks)) throw new Error("invalid model format");
     const tasks = parsed.tasks.slice(0,5).map(item => {
