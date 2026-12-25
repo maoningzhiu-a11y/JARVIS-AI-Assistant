@@ -8,3 +8,6 @@ binding = "AI"
 [vars]
 JARVIS_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 ALLOWED_ORIGINS = "https://maoningzhiu-a11y.github.io"
+
+[triggers]
+crons = ["*/15 * * * *"]
