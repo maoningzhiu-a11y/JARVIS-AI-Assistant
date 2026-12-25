@@ -42,3 +42,13 @@ test("chat history is bounded and scoped to the current tab",async()=>{
   assert.match(html,/function jarvisRestoreChat\(\)/);
   assert.match(html,/function jarvisClearChat\(\)/);
 });
+
+test("speech output is opt-in, uses Chinese voice, and can be stopped",()=>{
+  assert.match(html,/function jarvisToggleSpeech\(\)/);
+  assert.match(html,/function jarvisSpeak\(text\)/);
+  assert.match(html,/new SpeechSynthesisUtterance\(clean\)/);
+  assert.match(html,/utterance\.lang="zh-CN"/);
+  assert.match(html,/window\.speechSynthesis\.cancel\(\)/);
+  assert.match(html,/jarvisSpeak\(data\.reply\)/);
+  assert.match(html,/id="speechToggle"/);
+});
