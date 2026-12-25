@@ -77,7 +77,7 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
       <div class="account-panel">
       <b>每日智能计划</b>
       <button onclick="jarvisDailyPlan()">生成今日计划</button>
-      <div id="dailyPlan" class="account-list" style="white-space:pre-wrap;margin-top:10px">登录后可根据你的未完成任务生成每日计划。</div>
+      <div id="dailyPlan" class="account-list" style="white-space:pre-wrap;margin-top:10px">登录后可根据你的未完成任务生成每日计划。</div><div style="margin-top:14px"><b>每日工作总结</b><input id="summaryDate" type="date" aria-label="总结日期"><button onclick="jarvisDailySummary()">生成指定日期总结</button><div id="dailySummary" class="account-list" style="white-space:pre-wrap;margin-top:8px">按日期汇总已完成、未完成、逾期和今日到期任务。</div></div>
       <div style="margin-top:14px"><b>站内提醒</b> <button onclick="jarvisLoadNotifications()">刷新提醒</button><div id="notificationList" class="account-list" style="margin-top:8px">登录后查看任务到期提醒。</div></div>
     </div>\n      <b>个人长期记忆</b>
       <textarea id="memoryContent" maxlength="8000" placeholder="输入希望贾维斯保存的个人知识或偏好"></textarea>
@@ -190,6 +190,15 @@ async function jarvisCreateMemory() {
   try { const content=document.getElementById("memoryContent").value.trim(); await jarvisRequest("/memory",{method:"POST",body:JSON.stringify({content})}); document.getElementById("memoryContent").value="";await jarvisLoadWorkspace(); }
   catch(error){jarvisText("accountStatus","保存记忆失败："+error.message);}
 }
+function jarvisLocalDate() { const now=new Date(); return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+async function jarvisDailySummary() {
+  try {
+    const date=document.getElementById("summaryDate").value||jarvisLocalDate();
+    jarvisText("dailySummary","正在汇总指定日期的任务……");
+    const result=await jarvisRequest("/assistant/daily-summary",{method:"POST",body:JSON.stringify({date})});
+    jarvisText("dailySummary",result.summary);
+  } catch(error) { jarvisText("dailySummary","总结生成失败："+error.message); }
+}
 async function jarvisDailyPlan() {
   try {
     jarvisText("dailyPlan","正在整理你的任务并生成计划……");
@@ -229,6 +238,7 @@ async function jarvisCreateTask() {
   try { const title=document.getElementById("taskTitle").value.trim(); const due=document.getElementById("taskDue").value; const payload={title}; if(due) payload.due_at=new Date(due).toISOString(); await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)}); document.getElementById("taskTitle").value="";document.getElementById("taskDue").value="";await jarvisLoadWorkspace(); }
   catch(error){jarvisText("accountStatus","创建任务失败："+error.message);}
 }
+document.getElementById("summaryDate").value=jarvisLocalDate();
 if(jarvisToken) { jarvisRequest("/auth/me").then(r=>{jarvisText("accountStatus","已登录："+r.user.username);return jarvisLoadWorkspace();}).catch(()=>{jarvisToken="";sessionStorage.removeItem("jarvis_session_token");jarvisText("accountStatus","登录状态已过期，请重新登录。");}); }
 
 function greet(){
