@@ -158,3 +158,11 @@ test("personal memories can be edited inline with the authenticated PATCH endpoi
   assert.ok(html.includes('method:"PATCH",body:JSON.stringify({content:nextContent,category:nextCategory,importance:Number(importance.value)})'));
   assert.ok(html.includes('textContent="保存修改"'));
 });
+
+test("holographic reactor includes orbital HUD and reduced-motion support",()=>{
+  assert.ok(html.includes('class="core-hud"'));
+  assert.ok(html.includes('class="hud-orbit orbit-a"'));
+  assert.ok(html.includes('@keyframes orbit-a'));
+  assert.ok(html.includes('@keyframes particle-a'));
+  assert.ok(html.includes('@media(prefers-reduced-motion:reduce)'));
+});
