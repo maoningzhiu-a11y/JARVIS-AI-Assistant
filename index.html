@@ -109,6 +109,7 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
 <input id="question" placeholder="输入你想对贾维斯说的话...">
 <button onclick="send()">发送指令</button>
 <button onclick="voice()">语音输入</button>
+<button onclick="jarvisClearChat()">清空对话</button>
 </section>
 
 <section class="card" style="margin-top:15px">
@@ -156,6 +157,7 @@ async function jarvisLogin() {
 async function jarvisLogout() {
   try { if(jarvisToken) await jarvisRequest("/auth/logout",{method:"POST"}); } catch(error) { console.warn("Logout request:",error.message); }
   jarvisToken=""; sessionStorage.removeItem("jarvis_session_token");
+  jarvisClearChat();
   ["projectList","memoryList","taskList"].forEach(id=>document.getElementById(id).replaceChildren());
   jarvisText("accountStatus","已退出登录。");
 }
@@ -243,6 +245,7 @@ async function jarvisCreateTask() {
   catch(error){jarvisText("accountStatus","创建任务失败："+error.message);}
 }
 document.getElementById("summaryDate").value=jarvisLocalDate();
+jarvisRestoreChat();
 if(jarvisToken) { jarvisRequest("/auth/me").then(r=>{jarvisText("accountStatus","已登录："+r.user.username);return jarvisLoadWorkspace();}).catch(()=>{jarvisToken="";sessionStorage.removeItem("jarvis_session_token");jarvisText("accountStatus","登录状态已过期，请重新登录。");}); }
 
 function greet(){
@@ -253,6 +256,30 @@ const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
 
 let jarvisMessages = [];
 let jarvisSending = false;
+function jarvisPersistChat() {
+  try { sessionStorage.setItem("jarvis_chat_history",JSON.stringify(jarvisMessages.slice(-12))); }
+  catch(error) { console.warn("JARVIS chat history could not be saved:",error); }
+}
+function jarvisRestoreChat() {
+  const chat=document.getElementById("chat");
+  try {
+    const saved=JSON.parse(sessionStorage.getItem("jarvis_chat_history")||"[]");
+    if(Array.isArray(saved)) jarvisMessages=saved.filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string").slice(-12);
+  } catch { jarvisMessages=[]; }
+  if(!jarvisMessages.length) return;
+  chat.replaceChildren();
+  jarvisMessages.forEach(item=>{
+    const div=document.createElement("div");div.className="msg";
+    div.textContent=(item.role==="user"?"你：":"贾维斯：")+item.content;chat.appendChild(div);
+  });
+  chat.scrollTop=chat.scrollHeight;
+}
+function jarvisClearChat() {
+  jarvisMessages=[];
+  sessionStorage.removeItem("jarvis_chat_history");
+  const chat=document.getElementById("chat");chat.replaceChildren();
+  const intro=document.createElement("div");intro.className="msg";intro.textContent="贾维斯：对话已清空，请输入新的指令。";chat.appendChild(intro);
+}
 
 async function send() {
   const input = document.getElementById("question");
@@ -279,6 +306,7 @@ async function send() {
     role: "user",
     content: value
   });
+  jarvisPersistChat();
 
   addMessage("贾维斯：正在思考，请稍候……");
 
@@ -320,12 +348,14 @@ async function send() {
       role: "assistant",
       content: data.reply
     });
+    jarvisPersistChat();
 
     document.getElementById("status").innerText =
       "贾维斯：AI 已连接，正在为你服务。";
 
   } catch (error) {
     jarvisMessages.pop();
+    jarvisPersistChat();
     const message = error.name === "AbortError"
       ? "连接超时（30秒），请检查网络或后端服务。"
       : error.message;
