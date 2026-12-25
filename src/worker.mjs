@@ -1,7 +1,7 @@
 import { handlePersonalData } from "./personal-data.mjs";
 import { handleProjects } from "./projects.mjs";
 import { handleDailyPlan, handleExtractTasks, handleDailySummary } from "./assistant.mjs";
-import { handleNotifications, createDueTaskNotifications } from "./notifications.mjs";
+import { handleNotifications, createDueTaskNotifications, createUpcomingTaskNotifications } from "./notifications.mjs";
 import { hashPassword, verifyPassword, createSessionToken, hashSessionToken } from "./auth.mjs";
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const DEFAULT_ORIGINS = [
@@ -329,8 +329,9 @@ export default {
   },
   async scheduled(_controller, env) {
     try {
-      const result = await createDueTaskNotifications(env);
-      console.log("JARVIS scheduled reminders:", JSON.stringify(result));
+      const upcoming = await createUpcomingTaskNotifications(env);
+      const overdue = await createDueTaskNotifications(env);
+      console.log("JARVIS scheduled reminders:", JSON.stringify({ upcoming, overdue }));
     } catch (error) {
       console.error("JARVIS reminder scheduler failed:", error && error.message ? error.message : "unknown");
     }
