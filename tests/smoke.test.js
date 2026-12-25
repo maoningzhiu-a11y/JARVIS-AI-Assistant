@@ -55,7 +55,9 @@ test("speech output is opt-in, uses Chinese voice, and can be stopped",()=>{
 
 test("text file import is local-first and bounded before explicit send",()=>{
   assert.match(html,/id="jarvisFileInput"/);
+  assert.match(html,/\.txt,\.md,\.csv,\.json/);
   assert.match(html,/async function jarvisReadTextFile\(event\)/);
+  assert.match(html,/JSON\.parse\(content\)/);
   assert.match(html,/file\.size>256\*1024/);
   assert.match(html,/content\.slice\(0,12000\)/);
   assert.match(html,/请检查输入框，确认后再发送给 AI/);
