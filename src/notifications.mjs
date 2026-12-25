@@ -81,6 +81,18 @@ export async function handleNotifications(request, env, url, user, headers) {
       const result = await env.DB.prepare("SELECT * FROM jarvis_notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?").bind(user.id,limit).all();
       return respond({success:true,items:result.results || []},200,headers);
     }
+    if (parts.length === 1 && request.method === "PATCH") {
+      let payload;
+      try {
+        const raw=await request.text();
+        if(new TextEncoder().encode(raw).byteLength>1000)return respond({success:false,error:"请求内容过大。"},413,headers);
+        payload=JSON.parse(raw);
+      } catch { return respond({success:false,error:"请求必须是有效的 JSON。"},400,headers); }
+      if (!payload || Object.keys(payload).length!==1 || payload.read!==true) return respond({success:false,error:"只允许将通知标记为已读。"},400,headers);
+      const now=new Date().toISOString();
+      const result=await env.DB.prepare("UPDATE jarvis_notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL").bind(now,user.id).run();
+      return respond({success:true,updated:Number(result.meta && result.meta.changes || 0),read_at:now},200,headers);
+    }
     if (parts.length === 2 && request.method === "PATCH") {
       if (!ID_PATTERN.test(parts[1])) return respond({success:false,error:"通知编号无效。"},400,headers);
       let payload;
