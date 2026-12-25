@@ -8,6 +8,7 @@ This directory contains the source for the JARVIS chat API.
 - `OPTIONS /chat` — browser CORS preflight
 - `GET /notifications` — list the signed-in user's in-app reminders
 - `PATCH /notifications/:id` — mark one of the user's reminders as read
+- `POST /assistant/daily-summary` — generate a read-only, date-specific task summary for the authenticated user
 
 The Worker also runs a scheduled check every 15 minutes. It creates one in-app notification when an unfinished task reaches its due time. Notifications are private to the owning account and duplicate reminders are prevented by a unique database index. This is an in-app inbox only; Android push delivery is not implemented.
 
@@ -30,4 +31,4 @@ Before deploying, verify the Worker name and account in Wrangler. This config ta
 node --test tests/smoke.test.js tests/worker.test.mjs tests/notifications.test.mjs
 ```
 
-The current API validates message count and size, accepts only user/assistant messages, enforces an exact CORS allowlist, and does not expose internal model errors to browsers. The reminder scheduler needs the D1 `DB` binding and both migrations applied. Without D1 it safely skips scheduled reminder work. Android push notifications, email/SMS delivery, user-configurable reminder times, durable rate limiting, and external execution approvals are not implemented.
+The daily summary reads only the authenticated user's active tasks and tasks completed within the requested UTC date window. It produces a summary and recommendations only; it does not modify tasks or memories. The current API validates message count and size, accepts only user/assistant messages, enforces an exact CORS allowlist, and does not expose internal model errors to browsers. The reminder scheduler needs the D1 `DB` binding and both migrations applied. Without D1 it safely skips scheduled reminder work. Android push notifications, email/SMS delivery, user-configurable reminder times, durable rate limiting, and external execution approvals are not implemented.
