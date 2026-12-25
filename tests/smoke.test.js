@@ -266,3 +266,11 @@ test("memory library supports client-side sorting by importance, category and co
   assert.ok(html.includes('filteredSorted.forEach(memory=>'));
   assert.ok(html.includes('Number(b.importance||3)-Number(a.importance||3)'));
 });
+
+test("memory library shows category counts and category chips only filter the current view",()=>{
+  assert.ok(html.includes('id="memoryCategorySummary"'));
+  assert.ok(html.includes('counts.set(key,(counts.get(key)||0)+1)'));
+  assert.ok(html.includes('chip.textContent=name+" · "+count'));
+  assert.ok(html.includes('chip.onclick=()=>{if(select){select.value=name;jarvisFilterMemories();}}'));
+  assert.ok(html.includes('保存记忆后，这里会显示分类数量。'));
+});
