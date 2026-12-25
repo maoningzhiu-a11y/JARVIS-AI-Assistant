@@ -400,3 +400,15 @@ test("diagnostics report browser capability separately from permission and actua
   assert.ok(html.includes('window.addEventListener("offline",jarvisRefreshBrowserCapabilities)'));
   assert.ok(html.includes('jarvisRefreshBrowserCapabilities();'));
 });
+
+test("diagnostics show secure context, registered offline worker and local storage estimate",()=>{
+  assert.ok(html.includes('id="secureContextStatus"'));
+  assert.ok(html.includes('id="serviceWorkerStatus"'));
+  assert.ok(html.includes('id="browserStorageStatus"'));
+  assert.ok(html.includes('window.isSecureContext?"安全上下文可用":"非安全上下文'));
+  assert.ok(html.includes('navigator.storage?.estimate'));
+  assert.ok(html.includes('navigator.serviceWorker.getRegistration()'));
+  assert.ok(html.includes('已注册并激活'));
+  assert.ok(html.includes('尚未注册'));
+  assert.ok(html.includes('浏览器未提供用量'));
+});
