@@ -41,7 +41,7 @@ main{max-width:1440px;margin:auto;padding:24px clamp(14px,3vw,38px) 60px}
 .reactor{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;position:relative;border:2px solid #58e6ff;box-shadow:0 0 18px #22bfff, inset 0 0 30px #168acb88,0 0 70px #168acb55;animation:pulse 3s ease-in-out infinite}
 .reactor:before,.reactor:after{content:"";position:absolute;border-radius:50%;border:1px solid #6be9ff88;inset:12px;transform:rotateX(68deg);box-shadow:0 0 18px #38cfff66}
 .reactor:after{inset:-17px;transform:rotateY(68deg);border-color:#238eff}
-.reactor-core{font-size:42px;color:#c6faff;text-shadow:0 0 24px #43dfff;font-weight:200;letter-spacing:4px}
+.reactor-core{font-size:42px;color:#c6faff;text-shadow:0 0 24px #43dfff;font-weight:200;letter-spacing:4px}.reactor[data-state="thinking"]{animation:pulse .8s ease-in-out infinite;filter:hue-rotate(22deg)}.reactor[data-state="listening"]{animation:pulse 1.2s ease-in-out infinite;filter:hue-rotate(65deg)}.reactor[data-state="speaking"]{animation:pulse .55s ease-in-out infinite;filter:brightness(1.5)}.reactor[data-state="error"]{filter:hue-rotate(145deg)}
 .core-label{position:absolute;bottom:20px;text-align:center;font-size:10px;letter-spacing:2px;color:#8edff5}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{filter:brightness(1.35);box-shadow:0 0 30px #22bfff,inset 0 0 45px #168acb}}
 .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
@@ -80,7 +80,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
       <div class="hero-actions"><button onclick="greet()">⌁ 呼叫贾维斯</button><button onclick="document.getElementById('question').focus()">开始对话 ↗</button></div>
       <p id="status">系统核心已启动 · 等待你的指令</p>
     </div>
-    <div class="core-panel"><div class="reactor"><div class="reactor-core">J</div></div><div class="core-label">JARVIS NEURAL CORE · ACTIVE</div></div>
+    <div class="core-panel"><div class="reactor" id="neuralReactor" data-state="idle" aria-label="JARVIS 核心待命"><div class="reactor-core">J</div></div><div class="core-label" id="coreStateLabel">JARVIS NEURAL CORE · STANDBY</div></div>
   </section>
   <section class="metrics">
     <div class="metric"><small>AI CORE</small><strong id="aiStatus">待验证</strong></div>
@@ -121,7 +121,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
   <section class="panel" id="assistant-chat">
     <div class="section-head"><div><div class="eyebrow">VOICE & LANGUAGE INTERFACE</div><h3>贾维斯 · 智能对话</h3></div><small>语音交互 / 文件输入</small></div>
     <div class="chat-layout"><div><div class="chat" id="chat"><div class="msg">JARVIS：系统界面已就绪。主人，我随时待命。</div></div><div class="quick-command" id="quickCommands" aria-label="快捷指令"><button type="button" onclick="jarvisSetPrompt('请帮我制定今天的工作计划，并按优先级排序。')">◷ 今日计划</button><button type="button" onclick="jarvisSetPrompt('请帮我整理今天最重要的三件事。')">◎ 重点事项</button><button type="button" onclick="jarvisSetPrompt('请分析我提供的资料，提炼重点、风险和行动建议。')">▣ 资料分析</button><button type="button" onclick="jarvisSetPrompt('请帮我进行一次头脑风暴，提出可执行的解决方案。')">◇ 灵感助手</button></div>
-<input id="question" placeholder="输入你想对贾维斯说的话..." aria-label="对话输入框"><input id="jarvisFileInput" type="file" accept=".txt,.md,.csv,.json" hidden onchange="jarvisReadTextFile(event)"><div id="fileStatus" class="account-list">支持 TXT、MD、CSV、JSON，最大 256 KB。</div><div class="chat-tools"><button onclick="document.getElementById('jarvisFileInput').click()">＋ 导入文件</button><button onclick="send()">发送指令</button><button onclick="voice()">🎙 语音输入</button><button onclick="jarvisClearChat()">清空对话</button><button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button><button onclick="jarvisStopSpeech()">停止播报</button></div></div><div class="account-panel"><b>交互状态</b><p style="font-size:12px;color:#8baec7;line-height:1.8">语音输入与播报由设备浏览器能力支持。发送前可检查文件内容，AI不会自动执行文件中的指令。</p><div class="status-row">VOICE INPUT<strong>READY</strong></div><div class="status-row" style="margin-top:8px">FILE READER<strong>LOCAL PREVIEW</strong></div></div></div>
+<input id="question" placeholder="输入你想对贾维斯说的话..." aria-label="对话输入框"><input id="jarvisFileInput" type="file" accept=".txt,.md,.csv,.json" hidden onchange="jarvisReadTextFile(event)"><div id="fileStatus" class="account-list">支持 TXT、MD、CSV、JSON，最大 256 KB。</div><div class="chat-tools"><button onclick="document.getElementById('jarvisFileInput').click()">＋ 导入文件</button><button onclick="send()">发送指令</button><button onclick="voice()">🎙 语音输入</button><button onclick="jarvisClearChat()">清空对话</button><button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button><button onclick="jarvisStopSpeech()">停止播报</button></div></div><div class="account-panel"><b>交互状态</b><p style="font-size:12px;color:#8baec7;line-height:1.8">语音输入与播报由设备浏览器能力支持。发送前可检查文件内容，AI不会自动执行文件中的指令。</p><div class="status-row">VOICE INPUT<strong id="voiceInputState">待命</strong></div><div class="status-row" style="margin-top:8px">VOICE OUTPUT<strong id="voiceOutputState">关闭（需手动开启）</strong></div><div class="status-row" style="margin-top:8px">FILE READER<strong>LOCAL PREVIEW</strong></div></div></div>
   </section>
   <section class="panel" id="system-status">
     <div class="section-head"><div><div class="eyebrow">DIAGNOSTICS</div><h3>系统运行状态</h3></div><small>实时状态以连接检测结果为准</small></div>
@@ -323,9 +323,19 @@ const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
 let jarvisMessages = [];
 let jarvisSending = false;
 let jarvisSpeechEnabled = sessionStorage.getItem("jarvis_speech_enabled") === "true";
+function jarvisSetCoreState(state,label) {
+  const core=document.getElementById("neuralReactor");
+  if(core){core.dataset.state=state;core.setAttribute("aria-label","JARVIS 核心："+label);}
+  jarvisText("coreStateLabel","JARVIS NEURAL CORE · "+label.toUpperCase());
+}
+function jarvisSetVoiceState(input,output) {
+  if(input) jarvisText("voiceInputState",input);
+  if(output) jarvisText("voiceOutputState",output);
+}
 function jarvisUpdateSpeechButton() {
   const button=document.getElementById("speechToggle");
   if(button) button.textContent=jarvisSpeechEnabled?"关闭语音播报":"开启语音播报";
+  jarvisSetVoiceState(null,jarvisSpeechEnabled?"已开启 · 等待播报":"关闭（需手动开启）");
 }
 function jarvisToggleSpeech() {
   if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
@@ -346,10 +356,16 @@ function jarvisSpeak(text) {
   utterance.lang="zh-CN";
   utterance.rate=1;
   utterance.pitch=1;
+  utterance.onstart=()=>{jarvisSetVoiceState(null,"正在播报");jarvisSetCoreState("speaking","Speaking");};
+  utterance.onend=()=>{jarvisSetVoiceState(null,"播报完成");jarvisSetCoreState("idle","Standby");};
+  utterance.onerror=()=>{jarvisSetVoiceState(null,"播报失败，请检查设备语音设置");jarvisSetCoreState("error","Voice error");};
+  jarvisSetVoiceState(null,"准备播报");
   window.speechSynthesis.speak(utterance);
 }
 function jarvisStopSpeech() {
   if("speechSynthesis" in window) window.speechSynthesis.cancel();
+  jarvisSetVoiceState(null,jarvisSpeechEnabled?"已开启 · 等待播报":"关闭（需手动开启）");
+  jarvisSetCoreState("idle","Standby");
 }
 function jarvisPersistChat() {
   try { sessionStorage.setItem("jarvis_chat_history",JSON.stringify(jarvisMessages.slice(-12))); }
@@ -414,6 +430,7 @@ async function send() {
 
   jarvisSending = true;
   input.disabled = true;
+  jarvisSetCoreState("thinking","Thinking");
 
   function addMessage(text) {
     const div = document.createElement("div");
@@ -474,6 +491,7 @@ async function send() {
     });
     jarvisPersistChat();
     jarvisSpeak(data.reply);
+    if(!jarvisSpeechEnabled) jarvisSetCoreState("idle","Standby");
 
     document.getElementById("status").innerText =
       "贾维斯：AI 已连接，正在为你服务。";
@@ -486,11 +504,13 @@ async function send() {
       ? "连接超时（30秒），请检查网络或后端服务。"
       : error.message;
     loading.textContent = "贾维斯：连接暂时失败。 " + message;
+    jarvisSetCoreState("error","Connection error");
 
   } finally {
     clearTimeout(timeoutId);
     jarvisSending = false;
     input.disabled = false;
+    if(document.getElementById("neuralReactor")?.dataset.state==="thinking") jarvisSetCoreState("idle","Standby");
     input.focus();
     chat.scrollTop = chat.scrollHeight;
   }
@@ -505,18 +525,15 @@ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}
 
 function voice(){
 if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
-alert('当前浏览器暂不支持语音识别，请使用文字输入。');return;
+jarvisSetVoiceState("浏览器不支持","未启用");jarvisText("status","当前浏览器暂不支持语音识别，请使用文字输入。");return;
 }
-let R=window.SpeechRecognition||window.webkitSpeechRecognition;
-let r=new R();r.lang='zh-CN';
-r.onresult=e=>{
-document.getElementById('question').value=e.results[0][0].transcript;
-};
-r.onerror=e=>{
-document.getElementById('status').innerText='语音识别暂不可用：'+(e.error||'请重试');
-};
-r.onend=()=>{document.getElementById('question').focus();};
-r.start();
+const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+const r=new R();r.lang='zh-CN';r.interimResults=false;r.maxAlternatives=1;
+jarvisSetVoiceState("正在聆听","待命");jarvisSetCoreState("listening","Listening");
+r.onresult=e=>{const transcript=e.results&&e.results[0]&&e.results[0][0]?e.results[0][0].transcript:"";if(transcript){document.getElementById("question").value=transcript;jarvisSetVoiceState("识别完成","待命");jarvisText("status","语音识别完成，请检查文字后发送。");}};
+r.onerror=e=>{jarvisSetVoiceState("识别失败："+(e.error||"请重试"),"待命");jarvisSetCoreState("error","Voice error");jarvisText("status","语音识别暂不可用："+(e.error||"请重试"));};
+r.onend=()=>{document.getElementById("question").focus();if(document.getElementById("neuralReactor")?.dataset.state==="listening")jarvisSetCoreState("idle","Standby");};
+try{r.start();}catch(error){jarvisSetVoiceState("无法启动："+error.message,"待命");jarvisSetCoreState("error","Voice error");}
 }
 let jarvisInstallPrompt=null;
 window.addEventListener("beforeinstallprompt",event=>{
