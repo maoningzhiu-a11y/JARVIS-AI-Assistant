@@ -205,10 +205,23 @@ function jarvisRenderTasks(tasks) {
   root.replaceChildren();
   if(!Array.isArray(tasks)||!tasks.length){const empty=document.createElement("small");empty.textContent="暂无记录";root.appendChild(empty);return;}
   const labels={todo:"待处理",in_progress:"进行中",completed:"已完成",cancelled:"已取消"};
-  tasks.forEach(task=>{
+  const priorities={urgent:"紧急",high:"高",normal:"普通",low:"低"};
+  const priorityRank={urgent:0,high:1,normal:2,low:3};
+  const sortedTasks=[...tasks].sort((a,b)=>{
+    const statusRank={in_progress:0,todo:1,completed:2,cancelled:3};
+    const statusDiff=(statusRank[a.status]??4)-(statusRank[b.status]??4);
+    if(statusDiff) return statusDiff;
+    const priorityDiff=(priorityRank[a.priority]??4)-(priorityRank[b.priority]??4);
+    if(priorityDiff) return priorityDiff;
+    const aDue=a.due_at?Date.parse(a.due_at):Infinity;
+    const bDue=b.due_at?Date.parse(b.due_at):Infinity;
+    return aDue-bDue;
+  });
+  sortedTasks.forEach(task=>{
     const row=document.createElement("div");row.className="account-item";
     const label=document.createElement("span");
-    label.textContent=task.title+" · "+(labels[task.status]||task.status)+" · "+task.priority;
+    const due=task.due_at?" · 截止 "+new Date(task.due_at).toLocaleString():"";
+    label.textContent=task.title+" · "+(labels[task.status]||task.status)+" · "+(priorities[task.priority]||task.priority)+due;
     row.appendChild(label);
     const next=task.status==="todo"?"in_progress":task.status==="in_progress"?"completed":task.status==="completed"?"todo":null;
     if(next){
