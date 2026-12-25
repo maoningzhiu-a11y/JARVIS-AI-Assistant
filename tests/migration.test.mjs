@@ -34,4 +34,9 @@ test("project records are user-created with no seeded business data", () => {
   assert.doesNotMatch(sql, /INSERT INTO/i);
 });
 
-test("notification migration creates private inbox and idempotency indexes", () => {\n  assert.match(notificationsSql, /CREATE TABLE IF NOT EXISTS jarvis_notifications/);\n  assert.match(notificationsSql, /user_id TEXT NOT NULL REFERENCES jarvis_users\\(id\\) ON DELETE CASCADE/);\n  assert.match(notificationsSql, /idx_notifications_task_due_once/);\n  assert.match(notificationsSql, /idx_notifications_user_unread/);\n});\n
+test("notification migration creates private inbox and idempotency indexes", () => {
+  assert.match(notificationsSql, /CREATE TABLE IF NOT EXISTS jarvis_notifications/);
+  assert.match(notificationsSql, /user_id TEXT NOT NULL REFERENCES jarvis_users\(id\) ON DELETE CASCADE/);
+  assert.match(notificationsSql, /idx_notifications_task_due_once/);
+  assert.match(notificationsSql, /idx_notifications_user_unread/);
+});
