@@ -184,6 +184,14 @@ test("existing tasks can change or clear their linked project",()=>{
   assert.ok(html.includes('textContent="保存项目"'));
 });
 
+test("tasks support inline priority editing through the authenticated PATCH endpoint",()=>{
+  assert.ok(html.includes("function jarvisEditTaskPriority(task,row)"));
+  assert.ok(html.includes('textContent="优先级"'));
+  assert.ok(html.includes('textContent="保存优先级"'));
+  assert.ok(html.includes('JSON.stringify({priority:select.value})'));
+  assert.ok(html.includes('["urgent","紧急"],["high","高"],["normal","普通"],["low","低"]'));
+});
+
 test("memory and task views can filter by project, including unassigned records",()=>{
   assert.ok(html.includes('id="memoryProjectFilter"'));
   assert.ok(html.includes('id="taskProjectFilter"'));
