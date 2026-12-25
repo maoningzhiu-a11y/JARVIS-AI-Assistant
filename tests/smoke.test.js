@@ -218,3 +218,15 @@ test("task priority suggestions explain urgency and require explicit application
   assert.ok(html.includes('JSON.stringify({priority:item.priority})'));
   assert.ok(html.includes('id="taskSuggestionList"'));
 });
+
+
+test("continuous voice mode is opt-in, stoppable, and waits for speech playback",()=>{
+  assert.ok(html.includes('id="continuousVoiceButton"'));
+  assert.ok(html.includes('onclick="jarvisToggleContinuousVoice()"'));
+  assert.ok(html.includes("function jarvisStartContinuousVoice()"));
+  assert.ok(html.includes("function jarvisStopContinuousVoice()"));
+  assert.ok(html.includes('recognition.continuous=true'));
+  assert.ok(html.includes('recognition.stop()'));
+  assert.ok(html.includes("jarvisSpeechPending=true"));
+  assert.ok(html.includes("if(jarvisContinuousVoice&&!jarvisSpeechPending)"));
+});
