@@ -456,3 +456,21 @@ test("single and continuous voice input expose interim transcription without aut
   assert.ok(html.includes('jarvisContinuousPending=true'));
   assert.ok(html.includes('语音识别完成，请检查文字后发送。'));
 });
+
+
+test("single voice recognition has a bounded timeout and clear no-match recovery",()=>{
+  assert.ok(html.includes("const recognitionTimeout=setTimeout"));
+  assert.ok(html.includes("},15000)"));
+  assert.ok(html.includes("r.onstart="));
+  assert.ok(html.includes("r.onnomatch="));
+  assert.ok(html.includes("clearTimeout(recognitionTimeout)"));
+  assert.ok(html.includes("15秒超时"));
+});
+
+test("continuous voice retries use capped exponential backoff and reset after a final transcript",()=>{
+  assert.ok(html.includes("let jarvisVoiceRetryAttempts=0"));
+  assert.ok(html.includes("Math.min(650*Math.pow(2,jarvisVoiceRetryAttempts),10000)"));
+  assert.ok(html.includes("jarvisVoiceRetryAttempts=Math.min(jarvisVoiceRetryAttempts+1,4)"));
+  assert.ok(html.includes("jarvisContinuousPending=true;jarvisVoiceRetryAttempts=0"));
+  assert.ok(html.includes("jarvisVoiceRetryAttempts=0;clearTimeout(jarvisVoiceRestartTimer)"));
+});
