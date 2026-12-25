@@ -112,3 +112,11 @@ test("task center supports safe lifecycle transitions through the existing PATCH
   assert.match(html,/:"重新打开"/);
   assert.match(html,/jarvisRequest\("\/tasks\/"+task\.id,\{method:"PATCH"/);
 });
+
+test("task list is ordered by status, priority and due date with localized labels",()=>{
+  assert.match(html,/const priorityRank=\{urgent:0,high:1,normal:2,low:3\}/);
+  assert.match(html,/const sortedTasks=\[\.\.\.tasks\]\.sort/);
+  assert.match(html,/return aDue-bDue/);
+  assert.match(html,/紧急:"紧急"/);
+  assert.match(html,/截止 /);
+});
