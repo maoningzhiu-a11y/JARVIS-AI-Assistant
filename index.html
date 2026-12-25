@@ -64,7 +64,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
 
 @media(max-width:800px){.hero{grid-template-columns:1fr}.core-panel{min-height:230px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,1fr)}.chat-layout{grid-template-columns:1fr}}
 @media(max-width:560px){header{height:60px}.header-right .header-extra{display:none}main{padding-top:14px}.hero-copy{padding:22px}.hero h2{font-size:30px}.core-panel{min-height:210px}.grid{grid-template-columns:1fr 1fr;gap:9px}.card{padding:13px;min-height:105px}.card b{font-size:12px}.card p{font-size:10px}.account{padding:13px}.account-grid,.lab{grid-template-columns:1fr}.panel{padding:14px}.metrics{gap:8px}.metric{padding:11px}.metric strong{font-size:16px}.status-list{grid-template-columns:1fr 1fr}}
-</style>
+.task-overview{margin:12px 0;padding:14px;border:1px solid rgba(63,197,255,.22);border-radius:13px;background:linear-gradient(135deg,rgba(8,42,66,.72),rgba(4,17,32,.76))}.task-overview-head{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#d8f7ff;font-size:12px;margin-bottom:12px}.task-overview-head span{color:#86b8cf;font-size:11px}.task-progress{height:7px;border-radius:9px;background:rgba(130,180,205,.16);overflow:hidden}.task-progress span{display:block;width:0;height:100%;border-radius:9px;background:linear-gradient(90deg,#28a9e8,#59f0d1);transition:width .35s ease}.task-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.task-stats>div{display:flex;flex-direction:column;gap:4px;padding:9px 7px;border:1px solid rgba(90,170,205,.13);border-radius:9px;background:rgba(3,15,29,.42)}.task-stats strong{font-size:19px;color:#c7f6ff;font-variant-numeric:tabular-nums}.task-stats small{font-size:10px;color:#85a9bf}@media(max-width:560px){.task-stats{gap:5px}.task-stats>div{padding:8px 5px}.task-stats strong{font-size:17px}.task-stats small{font-size:9px}}</style>
 </head>
 <body>
 <header>
@@ -116,7 +116,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
       </div>
       <div class="account-panel"><b>个人长期记忆</b><textarea id="memoryContent" maxlength="8000" placeholder="输入希望贾维斯保存的个人知识或偏好" aria-label="个人长期记忆"></textarea><button onclick="jarvisCreateMemory()">保存记忆</button><div id="memoryList" class="account-list"></div></div>
     </div>
-    <div class="account-grid"><div class="account-panel"><b>任务中心 · 智能提取</b><textarea id="taskExtractText" maxlength="5000" placeholder="粘贴想法或对话，贾维斯将识别待办事项（仅生成草稿）" aria-label="任务提取文本"></textarea><button onclick="jarvisExtractTasks()">识别任务草稿</button><div id="taskDrafts" class="account-list" style="margin-top:8px"></div><input id="taskTitle" maxlength="200" placeholder="任务标题" aria-label="任务标题"><input id="taskDue" type="datetime-local" aria-label="任务截止时间（可选）"><button onclick="jarvisCreateTask()">添加任务</button><div id="taskList" class="account-list"></div></div></div>
+    <div class="account-grid"><div class="account-panel"><b>任务中心 · 智能提取</b><textarea id="taskExtractText" maxlength="5000" placeholder="粘贴想法或对话，贾维斯将识别待办事项（仅生成草稿）" aria-label="任务提取文本"></textarea><button onclick="jarvisExtractTasks()">识别任务草稿</button><div id="taskDrafts" class="account-list" style="margin-top:8px"></div><input id="taskTitle" maxlength="200" placeholder="任务标题" aria-label="任务标题"><input id="taskDue" type="datetime-local" aria-label="任务截止时间（可选）"><button onclick="jarvisCreateTask()">添加任务</button><div class="task-overview" id="taskOverview" aria-live="polite"><div class="task-overview-head"><b>任务态势</b><span id="taskProgressLabel">登录后同步</span></div><div class="task-progress"><span id="taskProgressBar"></span></div><div class="task-stats"><div><strong id="taskTotal">—</strong><small>全部任务</small></div><div><strong id="taskPending">—</strong><small>待处理</small></div><div><strong id="taskActive">—</strong><small>进行中</small></div><div><strong id="taskCompleted">—</strong><small>已完成</small></div></div></div><div id="taskList" class="account-list"></div></div></div>
   </section>
   <section class="panel" id="assistant-chat">
     <div class="section-head"><div><div class="eyebrow">VOICE & LANGUAGE INTERFACE</div><h3>贾维斯 · 智能对话</h3></div><small>语音交互 / 文件输入</small></div>
@@ -195,9 +195,23 @@ async function jarvisLoadWorkspace() {
     const [projects,memories,tasks]=await Promise.all([jarvisRequest("/projects"),jarvisRequest("/memory"),jarvisRequest("/tasks")]);
     jarvisAddList("projectList",projects.items,p=>p.name+" — "+(p.description||"无说明"),{label:"归档",run:async p=>{await jarvisRequest("/projects/"+p.id,{method:"DELETE"});await jarvisLoadWorkspace();}});
     jarvisAddList("memoryList",memories.items,m=>m.category+" · "+m.content,{label:"删除",run:async m=>{await jarvisRequest("/memory/"+m.id,{method:"DELETE"});await jarvisLoadWorkspace();}});
+    jarvisRenderTaskOverview(tasks.items);
     jarvisAddList("taskList",tasks.items,t=>t.title+" · "+t.status+" · "+t.priority,{label:"完成",run:async t=>{await jarvisRequest("/tasks/"+t.id,{method:"PATCH",body:JSON.stringify({status:"completed"})});await jarvisLoadWorkspace();}});
     await jarvisLoadNotifications();
   } catch(error) { jarvisText("accountStatus","工作空间加载失败："+error.message); }
+}
+function jarvisRenderTaskOverview(tasks) {
+  const items=Array.isArray(tasks)?tasks:[];
+  const completed=items.filter(t=>t.status==="completed").length;
+  const active=items.filter(t=>t.status==="in_progress"||t.status==="in-progress").length;
+  const pending=items.filter(t=>t.status!=="completed"&&t.status!=="in_progress"&&t.status!=="in-progress").length;
+  const total=items.length;
+  const percent=total?Math.round(completed/total*100):0;
+  const values={taskTotal:total,taskPending:pending,taskActive:active,taskCompleted:completed};
+  Object.entries(values).forEach(([id,value])=>jarvisText(id,String(value)));
+  jarvisText("taskProgressLabel",total?("完成率 "+percent+"%"):"暂无任务");
+  const bar=document.getElementById("taskProgressBar");
+  if(bar) bar.style.width=percent+"%";
 }
 async function jarvisLoadNotifications() {
   const root=document.getElementById("notificationList");
