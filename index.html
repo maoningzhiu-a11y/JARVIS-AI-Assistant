@@ -160,7 +160,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
   </section>
   <section class="panel" id="system-status">
     <div class="section-head"><div><div class="eyebrow">DIAGNOSTICS</div><h3>系统运行状态</h3></div><small>实时状态以连接检测结果为准</small></div>
-    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatusDetail">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatusDetail" aria-live="polite">正在检测……</strong></div><div class="status-row">API 响应耗时<strong id="cloudLatency">等待检测</strong></div><div class="status-row">最近检测时间<strong id="cloudCheckedAt">尚未检测</strong></div><div class="status-row">语音识别能力<strong id="speechRecognitionCapability">检测中</strong></div><div class="status-row">语音播报能力<strong id="speechSynthesisCapability">检测中</strong></div><div class="status-row">离线缓存能力<strong id="offlineCapability">检测中</strong></div><div class="status-row">网络状态<strong id="browserNetworkStatus" aria-live="polite">检测中</strong></div><div class="status-row">安全连接<strong id="secureContextStatus">检测中</strong></div><div class="status-row">离线缓存注册<strong id="serviceWorkerStatus">检测中</strong></div><div class="status-row">本地存储使用<strong id="browserStorageStatus">检测中</strong></div><div class="status-row">页面运行时长<strong id="pageUptime">计算中</strong></div><div class="status-row">页面活动状态<strong id="pageVisibilityStatus">检测中</strong></div><div class="status-row">减少动态效果<strong id="reducedMotionStatus">检测中</strong></div><div class="status-row">逻辑处理器<strong id="processorHintStatus">读取中</strong></div><div class="status-row">设备内存提示<strong id="deviceMemoryHintStatus">读取中</strong></div></div><div class="account-actions" style="margin-top:12px"><button type="button" onclick="jarvisCheckHealth()">重新检测云端连接</button></div>
+    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatusDetail">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatusDetail" aria-live="polite">正在检测……</strong></div><div class="status-row">API 响应耗时<strong id="cloudLatency">等待检测</strong></div><div class="status-row">最近检测时间<strong id="cloudCheckedAt">尚未检测</strong></div><div class="status-row">语音识别能力<strong id="speechRecognitionCapability">检测中</strong></div><div class="status-row">语音播报能力<strong id="speechSynthesisCapability">检测中</strong></div><div class="status-row">离线缓存能力<strong id="offlineCapability">检测中</strong></div><div class="status-row">网络状态<strong id="browserNetworkStatus" aria-live="polite">检测中</strong></div><div class="status-row">安全连接<strong id="secureContextStatus">检测中</strong></div><div class="status-row">离线缓存注册<strong id="serviceWorkerStatus">检测中</strong></div><div class="status-row">本地存储使用<strong id="browserStorageStatus">检测中</strong></div><div class="status-row">页面运行时长<strong id="pageUptime">计算中</strong></div><div class="status-row">页面活动状态<strong id="pageVisibilityStatus">检测中</strong></div><div class="status-row">减少动态效果<strong id="reducedMotionStatus">检测中</strong></div><div class="status-row">逻辑处理器<strong id="processorHintStatus">读取中</strong></div><div class="status-row">设备内存提示<strong id="deviceMemoryHintStatus">读取中</strong></div><div class="status-row">神经核心状态<strong id="neuralCoreStatus">待命</strong></div><div class="status-row">当前状态持续<strong id="neuralCoreDuration">00:00</strong></div></div><div class="account-actions" style="margin-top:12px"><button type="button" onclick="jarvisCheckHealth()">重新检测云端连接</button></div>
   </section>
 </main>
 <footer>J.A.R.V.I.S · PERSONAL AI COMMAND SYSTEM · DESIGNED FOR HUMAN-AI COLLABORATION</footer>
@@ -794,6 +794,8 @@ function jarvisSetPrompt(prompt) {
   jarvisText("status","快捷指令已准备好，请检查内容后发送。");
 }
 const jarvisPageStartedAt=performance.now();
+let jarvisCoreStateStartedAt=performance.now();
+let jarvisCoreStateName="idle";
 function jarvisFormatDuration(milliseconds) {
   const total=Math.max(0,Math.floor(milliseconds/1000));
   const hours=Math.floor(total/3600),minutes=Math.floor((total%3600)/60),seconds=total%60;
@@ -811,6 +813,8 @@ function jarvisUpdateRuntimeStatus() {
   if(processors)processors.textContent=Number.isFinite(navigator.hardwareConcurrency)?String(navigator.hardwareConcurrency)+" 个逻辑处理器（浏览器提示）":"浏览器未提供";
   const memory=document.getElementById("deviceMemoryHintStatus");
   if(memory)memory.textContent=Number.isFinite(navigator.deviceMemory)?"约 "+navigator.deviceMemory+" GB（浏览器估算）":"浏览器未提供";
+  const coreDuration=document.getElementById("neuralCoreDuration");
+  if(coreDuration)coreDuration.textContent=jarvisFormatDuration(performance.now()-jarvisCoreStateStartedAt).slice(3);
 }
 document.addEventListener("visibilitychange",jarvisUpdateRuntimeStatus);
 if(jarvisReducedMotionQuery.addEventListener)jarvisReducedMotionQuery.addEventListener("change",jarvisUpdateRuntimeStatus);
@@ -843,9 +847,12 @@ let jarvisSending = false;
 let jarvisSpeechEnabled = sessionStorage.getItem("jarvis_speech_enabled") === "true";
 let jarvisSpeechPending = false;
 function jarvisSetCoreState(state,label) {
+  if(state!==jarvisCoreStateName){jarvisCoreStateName=state;jarvisCoreStateStartedAt=performance.now();}
   const core=document.getElementById("neuralReactor");
   if(core){core.dataset.state=state;core.setAttribute("aria-label","JARVIS 核心："+label);}
   jarvisText("coreStateLabel","JARVIS NEURAL CORE · "+label.toUpperCase());
+  jarvisText("neuralCoreStatus",label);
+  jarvisUpdateRuntimeStatus();
 }
 function jarvisSetVoiceState(input,output) {
   if(input) jarvisText("voiceInputState",input);
