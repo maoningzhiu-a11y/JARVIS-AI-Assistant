@@ -111,6 +111,8 @@ footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
 <button onclick="send()">发送指令</button>
 <button onclick="voice()">语音输入</button>
 <button onclick="jarvisClearChat()">清空对话</button>
+<button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button>
+<button onclick="jarvisStopSpeech()">停止播报</button>
 </section>
 
 <section class="card" style="margin-top:15px">
@@ -247,6 +249,7 @@ async function jarvisCreateTask() {
 }
 document.getElementById("summaryDate").value=jarvisLocalDate();
 jarvisRestoreChat();
+jarvisUpdateSpeechButton();
 if(jarvisToken) { jarvisRequest("/auth/me").then(r=>{jarvisText("accountStatus","已登录："+r.user.username);return jarvisLoadWorkspace();}).catch(()=>{jarvisToken="";sessionStorage.removeItem("jarvis_session_token");jarvisText("accountStatus","登录状态已过期，请重新登录。");}); }
 
 function greet(){
@@ -257,6 +260,35 @@ const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
 
 let jarvisMessages = [];
 let jarvisSending = false;
+let jarvisSpeechEnabled = sessionStorage.getItem("jarvis_speech_enabled") === "true";
+function jarvisUpdateSpeechButton() {
+  const button=document.getElementById("speechToggle");
+  if(button) button.textContent=jarvisSpeechEnabled?"关闭语音播报":"开启语音播报";
+}
+function jarvisToggleSpeech() {
+  if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    jarvisText("status","当前浏览器不支持语音播报。");return;
+  }
+  jarvisSpeechEnabled=!jarvisSpeechEnabled;
+  sessionStorage.setItem("jarvis_speech_enabled",String(jarvisSpeechEnabled));
+  if(!jarvisSpeechEnabled) window.speechSynthesis.cancel();
+  jarvisUpdateSpeechButton();
+  jarvisText("status",jarvisSpeechEnabled?"语音播报已开启。":"语音播报已关闭。");
+}
+function jarvisSpeak(text) {
+  if(!jarvisSpeechEnabled || !("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
+  const clean=String(text||"").trim().slice(0,4000);
+  if(!clean) return;
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(clean);
+  utterance.lang="zh-CN";
+  utterance.rate=1;
+  utterance.pitch=1;
+  window.speechSynthesis.speak(utterance);
+}
+function jarvisStopSpeech() {
+  if("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
 function jarvisPersistChat() {
   try { sessionStorage.setItem("jarvis_chat_history",JSON.stringify(jarvisMessages.slice(-12))); }
   catch(error) { console.warn("JARVIS chat history could not be saved:",error); }
@@ -350,6 +382,7 @@ async function send() {
       content: data.reply
     });
     jarvisPersistChat();
+    jarvisSpeak(data.reply);
 
     document.getElementById("status").innerText =
       "贾维斯：AI 已连接，正在为你服务。";
