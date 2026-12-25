@@ -1,5 +1,6 @@
 import { handlePersonalData } from "./personal-data.mjs";
 import { handleProjects } from "./projects.mjs";
+import { handleDailyPlan } from "./assistant.mjs";
 import { hashPassword, verifyPassword, createSessionToken, hashSessionToken } from "./auth.mjs";
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const DEFAULT_ORIGINS = [
@@ -224,6 +225,14 @@ export default {
     }
     if (url.pathname.startsWith("/auth/")) {
       return handleAuth(request, env, url, headers);
+    }
+    if (url.pathname === "/assistant/daily-plan") {
+      if (!env.DB || typeof env.DB.prepare !== "function") {
+        return json({ success: false, error: "账户数据库尚未配置。" }, 503, headers);
+      }
+      const auth = await authenticate(request, env.DB);
+      if (!auth) return json({ success: false, error: "请先登录。" }, 401, headers);
+      return handleDailyPlan(request, env, auth.user, headers);
     }
     if (url.pathname === "/projects" || url.pathname.startsWith("/projects/")) {
       if (!env.DB || typeof env.DB.prepare !== "function") {
