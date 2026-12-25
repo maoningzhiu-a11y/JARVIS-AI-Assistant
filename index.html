@@ -4,6 +4,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#06101f">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/jarvis-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/jarvis-icon.svg">
 <title>JARVIS | 私人智能助理</title>
 <style>
 *{box-sizing:border-box}
@@ -358,6 +362,7 @@ document.getElementById('status').innerText='语音识别暂不可用：'+(e.err
 r.onend=()=>{document.getElementById('question').focus();};
 r.start();
 }
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("JARVIS offline shell unavailable:", error))); }
 </script>
 </body>
 </html>
