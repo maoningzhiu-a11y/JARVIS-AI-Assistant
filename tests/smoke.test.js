@@ -81,3 +81,5 @@ test("command center has a live clock and safe quick prompt actions",()=>{
   assert.match(html,/快捷指令已准备好，请检查内容后发送/);
   assert.match(html,/event\.key\.toLowerCase\(\)==="k"/);
 });
+
+test("task center renders live totals and completion progress from workspace data",()=>{assert.match(html,/id="taskOverview"/);assert.match(html,/id="taskTotal"/);assert.match(html,/id="taskPending"/);assert.match(html,/id="taskActive"/);assert.match(html,/id="taskCompleted"/);assert.match(html,/id="taskProgressBar"/);assert.match(html,/function jarvisRenderTaskOverview\(tasks\)/);assert.match(html,/jarvisRenderTaskOverview\(tasks\.items\)/);assert.match(html,/Math\.round\(completed\/total\*100\)/);});
