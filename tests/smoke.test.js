@@ -256,3 +256,13 @@ test("personal data backup exports only the authenticated user's workspace colle
   assert.ok(html.includes('link.download="jarvis-backup-"+jarvisLocalDate()+".json"'));
   assert.ok(html.includes("请先登录，再导出个人数据"));
 });
+
+test("memory library supports client-side sorting by importance, category and content",()=>{
+  assert.ok(html.includes('id="memorySort"'));
+  assert.ok(html.includes('value="importance"'));
+  assert.ok(html.includes('value="category"'));
+  assert.ok(html.includes('value="content"'));
+  assert.ok(html.includes('const filteredSorted=[...filtered].sort'));
+  assert.ok(html.includes('filteredSorted.forEach(memory=>'));
+  assert.ok(html.includes('Number(b.importance||3)-Number(a.importance||3)'));
+});
