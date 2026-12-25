@@ -121,7 +121,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
   <section class="panel" id="assistant-chat">
     <div class="section-head"><div><div class="eyebrow">VOICE & LANGUAGE INTERFACE</div><h3>贾维斯 · 智能对话</h3></div><small>语音交互 / 文件输入</small></div>
     <div class="chat-layout"><div><div class="chat" id="chat"><div class="msg">JARVIS：系统界面已就绪。主人，我随时待命。</div></div><div class="quick-command" id="quickCommands" aria-label="快捷指令"><button type="button" onclick="jarvisSetPrompt('请帮我制定今天的工作计划，并按优先级排序。')">◷ 今日计划</button><button type="button" onclick="jarvisSetPrompt('请帮我整理今天最重要的三件事。')">◎ 重点事项</button><button type="button" onclick="jarvisSetPrompt('请分析我提供的资料，提炼重点、风险和行动建议。')">▣ 资料分析</button><button type="button" onclick="jarvisSetPrompt('请帮我进行一次头脑风暴，提出可执行的解决方案。')">◇ 灵感助手</button></div>
-<input id="question" placeholder="输入你想对贾维斯说的话..." aria-label="对话输入框"><input id="jarvisFileInput" type="file" accept=".txt,.md,.csv,.json" hidden onchange="jarvisReadTextFile(event)"><div id="fileStatus" class="account-list">支持 TXT、MD、CSV、JSON，最大 256 KB。</div><div class="chat-tools"><button onclick="document.getElementById('jarvisFileInput').click()">＋ 导入文件</button><button onclick="send()">发送指令</button><button onclick="voice()">🎙 语音输入</button><button onclick="jarvisClearChat()">清空对话</button><button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button><button onclick="jarvisStopSpeech()">停止播报</button></div></div><div class="account-panel"><b>交互状态</b><p style="font-size:12px;color:#8baec7;line-height:1.8">语音输入与播报由设备浏览器能力支持。发送前可检查文件内容，AI不会自动执行文件中的指令。</p><div class="status-row">VOICE INPUT<strong id="voiceInputState">待命</strong></div><div class="status-row" style="margin-top:8px">VOICE OUTPUT<strong id="voiceOutputState">关闭（需手动开启）</strong></div><div class="status-row" style="margin-top:8px">FILE READER<strong>LOCAL PREVIEW</strong></div></div></div>
+<input id="question" placeholder="输入你想对贾维斯说的话..." aria-label="对话输入框"><input id="jarvisFileInput" type="file" accept=".txt,.md,.csv,.json" hidden onchange="jarvisReadTextFile(event)"><div id="fileStatus" class="account-list">支持 TXT、MD、CSV、JSON，最大 256 KB。</div><div class="chat-tools"><button onclick="document.getElementById('jarvisFileInput').click()">＋ 导入文件</button><button onclick="send()">发送指令</button><button onclick="voice()">🎙 语音输入</button><button id="continuousVoiceButton" type="button" onclick="jarvisToggleContinuousVoice()">开启连续语音</button><button onclick="jarvisClearChat()">清空对话</button><button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button><button onclick="jarvisStopSpeech()">停止播报</button></div></div><div class="account-panel"><b>交互状态</b><p style="font-size:12px;color:#8baec7;line-height:1.8">语音输入与播报由设备浏览器能力支持。发送前可检查文件内容，AI不会自动执行文件中的指令。</p><div class="status-row">VOICE INPUT<strong id="voiceInputState">待命</strong></div><div class="status-row" style="margin-top:8px">VOICE OUTPUT<strong id="voiceOutputState">关闭（需手动开启）</strong></div><div class="status-row" style="margin-top:8px">FILE READER<strong>LOCAL PREVIEW</strong></div></div></div>
   </section>
   <section class="panel" id="system-status">
     <div class="section-head"><div><div class="eyebrow">DIAGNOSTICS</div><h3>系统运行状态</h3></div><small>实时状态以连接检测结果为准</small></div>
@@ -517,8 +517,8 @@ function jarvisSpeak(text) {
   utterance.rate=1;
   utterance.pitch=1;
   utterance.onstart=()=>{jarvisSetVoiceState(null,"正在播报");jarvisSetCoreState("speaking","Speaking");};
-  utterance.onend=()=>{jarvisSetVoiceState(null,"播报完成");jarvisSetCoreState("idle","Standby");};
-  utterance.onerror=()=>{jarvisSetVoiceState(null,"播报失败，请检查设备语音设置");jarvisSetCoreState("error","Voice error");};
+  utterance.onend=()=>{jarvisSetVoiceState(null,"播报完成");jarvisSetCoreState("idle","Standby");jarvisRestartContinuousVoice();};
+  utterance.onerror=()=>{jarvisSetVoiceState(null,"播报失败，请检查设备语音设置");jarvisSetCoreState("error","Voice error");jarvisRestartContinuousVoice();};
   jarvisSetVoiceState(null,"准备播报");
   window.speechSynthesis.speak(utterance);
 }
@@ -673,6 +673,7 @@ async function send() {
     if(document.getElementById("neuralReactor")?.dataset.state==="thinking") jarvisSetCoreState("idle","Standby");
     input.focus();
     chat.scrollTop = chat.scrollHeight;
+    if(jarvisContinuousVoice&&(!jarvisSpeechEnabled||!("speechSynthesis" in window))) jarvisRestartContinuousVoice();
   }
 }
 
@@ -683,6 +684,59 @@ document.getElementById('question').addEventListener('keydown',e=>{
 if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}
 });
 
+let jarvisContinuousVoice=false;
+let jarvisContinuousRecognition=null;
+let jarvisContinuousPending=false;
+let jarvisVoiceRestartTimer=null;
+function jarvisStopRecognitionInstance(){
+  if(jarvisContinuousRecognition){try{jarvisContinuousRecognition.onend=null;jarvisContinuousRecognition.stop();}catch{}jarvisContinuousRecognition=null;}
+}
+function jarvisRestartContinuousVoice(){
+  if(!jarvisContinuousVoice||jarvisSending||jarvisContinuousPending)return;
+  clearTimeout(jarvisVoiceRestartTimer);
+  jarvisVoiceRestartTimer=setTimeout(()=>{if(jarvisContinuousVoice&&!jarvisSending&&!jarvisContinuousPending)jarvisStartContinuousRecognition();},650);
+}
+function jarvisStartContinuousRecognition(){
+  if(!jarvisContinuousVoice||jarvisSending||jarvisContinuousRecognition)return;
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition){jarvisText("status","当前浏览器不支持连续语音识别。");jarvisStopContinuousVoice();return;}
+  const recognition=new Recognition();jarvisContinuousRecognition=recognition;
+  recognition.lang="zh-CN";recognition.interimResults=false;recognition.maxAlternatives=1;recognition.continuous=true;
+  recognition.onresult=event=>{
+    const result=event.results&&event.results[event.results.length-1];
+    const transcript=result&&result[0]?String(result[0].transcript||"").trim():"";
+    if(!transcript||jarvisContinuousPending)return;
+    jarvisContinuousPending=true;
+    const input=document.getElementById("question");input.value=transcript;
+    jarvisSetVoiceState("已识别，正在发送","等待贾维斯回复");
+    try{recognition.stop();}catch{}
+  };
+  recognition.onerror=event=>{
+    if(event.error==="not-allowed"||event.error==="service-not-allowed"){jarvisText("status","麦克风权限未允许，连续语音已停止。");jarvisStopContinuousVoice();}
+    else jarvisSetVoiceState("语音识别异常："+(event.error||"请重试"),"待命");
+  };
+  recognition.onend=()=>{
+    if(jarvisContinuousRecognition===recognition)jarvisContinuousRecognition=null;
+    if(jarvisContinuousPending&&jarvisContinuousVoice){
+      jarvisContinuousPending=false;
+      send().finally(()=>{if(jarvisContinuousVoice&&(!jarvisSpeechEnabled||!("speechSynthesis" in window)))jarvisRestartContinuousVoice();});
+    }else jarvisRestartContinuousVoice();
+  };
+  try{recognition.start();jarvisSetVoiceState("连续聆听中（可随时停止）",null);jarvisSetCoreState("listening","Listening");}
+  catch(error){jarvisContinuousRecognition=null;jarvisSetVoiceState("无法启动连续语音："+error.message,"待命");jarvisStopContinuousVoice();}
+}
+function jarvisStartContinuousVoice(){
+  if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){jarvisText("status","当前浏览器不支持语音识别，请使用支持语音识别的浏览器。");return;}
+  jarvisContinuousVoice=true;const button=document.getElementById("continuousVoiceButton");if(button)button.textContent="停止连续语音";
+  jarvisText("status","连续语音已开启。说话后会自动发送，贾维斯回复后继续聆听；请在安静环境使用。");
+  jarvisStartContinuousRecognition();
+}
+function jarvisStopContinuousVoice(){
+  jarvisContinuousVoice=false;jarvisContinuousPending=false;clearTimeout(jarvisVoiceRestartTimer);jarvisStopRecognitionInstance();
+  const button=document.getElementById("continuousVoiceButton");if(button)button.textContent="开启连续语音";
+  jarvisSetVoiceState("连续语音已停止",null);if(!jarvisSending)jarvisSetCoreState("idle","Standby");
+}
+function jarvisToggleContinuousVoice(){if(jarvisContinuousVoice)jarvisStopContinuousVoice();else jarvisStartContinuousVoice();}
 function voice(){
 if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
 jarvisSetVoiceState("浏览器不支持","未启用");jarvisText("status","当前浏览器暂不支持语音识别，请使用文字输入。");return;
