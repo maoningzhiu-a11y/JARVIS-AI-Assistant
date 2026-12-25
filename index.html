@@ -483,6 +483,7 @@ const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
 let jarvisMessages = [];
 let jarvisSending = false;
 let jarvisSpeechEnabled = sessionStorage.getItem("jarvis_speech_enabled") === "true";
+let jarvisSpeechPending = false;
 function jarvisSetCoreState(state,label) {
   const core=document.getElementById("neuralReactor");
   if(core){core.dataset.state=state;core.setAttribute("aria-label","JARVIS 核心："+label);}
@@ -517,8 +518,8 @@ function jarvisSpeak(text) {
   utterance.rate=1;
   utterance.pitch=1;
   utterance.onstart=()=>{jarvisSetVoiceState(null,"正在播报");jarvisSetCoreState("speaking","Speaking");};
-  utterance.onend=()=>{jarvisSetVoiceState(null,"播报完成");jarvisSetCoreState("idle","Standby");jarvisRestartContinuousVoice();};
-  utterance.onerror=()=>{jarvisSetVoiceState(null,"播报失败，请检查设备语音设置");jarvisSetCoreState("error","Voice error");jarvisRestartContinuousVoice();};
+  utterance.onend=()=>{jarvisSpeechPending=false;jarvisSetVoiceState(null,"播报完成");jarvisSetCoreState("idle","Standby");jarvisRestartContinuousVoice();};
+  utterance.onerror=()=>{jarvisSpeechPending=false;jarvisSetVoiceState(null,"播报失败，请检查设备语音设置");jarvisSetCoreState("error","Voice error");jarvisRestartContinuousVoice();};
   jarvisSetVoiceState(null,"准备播报");
   window.speechSynthesis.speak(utterance);
 }
@@ -673,7 +674,7 @@ async function send() {
     if(document.getElementById("neuralReactor")?.dataset.state==="thinking") jarvisSetCoreState("idle","Standby");
     input.focus();
     chat.scrollTop = chat.scrollHeight;
-    if(jarvisContinuousVoice&&(!jarvisSpeechEnabled||!("speechSynthesis" in window))) jarvisRestartContinuousVoice();
+    if(jarvisContinuousVoice&&!jarvisSpeechPending) jarvisRestartContinuousVoice();
   }
 }
 
