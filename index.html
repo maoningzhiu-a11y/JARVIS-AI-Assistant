@@ -513,6 +513,7 @@ function jarvisSpeak(text) {
   const clean=String(text||"").trim().slice(0,4000);
   if(!clean) return;
   window.speechSynthesis.cancel();
+  jarvisSpeechPending=true;
   const utterance=new SpeechSynthesisUtterance(clean);
   utterance.lang="zh-CN";
   utterance.rate=1;
@@ -525,6 +526,7 @@ function jarvisSpeak(text) {
 }
 function jarvisStopSpeech() {
   if("speechSynthesis" in window) window.speechSynthesis.cancel();
+  jarvisSpeechPending=false;
   jarvisSetVoiceState(null,jarvisSpeechEnabled?"已开启 · 等待播报":"关闭（需手动开启）");
   jarvisSetCoreState("idle","Standby");
 }
