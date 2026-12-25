@@ -120,3 +120,6 @@ test("task list is ordered by status, priority and due date with localized label
   assert.match(html,/urgent:"紧急"/);
   assert.match(html,/截止 /);
 });
+
+
+test("task center supports safe text search and status filtering",()=>{\n  assert.match(html,/id="taskSearch"/);\n  assert.match(html,/id="taskFilter"/);\n  assert.match(html,/function jarvisFilterTasks\(\)/);\n  assert.match(html,/task\.title\|\|""\)\+" "\+String\(task\.description\|\|""\)/);\n  assert.match(html,/task\.status===filter/);\n  assert.match(html,/显示 "\+filteredTasks\.length\+" \/ "\+tasks\.length\+" 项/);\n});\n
