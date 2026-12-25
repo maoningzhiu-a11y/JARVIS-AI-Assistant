@@ -160,7 +160,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
   </section>
   <section class="panel" id="system-status">
     <div class="section-head"><div><div class="eyebrow">DIAGNOSTICS</div><h3>系统运行状态</h3></div><small>实时状态以连接检测结果为准</small></div>
-    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatusDetail">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatusDetail" aria-live="polite">正在检测……</strong></div><div class="status-row">API 响应耗时<strong id="cloudLatency">等待检测</strong></div><div class="status-row">最近检测时间<strong id="cloudCheckedAt">尚未检测</strong></div><div class="status-row">语音识别能力<strong id="speechRecognitionCapability">检测中</strong></div><div class="status-row">语音播报能力<strong id="speechSynthesisCapability">检测中</strong></div><div class="status-row">离线缓存能力<strong id="offlineCapability">检测中</strong></div><div class="status-row">网络状态<strong id="browserNetworkStatus" aria-live="polite">检测中</strong></div></div><div class="account-actions" style="margin-top:12px"><button type="button" onclick="jarvisCheckHealth()">重新检测云端连接</button></div>
+    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatusDetail">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatusDetail" aria-live="polite">正在检测……</strong></div><div class="status-row">API 响应耗时<strong id="cloudLatency">等待检测</strong></div><div class="status-row">最近检测时间<strong id="cloudCheckedAt">尚未检测</strong></div><div class="status-row">语音识别能力<strong id="speechRecognitionCapability">检测中</strong></div><div class="status-row">语音播报能力<strong id="speechSynthesisCapability">检测中</strong></div><div class="status-row">离线缓存能力<strong id="offlineCapability">检测中</strong></div><div class="status-row">网络状态<strong id="browserNetworkStatus" aria-live="polite">检测中</strong></div><div class="status-row">安全连接<strong id="secureContextStatus">检测中</strong></div><div class="status-row">离线缓存注册<strong id="serviceWorkerStatus">检测中</strong></div><div class="status-row">本地存储使用<strong id="browserStorageStatus">检测中</strong></div></div><div class="account-actions" style="margin-top:12px"><button type="button" onclick="jarvisCheckHealth()">重新检测云端连接</button></div>
   </section>
 </main>
 <footer>J.A.R.V.I.S · PERSONAL AI COMMAND SYSTEM · DESIGNED FOR HUMAN-AI COLLABORATION</footer>
@@ -181,6 +181,27 @@ function jarvisRefreshBrowserCapabilities() {
   if(dot)dot.style.background=online?"var(--green)":"var(--amber)";
   if(dot)dot.style.boxShadow=online?"0 0 10px var(--green)":"0 0 10px var(--amber)";
   if(networkLabel)networkLabel.lastChild.textContent=online?"网络在线":"网络离线";
+  set("secureContextStatus",window.isSecureContext?"安全上下文可用":"非安全上下文 · 部分能力受限");
+  const storage=document.getElementById("browserStorageStatus");
+  if(storage){
+    if(navigator.storage?.estimate){
+      navigator.storage.estimate().then(estimate=>{
+        const usage=Number(estimate.usage),quota=Number(estimate.quota);
+        if(Number.isFinite(usage)&&Number.isFinite(quota)&&quota>0){
+          const used=usage<1048576?(usage/1024).toFixed(1)+" KB":(usage/1048576).toFixed(1)+" MB";
+          const total=quota<1048576?(quota/1024).toFixed(1)+" KB":(quota/1048576).toFixed(1)+" MB";
+          storage.textContent=used+" / "+total;
+        }else storage.textContent="浏览器未提供用量";
+      }).catch(()=>{storage.textContent="暂不可读取";});
+    }else storage.textContent="浏览器不支持存储估算";
+  }
+  const worker=document.getElementById("serviceWorkerStatus");
+  if(worker){
+    if(!("serviceWorker" in navigator))worker.textContent="不支持";
+    else navigator.serviceWorker.getRegistration().then(registration=>{
+      worker.textContent=registration?(registration.active?"已注册并激活":registration.installing?"正在安装":"已注册，等待激活"):"尚未注册";
+    }).catch(()=>{worker.textContent="状态读取失败";});
+  }
 }
 window.addEventListener("online",jarvisRefreshBrowserCapabilities);
 window.addEventListener("offline",jarvisRefreshBrowserCapabilities);
