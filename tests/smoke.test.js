@@ -148,14 +148,14 @@ test("personal memories can be saved with a user-defined category",()=>{
 test("personal memories support importance levels from 1 to 5",()=>{
   assert.ok(html.includes('id="memoryImportance"'));
   assert.ok(html.includes('const importance=Number(document.getElementById("memoryImportance").value||3)'));
-  assert.ok(html.includes('JSON.stringify({content,category,importance})'));
+  assert.ok(html.includes('JSON.stringify({content,category,importance,...(projectId?{project_id:projectId}:{})})'));
   assert.ok(html.includes('["","低","较低","普通","重要","核心"]'));
 });
 
 test("personal memories can be edited inline with the authenticated PATCH endpoint",()=>{
   assert.ok(html.includes("function jarvisEditMemory(memory,row)"));
   assert.ok(html.includes('textContent="编辑"'));
-  assert.ok(html.includes('method:"PATCH",body:JSON.stringify({content:nextContent,category:nextCategory,importance:Number(importance.value)})'));
+  assert.ok(html.includes('method:"PATCH",body:JSON.stringify({content:nextContent,category:nextCategory,importance:Number(importance.value),project_id:project.value||null})'));
   assert.ok(html.includes('textContent="保存修改"'));
 });
 
