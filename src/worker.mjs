@@ -1,6 +1,7 @@
 import { handlePersonalData } from "./personal-data.mjs";
 import { handleProjects } from "./projects.mjs";
 import { handleDailyPlan, handleExtractTasks } from "./assistant.mjs";
+import { handleNotifications, createDueTaskNotifications } from "./notifications.mjs";
 import { hashPassword, verifyPassword, createSessionToken, hashSessionToken } from "./auth.mjs";
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const DEFAULT_ORIGINS = [
@@ -234,6 +235,14 @@ export default {
       if (!auth) return json({ success: false, error: "请先登录。" }, 401, headers);
       return handleExtractTasks(request, env, auth.user, headers);
     }
+    if (url.pathname === "/notifications" || url.pathname.startsWith("/notifications/")) {
+      if (!env.DB || typeof env.DB.prepare !== "function") {
+        return json({ success: false, error: "账户数据库尚未配置。" }, 503, headers);
+      }
+      const auth = await authenticate(request, env.DB);
+      if (!auth) return json({ success: false, error: "请先登录。" }, 401, headers);
+      return handleNotifications(request, env, url, auth.user, headers);
+    }
     if (url.pathname === "/assistant/daily-plan") {
       if (!env.DB || typeof env.DB.prepare !== "function") {
         return json({ success: false, error: "账户数据库尚未配置。" }, 503, headers);
@@ -308,6 +317,14 @@ export default {
     } catch (error) {
       console.error("JARVIS AI request failed:", error && error.message ? error.message : "unknown");
       return json({ success: false, error: "AI 服务暂时不可用，请稍后重试。" }, 502, headers);
+    }
+  },
+  async scheduled(_controller, env) {
+    try {
+      const result = await createDueTaskNotifications(env);
+      console.log("JARVIS scheduled reminders:", JSON.stringify(result));
+    } catch (error) {
+      console.error("JARVIS reminder scheduler failed:", error && error.message ? error.message : "unknown");
     }
   }
 };
