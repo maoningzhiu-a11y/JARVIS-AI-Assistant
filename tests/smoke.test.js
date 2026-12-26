@@ -609,3 +609,11 @@ test("Escape closes the shortcut help first and preserves immersive HUD exit as 
   assert.ok(html.includes('if(help&&!help.hidden){event.preventDefault();jarvisToggleShortcutHelp(false);document.getElementById("hudShortcutHelpToggle")?.focus();return;}'));
   assert.ok(html.includes('if(document.getElementById("corePanel")?.classList.contains("hud-immersive")){event.preventDefault();jarvisToggleImmersiveHud(false);}'));
 });
+
+
+test("HUD shortcut help dismisses on outside pointer interaction while clicks inside or on its toggle are excluded",()=>{
+  assert.ok(html.includes('document.addEventListener("pointerdown",event=>{'));
+  assert.ok(html.includes('if(!panel||panel.hidden||!(event.target instanceof Node))return;'));
+  assert.ok(html.includes('if(panel.contains(event.target)||button?.contains(event.target))return;'));
+  assert.ok(html.includes('jarvisToggleShortcutHelp(false);'));
+});
