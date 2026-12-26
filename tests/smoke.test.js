@@ -481,7 +481,7 @@ test("voice interaction status is announced accessibly and exposes HUD state att
   assert.ok(html.includes('id="voiceOutputState" aria-live="polite" aria-atomic="true"'));
   assert.ok(html.includes('inputNode.dataset.voiceState='));
   assert.ok(html.includes('outputNode.dataset.voiceState='));
-  assert.ok(html.includes('/失败|超时|不支持|无法/'));
+  assert.ok(html.includes('/失败|超时|不支持|无法|未听清/'));
   assert.ok(html.includes('/聆听|识别：/'));
 });
 
