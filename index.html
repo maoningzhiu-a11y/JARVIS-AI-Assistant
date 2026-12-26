@@ -52,7 +52,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.2</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.3</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -140,7 +140,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p>云端同步：尚未配置</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 1.2 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 1.3 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -161,12 +161,30 @@ function greet(){document.getElementById("status").textContent="贾维斯：我�
 function addTask(){
  const title=document.getElementById("taskTitle").value.trim();if(!title){alert("请先填写任务名称。");return}
  const tasks=readStore(STORE.tasks,[]);
- tasks.unshift({id:uid(),title,note:document.getElementById("taskNote").value.trim(),due:document.getElementById("taskDue").value,priority:document.getElementById("taskPriority").value||"medium",dependsOn:document.getElementById("taskDependency").value||null,createdAt:new Date().toISOString(),done:false,completedAt:null});
+ tasks.unshift({id:uid(),title,note:document.getElementById("taskNote").value.trim(),due:document.getElementById("taskDue").value,priority:document.getElementById("taskPriority").value||"medium",dependsOn:document.getElementById("taskDependency").value||null,progress:0,createdAt:new Date().toISOString(),done:false,completedAt:null});
  if(!writeStore(STORE.tasks,tasks))return;
  document.getElementById("taskTitle").value="";document.getElementById("taskNote").value="";document.getElementById("taskDue").value="";document.getElementById("taskPriority").value="medium";document.getElementById("taskDependency").value="";
  renderTasks();updateOverview();
 }
-function toggleTask(id){const a=readStore(STORE.tasks,[]);const t=a.find(x=>x.id===id);if(!t)return;if(!t.done&&t.dependsOn){const dependency=a.find(x=>x.id===t.dependsOn);if(dependency&&!dependency.done){alert("该任务尚不能完成：请先完成前置任务「"+dependency.title+"」。");renderTasks();return}}t.done=!t.done;t.completedAt=t.done?new Date().toISOString():null;writeStore(STORE.tasks,a);renderTasks();updateOverview()}
+function toggleTask(id){const a=readStore(STORE.tasks,[]);const t=a.find(x=>x.id===id);if(!t)return;if(!t.done&&t.dependsOn){const dependency=a.find(x=>x.id===t.dependsOn);if(dependency&&!dependency.done){alert("该任务尚不能完成：请先完成前置任务「"+dependency.title+"」。");renderTasks();return}}t.done=!t.done;t.progress=t.done?100:0;t.completedAt=t.done?new Date().toISOString():null;writeStore(STORE.tasks,a);renderTasks();updateOverview()}
+function editTask(id){
+ const a=readStore(STORE.tasks,[]),t=a.find(x=>x.id===id);if(!t)return;
+ const title=prompt("修改任务名称：",t.title);if(title===null)return;if(!title.trim()){alert("任务名称不能为空。");return}
+ const note=prompt("修改任务说明：",t.note||"");if(note===null)return;
+ const due=prompt("修改截止日期（YYYY-MM-DD，留空表示无截止日期）：",t.due||"");if(due===null)return;
+ if(due&&!/^\d{4}-\d{2}-\d{2}$/.test(due)){alert("日期格式应为 YYYY-MM-DD。");return}
+ t.title=title.trim().slice(0,120);t.note=note.trim().slice(0,1000);t.due=due;
+ if(writeStore(STORE.tasks,a)){renderTasks();updateOverview()}
+}
+function setTaskProgress(id){
+ const a=readStore(STORE.tasks,[]),t=a.find(x=>x.id===id);if(!t)return;
+ const raw=prompt("设置任务进度（0–100）：",String(t.done?100:(Number.isFinite(t.progress)?t.progress:0)));if(raw===null)return;
+ if(!/^\d{1,3}$/.test(raw)||Number(raw)>100){alert("请输入 0 到 100 的整数。");return}
+ const progress=Number(raw);
+ if(progress===100&&t.dependsOn){const dep=a.find(x=>x.id===t.dependsOn);if(dep&&!dep.done){alert("请先完成前置任务："+dep.title);return}}
+ t.progress=progress;t.done=progress===100;t.completedAt=t.done?(t.completedAt||new Date().toISOString()):null;
+ if(writeStore(STORE.tasks,a)){renderTasks();updateOverview()}
+}
 function deleteTask(id){if(!confirm("确定删除这项任务？关联任务的前置条件也将解除。"))return;const a=readStore(STORE.tasks,[]).filter(x=>x.id!==id);a.forEach(x=>{if(x.dependsOn===id)x.dependsOn=null});writeStore(STORE.tasks,a);renderTasks();updateOverview()}
 function renderTasks(){
  const filter=document.getElementById("taskFilter").value;const all=readStore(STORE.tasks,[]);
@@ -181,9 +199,14 @@ function renderTasks(){
   const body=document.createElement("div");body.className="body";
   const title=document.createElement("div");title.className="task-title";title.textContent=t.title;title.style.fontWeight="bold";
   const note=document.createElement("div");note.className="muted";note.textContent=t.note||"无补充说明";
-  const meta=document.createElement("div");meta.className="muted";const priorityLabel={high:"高优先级",medium:"中优先级",low:"低优先级"}[t.priority||"medium"];const dependency=all.find(x=>x.id===t.dependsOn);meta.textContent=priorityLabel+" · "+(t.due?"截止："+t.due+" · ":"")+"创建："+new Date(t.createdAt).toLocaleDateString()+(dependency?" · 前置："+dependency.title:"");
-  body.append(title,note,meta);const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>deleteTask(t.id);
-  el.append(check,body,del);host.append(el);
+  const meta=document.createElement("div");meta.className="muted";const priorityLabel={high:"高优先级",medium:"中优先级",low:"低优先级"}[t.priority||"medium"];const dependency=all.find(x=>x.id===t.dependsOn);const progress=t.done?100:Math.max(0,Math.min(100,Number(t.progress)||0));const overdue=!t.done&&t.due&&t.due<today();meta.textContent=priorityLabel+" · "+(t.due?"截止："+t.due+" · ":"")+"创建："+new Date(t.createdAt).toLocaleDateString()+(dependency?" · 前置："+dependency.title:"")+(overdue?" · 已逾期":"");
+  const progressText=document.createElement("div");progressText.className="muted";progressText.textContent="进度："+progress+"%"+(overdue?" · 请检查延期安排":"");
+  const track=document.createElement("div");track.style.cssText="height:6px;background:#18364c;border-radius:8px;overflow:hidden;margin:6px 0 10px";const fill=document.createElement("div");fill.style.cssText="height:100%;width:"+progress+"%;background:var(--cyan);border-radius:8px";track.append(fill);
+  body.append(title,note,meta,progressText,track);const actions=document.createElement("div");actions.style.cssText="display:flex;gap:5px;flex-wrap:wrap";
+  const edit=document.createElement("button");edit.className="secondary";edit.textContent="编辑";edit.onclick=()=>editTask(t.id);
+  const update=document.createElement("button");update.className="secondary";update.textContent="进度";update.onclick=()=>setTaskProgress(t.id);
+  const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>deleteTask(t.id);
+  actions.append(edit,update,del);el.append(check,body,actions);host.append(el);
  });
 }
 function updateOverview(){
