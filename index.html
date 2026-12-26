@@ -103,7 +103,9 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <label for="taskDependency">前置任务（可选）</label><select id="taskDependency"><option value="">无前置任务</option></select>
  <button onclick="addTask()">创建任务</button>
  <div class="row" style="margin-top:12px"><select id="taskFilter" aria-label="任务筛选" onchange="renderTasks()"><option value="all">全部任务</option><option value="open">未完成</option><option value="done">已完成</option></select><span class="pill" id="taskCount">0 项</span></div>
- <div id="taskList"></div>
+ <div class="grid" id="taskMetrics" aria-live="polite"></div>
+ <h3>任务依赖关系</h3><div id="dependencyMap" class="muted">暂无依赖关系。</div>
+ <h3>任务列表</h3><div id="taskList"></div>
 </section>
 <section id="tab-planner" class="panel hidden">
  <h3>自主规划与授权中心</h3>
@@ -191,6 +193,9 @@ function renderTasks(){
  const dependencySelect=document.getElementById("taskDependency");const previousDependency=dependencySelect.value;dependencySelect.replaceChildren();const noDependency=document.createElement("option");noDependency.value="";noDependency.textContent="无前置任务";dependencySelect.append(noDependency);all.filter(t=>!t.done).forEach(t=>{const option=document.createElement("option");option.value=t.id;option.textContent=t.title;dependencySelect.append(option)});if(all.some(t=>t.id===previousDependency&&!t.done))dependencySelect.value=previousDependency;
  const list=all.filter(t=>filter==="all"||(filter==="done"?t.done:!t.done));
  document.getElementById("taskCount").textContent=list.length+" 项";
+ const total=all.length,doneCount=all.filter(x=>x.done).length,overdueCount=all.filter(x=>!x.done&&x.due&&x.due<today()).length,avg=total?Math.round(all.reduce((sum,x)=>sum+(x.done?100:Math.max(0,Math.min(100,Number(x.progress)||0))),0)/total):0;
+ const metrics=document.getElementById("taskMetrics");metrics.replaceChildren();[[total,"全部任务"],[doneCount,"已完成"],[overdueCount,"已逾期"],[avg+"%","平均进度"]].forEach(([value,label])=>{const card=document.createElement("div");card.className="card";const number=document.createElement("div");number.className="metric";number.textContent=value;const caption=document.createElement("div");caption.className="muted";caption.textContent=label;card.append(number,caption);metrics.append(card)});
+ renderDependencyMap(all);
  const host=document.getElementById("taskList");host.replaceChildren();
  if(!list.length){host.textContent="暂无符合条件的任务。";return}
  list.forEach(t=>{
@@ -208,6 +213,12 @@ function renderTasks(){
   const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>deleteTask(t.id);
   actions.append(edit,update,del);el.append(check,body,actions);host.append(el);
  });
+}
+function renderDependencyMap(tasks){
+ const host=document.getElementById("dependencyMap");host.replaceChildren();
+ const linked=tasks.filter(t=>t.dependsOn&&tasks.some(x=>x.id===t.dependsOn));
+ if(!linked.length){host.textContent="目前没有设置任务依赖。创建任务时可选择一项未完成任务作为前置条件。";return}
+ linked.forEach(t=>{const parent=tasks.find(x=>x.id===t.dependsOn);const item=document.createElement("div");item.className="task";item.style.alignItems="center";const from=document.createElement("div");from.className="body";from.textContent=parent.title+(parent.done?"（已完成）":"（待完成）");const arrow=document.createElement("div");arrow.textContent="↓";arrow.style.color="var(--cyan)";arrow.style.fontSize="20px";const to=document.createElement("div");to.className="body";to.textContent=t.title+(t.done?"（已完成）":"（待完成）");item.append(from,arrow,to);host.append(item)})
 }
 function updateOverview(){
  const tasks=readStore(STORE.tasks,[]).filter(t=>(t.createdAt||"").slice(0,10)===today());
