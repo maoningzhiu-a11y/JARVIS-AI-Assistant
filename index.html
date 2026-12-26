@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06101f">
+<meta name="description" content="JARVIS 私人智能助理：任务、规划、记忆与安全操作记录。">
 <title>JARVIS | 私人智能助理</title>
 <style>
 :root{color-scheme:dark;--bg:#06101f;--panel:#0b1d32;--line:#174666;--cyan:#55dfff;--muted:#91b4ca;--green:#54e8a4}
@@ -101,7 +102,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div class="chat" id="chat" aria-live="polite"><div class="msg assistant">贾维斯：系统已就绪。你可以输入问题或工作指令。</div></div>
  <label for="question">输入消息</label>
  <div class="row"><input id="question" placeholder="输入你想对贾维斯说的话..." autocomplete="off"><button id="sendBtn" onclick="send()">发送</button></div>
- <button class="secondary" onclick="voice()">语音输入</button>
+ <div class="row"><button class="secondary" id="voiceBtn" onclick="voice()">语音输入</button><button class="secondary" id="voiceStopBtn" onclick="stopVoice()" disabled>停止识别</button></div><p id="voiceStatus" class="muted" aria-live="polite">语音状态：待命</p>
  <label style="display:flex;gap:8px;align-items:center"><input id="attachTaskContext" type="checkbox" style="width:auto;min-height:0;margin:0">发送本次任务摘要给 AI（默认关闭；不包含任务说明、日报或个人记忆）</label>
  <p class="muted">勾选后，仅本次请求附加未完成任务的名称、优先级、截止日期及近期计划目标；内容会发送到已配置的 AI 后端。</p>
  <p class="muted">AI 对话依赖已部署的后端服务；任务与记忆功能可在本机独立使用。</p>
@@ -112,9 +113,12 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <label for="taskNote">任务说明（可选）</label><textarea id="taskNote" maxlength="1000" placeholder="补充目标、步骤或注意事项"></textarea>
  <label for="taskDue">截止日期（可选）</label><input id="taskDue" type="date">
  <label for="taskPriority">任务优先级</label><select id="taskPriority"><option value="medium">中优先级</option><option value="high">高优先级</option><option value="low">低优先级</option></select>
+ <label for="taskCategory">任务分类</label><select id="taskCategory"><option value="personal">个人</option><option value="work">工作</option><option value="learning">学习</option><option value="other">其他</option></select>
  <label for="taskDependency">前置任务（可选）</label><select id="taskDependency"><option value="">无前置任务</option></select>
  <button onclick="addTask()">创建任务</button>
- <div class="row" style="margin-top:12px"><select id="taskFilter" aria-label="任务筛选" onchange="renderTasks()"><option value="all">全部任务</option><option value="open">未完成</option><option value="done">已完成</option></select><span class="pill" id="taskCount">0 项</span></div>
+ <div class="row" style="margin-top:12px"><select id="taskFilter" aria-label="任务状态筛选" onchange="renderTasks()"><option value="all">全部任务</option><option value="open">未完成</option><option value="done">已完成</option></select><select id="taskCategoryFilter" aria-label="任务分类筛选" onchange="renderTasks()"><option value="all">全部分类</option><option value="personal">个人</option><option value="work">工作</option><option value="learning">学习</option><option value="other">其他</option></select></div>
+ <label for="taskSearch">搜索任务</label><input id="taskSearch" type="search" maxlength="120" placeholder="按任务名称或说明搜索" oninput="renderTasks()">
+ <div class="row"><span class="pill" id="taskCount">0 项</span></div>
  <div class="grid" id="taskMetrics" aria-live="polite"></div>
  <h3>贾维斯任务建议</h3><div id="taskAdvisor" class="card" aria-live="polite">正在分析任务……</div>
  <h3>任务依赖关系</h3><div id="dependencyMap" class="muted">暂无依赖关系。</div>
@@ -166,7 +170,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 1.8 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 1.9 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -192,10 +196,10 @@ function greet(){document.getElementById("status").textContent="贾维斯：我�
 function addTask(){
  const title=document.getElementById("taskTitle").value.trim();if(!title){alert("请先填写任务名称。");return}
  const tasks=readStore(STORE.tasks,[]);
- tasks.unshift({id:uid(),title,note:document.getElementById("taskNote").value.trim(),due:document.getElementById("taskDue").value,priority:document.getElementById("taskPriority").value||"medium",dependsOn:document.getElementById("taskDependency").value||null,progress:0,createdAt:new Date().toISOString(),done:false,completedAt:null});
+ tasks.unshift({id:uid(),title,note:document.getElementById("taskNote").value.trim(),due:document.getElementById("taskDue").value,priority:document.getElementById("taskPriority").value||"medium",category:document.getElementById("taskCategory").value||"personal",dependsOn:document.getElementById("taskDependency").value||null,progress:0,createdAt:new Date().toISOString(),done:false,completedAt:null});
  if(!writeStore(STORE.tasks,tasks))return;
  audit("task.create","创建任务："+title,tasks[0].id);
- document.getElementById("taskTitle").value="";document.getElementById("taskNote").value="";document.getElementById("taskDue").value="";document.getElementById("taskPriority").value="medium";document.getElementById("taskDependency").value="";
+ document.getElementById("taskTitle").value="";document.getElementById("taskNote").value="";document.getElementById("taskDue").value="";document.getElementById("taskPriority").value="medium";document.getElementById("taskCategory").value="personal";document.getElementById("taskDependency").value="";
  renderTasks();updateOverview();
 }
 function saveTasksWithPlanSync(tasks){
@@ -213,7 +217,7 @@ function editTask(id){
  const due=prompt("修改截止日期（YYYY-MM-DD，留空表示无截止日期）：",t.due||"");if(due===null)return;
  if(due&&!/^\d{4}-\d{2}-\d{2}$/.test(due)){alert("日期格式应为 YYYY-MM-DD。");return}
  t.title=title.trim().slice(0,120);t.note=note.trim().slice(0,1000);t.due=due;
- if(writeStore(STORE.tasks,a)){renderTasks();updateOverview()}
+ if(writeStore(STORE.tasks,a)){audit("task.edit","编辑任务："+t.title,id);renderTasks();updateOverview()}
 }
 function setTaskProgress(id){
  const a=readStore(STORE.tasks,[]),t=a.find(x=>x.id===id);if(!t)return;
@@ -222,7 +226,7 @@ function setTaskProgress(id){
  const progress=Number(raw);
  if(progress===100&&t.dependsOn){const dep=a.find(x=>x.id===t.dependsOn);if(dep&&!dep.done){alert("请先完成前置任务："+dep.title);return}}
  t.progress=progress;t.done=progress===100;t.completedAt=t.done?(t.completedAt||new Date().toISOString()):null;
- if(saveTasksWithPlanSync(a)){renderTasks();updateOverview()}
+ if(saveTasksWithPlanSync(a)){audit("task.progress","调整任务进度："+t.title,id);renderTasks();updateOverview()}
 }
 function deleteTask(id){if(!confirm("确定删除这项任务？关联任务的前置条件也将解除。"))return;const current=readStore(STORE.tasks,[]),removed=current.find(x=>x.id===id);const a=current.filter(x=>x.id!==id);a.forEach(x=>{if(x.dependsOn===id)x.dependsOn=null});if(writeStore(STORE.tasks,a)){audit("task.delete","删除任务："+(removed?removed.title:"任务"),id);renderTasks();updateOverview()}}
 
@@ -245,9 +249,9 @@ function renderTaskAdvisor(tasks){
 }
 
 function renderTasks(){
- const filter=document.getElementById("taskFilter").value;const all=readStore(STORE.tasks,[]);
+ const filter=document.getElementById("taskFilter").value,categoryFilter=document.getElementById("taskCategoryFilter").value,query=document.getElementById("taskSearch").value.trim().toLocaleLowerCase();const all=readStore(STORE.tasks,[]);
  const dependencySelect=document.getElementById("taskDependency");const previousDependency=dependencySelect.value;dependencySelect.replaceChildren();const noDependency=document.createElement("option");noDependency.value="";noDependency.textContent="无前置任务";dependencySelect.append(noDependency);all.filter(t=>!t.done).forEach(t=>{const option=document.createElement("option");option.value=t.id;option.textContent=t.title;dependencySelect.append(option)});if(all.some(t=>t.id===previousDependency&&!t.done))dependencySelect.value=previousDependency;
- const list=all.filter(t=>filter==="all"||(filter==="done"?t.done:!t.done));
+ const list=all.filter(t=>(filter==="all"||(filter==="done"?t.done:!t.done))&&(categoryFilter==="all"||(t.category||"personal")===categoryFilter)&&(!query||(String(t.title||"")+" "+String(t.note||"")).toLocaleLowerCase().includes(query)));
  document.getElementById("taskCount").textContent=list.length+" 项";
  const total=all.length,doneCount=all.filter(x=>x.done).length,overdueCount=all.filter(x=>!x.done&&x.due&&x.due<today()).length,avg=total?Math.round(all.reduce((sum,x)=>sum+(x.done?100:Math.max(0,Math.min(100,Number(x.progress)||0))),0)/total):0;
  const metrics=document.getElementById("taskMetrics");metrics.replaceChildren();[[total,"全部任务"],[doneCount,"已完成"],[overdueCount,"已逾期"],[avg+"%","平均进度"]].forEach(([value,label])=>{const card=document.createElement("div");card.className="card";const number=document.createElement("div");number.className="metric";number.textContent=value;const caption=document.createElement("div");caption.className="muted";caption.textContent=label;card.append(number,caption);metrics.append(card)});
@@ -260,7 +264,7 @@ function renderTasks(){
   const body=document.createElement("div");body.className="body";
   const title=document.createElement("div");title.className="task-title";title.textContent=t.title;title.style.fontWeight="bold";
   const note=document.createElement("div");note.className="muted";note.textContent=t.note||"无补充说明";
-  const meta=document.createElement("div");meta.className="muted";const priorityLabel={high:"高优先级",medium:"中优先级",low:"低优先级"}[t.priority||"medium"];const dependency=all.find(x=>x.id===t.dependsOn);const progress=t.done?100:Math.max(0,Math.min(100,Number(t.progress)||0));const overdue=!t.done&&t.due&&t.due<today();meta.textContent=priorityLabel+" · "+(t.due?"截止："+t.due+" · ":"")+"创建："+new Date(t.createdAt).toLocaleDateString()+(dependency?" · 前置："+dependency.title:"")+(overdue?" · 已逾期":"");
+  const meta=document.createElement("div");meta.className="muted";const priorityLabel={high:"高优先级",medium:"中优先级",low:"低优先级"}[t.priority||"medium"];const dependency=all.find(x=>x.id===t.dependsOn);const progress=t.done?100:Math.max(0,Math.min(100,Number(t.progress)||0));const overdue=!t.done&&t.due&&t.due<today();const categoryLabel={personal:"个人",work:"工作",learning:"学习",other:"其他"}[t.category||"personal"]||"个人";meta.textContent=categoryLabel+" · "+priorityLabel+" · "+(t.due?"截止："+t.due+" · ":"")+"创建："+new Date(t.createdAt).toLocaleDateString()+(dependency?" · 前置："+dependency.title:"")+(overdue?" · 已逾期":"");
   const progressText=document.createElement("div");progressText.className="muted";progressText.textContent="进度："+progress+"%"+(overdue?" · 请检查延期安排":"");
   const track=document.createElement("div");track.style.cssText="height:6px;background:#18364c;border-radius:8px;overflow:hidden;margin:6px 0 10px";const fill=document.createElement("div");fill.style.cssText="height:100%;width:"+progress+"%;background:var(--cyan);border-radius:8px";track.append(fill);
   body.append(title,note,meta,progressText,track);const actions=document.createElement("div");actions.style.cssText="display:flex;gap:5px;flex-wrap:wrap";
@@ -456,11 +460,19 @@ async function send(){
 }
 document.getElementById("question").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
 document.getElementById("reportDate").value=today();document.getElementById("reportDate").addEventListener("change",generateReport);
+let jarvisRecognition=null;
+function setVoiceStatus(message,active){const status=document.getElementById("voiceStatus"),stop=document.getElementById("voiceStopBtn");if(status)status.textContent="语音状态："+message;if(stop)stop.disabled=!active}
 function voice(){
+ if(jarvisRecognition){setVoiceStatus("正在识别，请先停止当前识别。",true);return}
  const API=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!API){alert("当前浏览器暂不支持语音识别，请使用文字输入。");return}
- const r=new API();r.lang="zh-CN";r.onresult=e=>{document.getElementById("question").value=e.results[0][0].transcript};r.onerror=()=>alert("语音识别未成功，请重试。");r.start();
+ if(!API){setVoiceStatus("当前浏览器不支持语音识别，请使用文字输入。",false);return}
+ const r=new API();jarvisRecognition=r;r.lang="zh-CN";r.interimResults=false;r.maxAlternatives=1;setVoiceStatus("正在聆听……",true);
+ r.onresult=e=>{const transcript=e.results&&e.results[0]&&e.results[0][0]?e.results[0][0].transcript:"";if(transcript){document.getElementById("question").value=transcript;setVoiceStatus("识别成功，内容已填入输入框。",true)}};
+ r.onerror=e=>{setVoiceStatus("识别失败："+(e.error||"未知错误")+"。可重试或改用文字输入。",false)};
+ r.onend=()=>{jarvisRecognition=null;const stop=document.getElementById("voiceStopBtn");if(stop)stop.disabled=true;if(document.getElementById("voiceStatus").textContent==="语音状态：正在聆听……")setVoiceStatus("已结束，没有识别到内容。",false)};
+ try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false)}
 }
+function stopVoice(){if(!jarvisRecognition)return;setVoiceStatus("正在停止……",false);try{jarvisRecognition.stop()}catch(e){jarvisRecognition=null;setVoiceStatus("已停止。",false)}}
 showTab("home");updateOverview();renderSystemPulse();renderTasks();
 </script>
 </body>
