@@ -491,3 +491,14 @@ test("continuous voice announces recovery errors and resets retry backoff after 
   assert.ok(html.includes('语音识别异常：'));
   assert.ok(html.includes("麦克风权限未允许，连续语音已停止。"));
 });
+
+
+test("voice HUD states have distinct visual feedback and respect reduced motion",()=>{
+  assert.ok(html.includes('#voiceInputState[data-voice-state="listening"]'));
+  assert.ok(html.includes('#voiceInputState[data-voice-state="processing"]'));
+  assert.ok(html.includes('#voiceInputState[data-voice-state="error"]'));
+  assert.ok(html.includes('#voiceOutputState[data-voice-state="speaking"]'));
+  assert.ok(html.includes('@keyframes voice-glow'));
+  assert.ok(html.includes('@media(prefers-reduced-motion:reduce){#voiceInputState,#voiceOutputState{animation:none!important}}'));
+  assert.ok(html.includes('/失败|超时|不支持|无法|未听清/'));
+});
