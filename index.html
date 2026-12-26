@@ -52,7 +52,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.0</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.1</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -98,7 +98,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <h3>自主任务中心</h3>
  <label for="taskTitle">任务名称</label><input id="taskTitle" maxlength="120" placeholder="例如：整理本周个人计划">
  <label for="taskNote">任务说明（可选）</label><textarea id="taskNote" maxlength="1000" placeholder="补充目标、步骤或注意事项"></textarea>
- <label for="taskDue">截止日期（可选）</label><input id="taskDue" type="date">
+ <label for="taskDue">截止日期（可选）</label><input id="taskDue" type="date">\n <label for="taskPriority">任务优先级</label><select id="taskPriority"><option value="medium">中优先级</option><option value="high">高优先级</option><option value="low">低优先级</option></select>\n <label for="taskDependency">前置任务（可选）</label><select id="taskDependency"><option value="">无前置任务</option></select>
  <button onclick="addTask()">创建任务</button>
  <div class="row" style="margin-top:12px"><select id="taskFilter" aria-label="任务筛选" onchange="renderTasks()"><option value="all">全部任务</option><option value="open">未完成</option><option value="done">已完成</option></select><span class="pill" id="taskCount">0 项</span></div>
  <div id="taskList"></div>
@@ -137,7 +137,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p>云端同步：尚未配置</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 1.0 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 1.1 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -158,15 +158,15 @@ function greet(){document.getElementById("status").textContent="贾维斯：我�
 function addTask(){
  const title=document.getElementById("taskTitle").value.trim();if(!title){alert("请先填写任务名称。");return}
  const tasks=readStore(STORE.tasks,[]);
- tasks.unshift({id:uid(),title,note:document.getElementById("taskNote").value.trim(),due:document.getElementById("taskDue").value,createdAt:new Date().toISOString(),done:false,completedAt:null});
+ tasks.unshift({id:uid(),title,note:document.getElementById("taskNote").value.trim(),due:document.getElementById("taskDue").value,priority:document.getElementById("taskPriority").value||"medium",dependsOn:document.getElementById("taskDependency").value||null,createdAt:new Date().toISOString(),done:false,completedAt:null});
  if(!writeStore(STORE.tasks,tasks))return;
- document.getElementById("taskTitle").value="";document.getElementById("taskNote").value="";document.getElementById("taskDue").value="";
+ document.getElementById("taskTitle").value="";document.getElementById("taskNote").value="";document.getElementById("taskDue").value="";document.getElementById("taskPriority").value="medium";document.getElementById("taskDependency").value="";
  renderTasks();updateOverview();
 }
-function toggleTask(id){const a=readStore(STORE.tasks,[]);const t=a.find(x=>x.id===id);if(!t)return;t.done=!t.done;t.completedAt=t.done?new Date().toISOString():null;writeStore(STORE.tasks,a);renderTasks();updateOverview()}
-function deleteTask(id){if(!confirm("确定删除这项任务？"))return;writeStore(STORE.tasks,readStore(STORE.tasks,[]).filter(x=>x.id!==id));renderTasks();updateOverview()}
+function toggleTask(id){const a=readStore(STORE.tasks,[]);const t=a.find(x=>x.id===id);if(!t)return;if(!t.done&&t.dependsOn){const dependency=a.find(x=>x.id===t.dependsOn);if(dependency&&!dependency.done){alert("该任务尚不能完成：请先完成前置任务「"+dependency.title+"」。");renderTasks();return}}t.done=!t.done;t.completedAt=t.done?new Date().toISOString():null;writeStore(STORE.tasks,a);renderTasks();updateOverview()}
+function deleteTask(id){if(!confirm("确定删除这项任务？关联任务的前置条件也将解除。"))return;const a=readStore(STORE.tasks,[]).filter(x=>x.id!==id);a.forEach(x=>{if(x.dependsOn===id)x.dependsOn=null});writeStore(STORE.tasks,a);renderTasks();updateOverview()}
 function renderTasks(){
- const filter=document.getElementById("taskFilter").value;const all=readStore(STORE.tasks,[]);
+ const filter=document.getElementById("taskFilter").value;const all=readStore(STORE.tasks,[]);\n const dependencySelect=document.getElementById("taskDependency");const previousDependency=dependencySelect.value;dependencySelect.replaceChildren();const noDependency=document.createElement("option");noDependency.value="";noDependency.textContent="无前置任务";dependencySelect.append(noDependency);all.filter(t=>!t.done).forEach(t=>{const option=document.createElement("option");option.value=t.id;option.textContent=t.title;dependencySelect.append(option)});if(all.some(t=>t.id===previousDependency&&!t.done))dependencySelect.value=previousDependency;
  const list=all.filter(t=>filter==="all"||(filter==="done"?t.done:!t.done));
  document.getElementById("taskCount").textContent=list.length+" 项";
  const host=document.getElementById("taskList");host.replaceChildren();
@@ -177,7 +177,7 @@ function renderTasks(){
   const body=document.createElement("div");body.className="body";
   const title=document.createElement("div");title.className="task-title";title.textContent=t.title;title.style.fontWeight="bold";
   const note=document.createElement("div");note.className="muted";note.textContent=t.note||"无补充说明";
-  const meta=document.createElement("div");meta.className="muted";meta.textContent=(t.due?"截止："+t.due+" · ":"")+"创建："+new Date(t.createdAt).toLocaleDateString();
+  const meta=document.createElement("div");meta.className="muted";const priorityLabel={high:"高优先级",medium:"中优先级",low:"低优先级"}[t.priority||"medium"];const dependency=all.find(x=>x.id===t.dependsOn);meta.textContent=priorityLabel+" · "+(t.due?"截止："+t.due+" · ":"")+"创建："+new Date(t.createdAt).toLocaleDateString()+(dependency?" · 前置："+dependency.title:"");
   body.append(title,note,meta);const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>deleteTask(t.id);
   el.append(check,body,del);host.append(el);
  });
