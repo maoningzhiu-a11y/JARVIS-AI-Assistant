@@ -4,72 +4,872 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#06101f">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/jarvis-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/jarvis-icon.svg">
 <title>JARVIS | 私人智能助理</title>
 <style>
+:root{--bg:#030914;--panel:rgba(7,24,43,.78);--panel2:rgba(9,34,57,.78);--line:rgba(63,197,255,.25);--cyan:#55e6ff;--blue:#268dff;--muted:#8baec7;--white:#e8f8ff;--green:#63f5c4;--amber:#ffc36d}
 *{box-sizing:border-box}
-body{margin:0;background:#06101f;color:#dff7ff;font-family:Arial,"Microsoft YaHei",sans-serif}
-header{padding:20px;text-align:center;border-bottom:1px solid #164b70}
-h1{color:#48d9ff;letter-spacing:5px;margin:5px}
-.sub{color:#7eabc4;font-size:12px}
-main{max-width:900px;margin:auto;padding:18px}
-.status{text-align:center;padding:24px;background:#0b1d32;border:1px solid #17628b;border-radius:15px}
-.circle{width:110px;height:110px;border:3px solid #38cfff;border-radius:50%;margin:15px auto;display:grid;place-items:center;box-shadow:0 0 25px #087ba9}
-.circle span{font-size:38px;color:#54dfff}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}
-.card{background:#0b1d32;border:1px solid #174666;border-radius:12px;padding:17px;min-height:100px}
-.card b{color:#55d9ff}
-.card p{font-size:12px;color:#91b4ca}
-button{background:#087ca9;border:0;color:white;padding:12px 16px;border-radius:8px;cursor:pointer}
-button:active{opacity:.7}
-input{width:100%;padding:13px;background:#10263c;border:1px solid #246080;border-radius:8px;color:white;margin:8px 0}
-.chat{height:180px;overflow:auto;background:#09182a;padding:12px;border-radius:9px;margin:12px 0;font-size:14px}
-.msg{padding:8px;margin:6px 0;border-radius:7px;background:#12324b}
-footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 52% 0%,#0c2a49 0%,#061426 32%,#030914 72%);color:var(--white);font-family:Inter,Arial,"Microsoft YaHei",sans-serif;letter-spacing:.15px}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;background-image:linear-gradient(rgba(75,185,255,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(75,185,255,.13) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 85%);z-index:-1}
+button,input,textarea{font:inherit}
+button{min-height:44px;background:linear-gradient(135deg,#087cae,#1455a0);border:1px solid rgba(92,218,255,.48);color:#effcff;padding:10px 16px;border-radius:9px;cursor:pointer;box-shadow:0 0 18px rgba(18,150,220,.15);transition:.2s}
+button:hover{filter:brightness(1.18);box-shadow:0 0 22px rgba(54,194,255,.25)}
+button:active{transform:scale(.98)}
+input,textarea{width:100%;padding:13px;background:rgba(3,13,27,.82);border:1px solid #24516e;border-radius:9px;color:white;margin:7px 0;outline:none}
+input:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(85,230,255,.1)}
+input::placeholder,textarea::placeholder{color:#678ba6}
+header{height:68px;position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(14px,4vw,42px);background:rgba(3,10,22,.86);border-bottom:1px solid var(--line);backdrop-filter:blur(18px)}
+.brand{display:flex;align-items:center;gap:12px}.brand-mark{width:38px;height:38px;border:1px solid var(--cyan);border-radius:50%;display:grid;place-items:center;color:var(--cyan);font-weight:800;box-shadow:0 0 18px #087ca966,inset 0 0 12px #087ca944}
+h1{font-size:18px;letter-spacing:5px;margin:0;color:#b9f5ff}.sub{font-size:10px;letter-spacing:2px;color:#6fa8c8}
+.header-right{display:flex;align-items:center;gap:12px;font-size:11px;color:var(--muted)}.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;box-shadow:0 0 10px var(--green);margin-right:6px}
+main{max-width:1440px;margin:auto;padding:24px clamp(14px,3vw,38px) 60px}
+.eyebrow{font-size:10px;letter-spacing:2.5px;color:var(--cyan);text-transform:uppercase}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:18px;align-items:stretch}
+.hero-copy,.core-panel,.panel,.card,.account{background:linear-gradient(145deg,rgba(10,32,55,.9),rgba(4,15,29,.86));border:1px solid var(--line);border-radius:17px;box-shadow:0 14px 50px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.035)}
+.hero-copy{padding:clamp(20px,4vw,38px);position:relative;overflow:hidden}
+.hero-copy:after{content:"";position:absolute;width:260px;height:260px;right:-120px;bottom:-170px;border:1px solid #36bfff33;border-radius:50%;box-shadow:0 0 0 24px #36bfff08,0 0 0 50px #36bfff06}
+.hero h2{font-size:clamp(27px,4vw,48px);line-height:1.12;margin:14px 0 12px;letter-spacing:1px}.hero h2 span{color:var(--cyan);text-shadow:0 0 24px #28bfff55}
+.hero-copy p{max-width:600px;color:#9bbbd0;line-height:1.8;font-size:13px}
+.hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.core-panel{min-height:285px;display:grid;place-items:center;position:relative;overflow:hidden;background:radial-gradient(circle at center,#0d3d62 0,#071c33 40%,#04101e 72%)}
+.hud-immersive-controls{position:absolute;top:12px;right:12px;z-index:6;display:flex;gap:7px;align-items:center}.hud-layer-toggle,.hud-immersive-toggle{position:static;min-height:34px;padding:6px 10px;font-size:10px;letter-spacing:.5px;background:rgba(4,28,48,.86);border-color:#45cfff77;box-shadow:0 0 14px #1baee522}.hud-shortcut-help{position:absolute;top:42px;right:0;z-index:8;width:min(290px,calc(100vw - 36px));max-height:min(70vh,420px);max-height:min(70dvh,420px);overflow-y:auto;overscroll-behavior:contain;padding:13px;display:grid;gap:9px;border:1px solid #45cfff88;border-radius:11px;background:rgba(3,16,31,.97);box-shadow:0 12px 36px #0009;color:#c8efff;font-size:11px;backdrop-filter:blur(14px)}.hud-shortcut-help[hidden]{display:none}.hud-shortcut-help b{color:var(--cyan);font-size:12px}.hud-shortcut-help span{display:flex;align-items:center;gap:5px}.hud-shortcut-help kbd{padding:2px 6px;border:1px solid #3a7895;border-radius:5px;background:#0a2941;color:#e2fbff;font:inherit}.hud-shortcut-help button{justify-self:end;min-height:30px;padding:5px 9px;font-size:10px}.hud-shortcut-help button:focus-visible,.hud-layer-toggle:focus-visible,.hud-immersive-toggle:focus-visible{outline:2px solid #8deaff;outline-offset:3px;box-shadow:0 0 0 4px #39cfff30}.hud-shortcut-help button{min-height:38px}.core-panel.core-trace-hidden .core-trace{visibility:hidden}.core-panel.hud-immersive .hud-immersive-controls{top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}.core-panel.hud-immersive .hud-immersive-toggle{top:auto;right:auto}.hud-immersive-toggle{position:absolute;top:12px;right:12px;z-index:6;min-height:34px;padding:6px 10px;font-size:10px;letter-spacing:.5px;background:rgba(4,28,48,.86);border-color:#45cfff77;box-shadow:0 0 14px #1baee522}.core-panel.hud-immersive{position:fixed;inset:0;z-index:1000;width:100vw;height:100vh;height:100dvh;min-height:100vh;margin:0;border:0;border-radius:0;background:radial-gradient(circle at center,#0d3d62 0,#071c33 43%,#020914 80%);box-shadow:none}.core-panel.hud-immersive:before{width:min(72vw,560px);height:min(72vw,560px)}.core-panel.hud-immersive:after{width:min(82vw,640px);height:min(82vw,640px)}.core-panel.hud-immersive .reactor{width:clamp(150px,24vmin,230px);height:clamp(150px,24vmin,230px)}.core-panel.hud-immersive .reactor-core{font-size:clamp(42px,7vmin,68px)}.core-panel.hud-immersive .core-trace{bottom:clamp(46px,9vh,90px)}.core-panel.hud-immersive .core-label{bottom:clamp(18px,5vh,42px);font-size:12px}.core-panel.hud-immersive .hud-immersive-toggle{top:auto;right:auto}body.hud-immersive-open{overflow:hidden;overscroll-behavior:none}@media(max-width:560px){.hud-immersive-controls{top:9px;right:9px;gap:4px}.hud-layer-toggle,.hud-immersive-toggle{min-height:32px;font-size:9px;padding:5px 7px}.core-panel.hud-immersive .core-node{font-size:9px}.core-panel.hud-immersive .core-trace{left:4%;right:4%}}@media(prefers-reduced-motion:reduce){.core-panel.hud-immersive:after{animation:none!important}}
+.core-panel:before,.core-panel:after{content:"";position:absolute;border:1px solid #4bdcff30;border-radius:50%;width:230px;height:230px;box-shadow:0 0 35px #159bdf18}
+.core-panel:after{width:275px;height:275px;border-style:dashed;animation:spin 34s linear infinite}
+.reactor{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;position:relative;border:2px solid #58e6ff;box-shadow:0 0 18px #22bfff, inset 0 0 30px #168acb88,0 0 70px #168acb55;animation:pulse 3s ease-in-out infinite}
+.reactor:before,.reactor:after{content:"";position:absolute;border-radius:50%;border:1px solid #6be9ff88;inset:12px;transform:rotateX(68deg);box-shadow:0 0 18px #38cfff66}
+.reactor:after{inset:-17px;transform:rotateY(68deg);border-color:#238eff}
+.reactor-energy{position:absolute;inset:-10px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 18%,#4deaff 30%,#268dff 42%,transparent 58% 100%);filter:drop-shadow(0 0 7px #32cfff);animation:energy-spin 5s linear infinite;opacity:.72}.reactor-energy:before{content:"";position:absolute;inset:5px;border-radius:50%;background:#061a2d;border:1px solid #5deaff55}.reactor-energy i{position:absolute;left:50%;top:-3px;width:7px;height:7px;border-radius:50%;background:#d9ffff;box-shadow:0 0 12px 4px #38dfff;transform:translateX(-50%)}.reactor[data-state="processing"] .reactor-energy{animation-duration:1.8s;opacity:1}.reactor[data-state="listening"] .reactor-energy{animation-duration:3s;filter:hue-rotate(35deg) drop-shadow(0 0 10px #35eaff)}.reactor[data-state="speaking"] .reactor-energy{animation-duration:1.1s;opacity:1}.reactor[data-state="error"] .reactor-energy{background:conic-gradient(from 0deg,transparent 0 18%,#ff647d 30%,#ffb15c 42%,transparent 58% 100%);animation-duration:8s}.reactor-core{position:relative;z-index:1;font-size:42px;color:#c6faff;text-shadow:0 0 24px #43dfff;font-weight:200;letter-spacing:4px}.reactor[data-state="thinking"]{animation:pulse .8s ease-in-out infinite;filter:hue-rotate(22deg)}.reactor[data-state="listening"]{animation:pulse 1.2s ease-in-out infinite;filter:hue-rotate(65deg)}.reactor[data-state="speaking"]{animation:pulse .55s ease-in-out infinite;filter:brightness(1.5)}.reactor[data-state="error"]{filter:hue-rotate(145deg)}
+.core-trace{position:absolute;left:8%;right:8%;bottom:43px;z-index:3;display:flex;justify-content:center;gap:6px;min-height:18px;overflow:hidden;pointer-events:none}.core-trace span{max-width:31%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 6px;border:1px solid #3b83a744;border-radius:10px;background:#061a2ddd;color:#84b8cf;font-size:8px;letter-spacing:.3px}.core-trace .trace-error{color:#ff9aa8;border-color:#ff657c88}.core-trace .trace-active{color:#aaf5ff;border-color:#48dcff88}.core-trace .trace-warning{color:#ffc979;border-color:#d9954288}.trace-empty{color:#668da5!important}.core-panel[data-state="error"] .core-label{color:#ff9aa8}@keyframes energy-spin{to{transform:rotate(360deg)}}@media(max-width:560px){.core-trace{left:3%;right:3%;gap:3px}.core-trace span{font-size:7px;padding:3px 4px}}@media(prefers-reduced-motion:reduce){.reactor-energy{animation:none!important}}
+.core-label{position:absolute;bottom:20px;text-align:center;font-size:10px;letter-spacing:2px;color:#8edff5}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{filter:brightness(1.35);box-shadow:0 0 30px #22bfff,inset 0 0 45px #168acb}}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.metric{padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:rgba(7,24,42,.72)}.metric strong{display:block;font-size:18px;color:var(--cyan);margin-top:7px}.metric small{font-size:10px;color:var(--muted);letter-spacing:1px}
+.section-head{display:flex;justify-content:space-between;align-items:end;margin:30px 0 13px;gap:10px}.section-head h3{margin:5px 0 0;font-size:18px;letter-spacing:1px}.section-head small{color:var(--muted);font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 22px}
+.card{padding:18px;min-height:116px;position:relative;overflow:hidden}.card:after{content:"";position:absolute;right:-25px;top:-30px;width:90px;height:90px;border:1px solid #4bdcff20;border-radius:50%;box-shadow:0 0 0 14px #4bdcff08}
+.card b{color:#9cefff;font-size:14px}.card p{font-size:11px;color:#86a9c1;line-height:1.6;margin-bottom:0}
+.panel{padding:20px;margin-top:16px}.panel-title{font-size:15px;color:#b5efff;margin:0 0 14px}
+.account{padding:20px;margin:18px 0}.account h3{margin:4px 0 12px;color:#9cefff}.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.account-panel{background:rgba(3,14,27,.7);border:1px solid rgba(63,197,255,.14);border-radius:12px;padding:14px;margin-top:12px;min-width:0}.account-panel b{color:#a9eaff;font-size:13px}.account-panel input,.account-panel textarea{width:100%;padding:11px;background:#061426;border:1px solid #24516e;border-radius:8px;color:white;margin:6px 0}.account-panel textarea{min-height:64px;resize:vertical}.account-list{font-size:12px;color:#c7e8f7;max-height:190px;overflow:auto;line-height:1.65}.account-item{padding:9px 4px;border-bottom:1px solid #16415e;overflow-wrap:anywhere}.account-actions{display:flex;gap:8px;flex-wrap:wrap}.account small{color:#91b4ca}
+.chat-layout{display:grid;grid-template-columns:1fr minmax(220px,.32fr);gap:14px}.chat{height:260px;overflow:auto;background:rgba(2,11,23,.8);padding:14px;border:1px solid #1d4966;border-radius:11px;margin:12px 0;font-size:13px}.msg{padding:10px 12px;margin:8px 0;border-radius:8px;background:#0d2b44;border-left:2px solid #31c8f5;line-height:1.6}.chat-tools{display:flex;flex-wrap:wrap;gap:8px}.chat-tools button{font-size:12px}
+.status-list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.status-row{padding:13px;border:1px solid #1b4661;border-radius:10px;background:#061628;font-size:12px;color:#9abbd0}.status-row strong{display:block;color:#dff8ff;margin-top:7px;font-size:13px}
+.lab{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}.lab-visual{min-height:190px;display:grid;place-items:center;background:radial-gradient(circle,#0d456b,#06172a 65%);border:1px solid #235a79;border-radius:12px;position:relative;overflow:hidden}.lab-visual:before{content:"";width:130px;height:130px;border-radius:50%;border:1px solid #55e6ff;box-shadow:0 0 35px #16a7df66,inset 0 0 25px #16a7df66;transform:rotateX(65deg);position:absolute}.lab-ring{width:105px;height:105px;border:2px dashed #45cfff;border-radius:50%;animation:spin 18s linear infinite;display:grid;place-items:center;color:#aef4ff;text-shadow:0 0 12px #45cfff}
+footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding:28px 12px}
+
+.quick-command{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.quick-command button{font-size:11px;min-height:38px;padding:8px 12px;background:rgba(7,49,75,.75);border-color:#286d91;color:#aeefff}
+.quick-command button:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.clock-label{font-variant-numeric:tabular-nums;letter-spacing:1.5px;color:#9deeff}
+
+@media(max-width:800px){.hero{grid-template-columns:1fr}.core-panel{min-height:230px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,1fr)}.chat-layout{grid-template-columns:1fr}}
+@media(max-width:560px){header{height:60px}.header-right .header-extra{display:none}main{padding-top:14px}.hero-copy{padding:22px}.hero h2{font-size:30px}.core-panel{min-height:210px}.grid{grid-template-columns:1fr 1fr;gap:9px}.card{padding:13px;min-height:105px}.card b{font-size:12px}.card p{font-size:10px}.account{padding:13px}.account-grid,.lab{grid-template-columns:1fr}.panel{padding:14px}.metrics{gap:8px}.metric{padding:11px}.metric strong{font-size:16px}.status-list{grid-template-columns:1fr 1fr}}
+.task-overview{margin:12px 0;padding:14px;border:1px solid rgba(63,197,255,.22);border-radius:13px;background:linear-gradient(135deg,rgba(8,42,66,.72),rgba(4,17,32,.76))}.task-overview-head{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#d8f7ff;font-size:12px;margin-bottom:12px}.task-overview-head span{color:#86b8cf;font-size:11px}.task-progress{height:7px;border-radius:9px;background:rgba(130,180,205,.16);overflow:hidden}.task-progress span{display:block;width:0;height:100%;border-radius:9px;background:linear-gradient(90deg,#28a9e8,#59f0d1);transition:width .35s ease}.task-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}.task-priority-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}.task-priority-row{display:grid;grid-template-columns:42px minmax(0,1fr) 22px;gap:8px;align-items:center;font-size:10px;color:#9cc8dc}.task-priority-row strong{text-align:right;color:#d8f7ff;font-variant-numeric:tabular-nums}.task-priority-track{height:6px;background:rgba(130,180,205,.16);border-radius:8px;overflow:hidden}.task-priority-track i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#268dff,#55e6ff)}.task-stats>div{display:flex;flex-direction:column;gap:4px;padding:9px 7px;border:1px solid rgba(90,170,205,.13);border-radius:9px;background:rgba(3,15,29,.42)}.task-stats strong{font-size:19px;color:#c7f6ff;font-variant-numeric:tabular-nums}.task-stats small{font-size:10px;color:#85a9bf}@media(max-width:560px){.task-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.task-stats>div{padding:8px 5px}.task-stats strong{font-size:17px}.task-stats small{font-size:9px}.task-priority-summary{grid-template-columns:1fr}}.memory-review-tools,.task-review-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.memory-review-tools span,.task-review-tools span{font-size:12px;color:var(--muted,#8ca9bd)}.review-item{display:grid;gap:6px;padding:10px;margin:8px 0;border:1px solid rgba(75,190,230,.22);border-radius:10px;background:rgba(12,35,58,.35)}.review-item small{color:var(--muted,#8ca9bd)}.notification-center{padding:12px;border:1px solid rgba(63,197,255,.18);border-radius:11px;background:rgba(4,19,34,.55)}.notification-center-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.notification-center-head b{color:#bdefff;font-size:12px}.notification-center-head button,.notification-filters button{min-height:34px;padding:6px 10px;font-size:10px}.notification-summary{font-size:11px;color:#8fc6dc;line-height:1.8;margin:8px 0}.notification-filters{display:flex;gap:7px;flex-wrap:wrap}.notification-filters button[aria-pressed="true"]{border-color:var(--cyan);background:#0b4967;box-shadow:inset 0 0 12px #35cfff22}.notification-note{display:block;color:#789eb6;font-size:10px;line-height:1.6;margin-top:8px}.notification-item{padding:10px 5px;border-bottom:1px solid #16415e}.notification-item-head{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.notification-state{font-size:9px;color:#9abbd0;border:1px solid #28516b;border-radius:20px;padding:2px 7px}.notification-item p{font-size:11px;color:#c7e8f7;line-height:1.65;margin:6px 0}.notification-item small{font-size:10px;color:#83a9c0}.notification-item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}.notification-item-actions button{min-height:32px;padding:6px 9px;font-size:10px}@media(max-width:560px){.notification-center{padding:9px}}.task-calendar{margin:12px 0;padding:14px;border:1px solid rgba(63,197,255,.22);border-radius:13px;background:linear-gradient(135deg,rgba(7,32,53,.78),rgba(4,16,30,.82))}.task-calendar-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.task-calendar-head b{display:block;color:#d8f7ff;font-size:13px}.task-calendar-head small,.task-calendar-note{display:block;color:#83a9c0;font-size:10px;line-height:1.6;margin-top:5px}.task-calendar-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}.task-calendar-controls label{font-size:11px;color:#a8d9ec}.task-calendar-controls input{width:auto;min-width:145px;margin:0;padding:9px}.task-calendar-controls span{font-size:11px;color:#8cb7cc}.task-calendar-days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.task-calendar-days button{padding:9px 7px;min-height:56px;background:rgba(5,24,42,.8);border-color:#24516e;text-align:left}.task-calendar-days button[aria-pressed="true"]{border-color:var(--cyan);box-shadow:0 0 0 1px #55e6ff55,inset 0 0 15px #1b9ed522}.task-calendar-days button strong,.task-calendar-days button small{display:block}.task-calendar-days button strong{font-size:12px}.task-calendar-days button small{font-size:10px;color:#9abbd0;margin-top:4px}.task-calendar-summary{font-size:11px;color:#a9d8e9;margin:9px 0 0;line-height:1.7}@media(max-width:560px){.task-calendar{padding:11px}.task-calendar-days{grid-template-columns:repeat(2,minmax(0,1fr))}}.task-tools{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(110px,.55fr)) auto;gap:8px;align-items:center;margin:12px 0}.task-tools input,.task-tools select{margin:0;min-width:0;background:rgba(3,13,27,.82);border:1px solid #24516e;border-radius:8px;color:#dff8ff;padding:10px}.task-tools span{font-size:10px;color:#82b5cc;white-space:nowrap}@media(max-width:760px){.task-tools{grid-template-columns:1fr 1fr}.task-tools span{grid-column:1/-1}}.memory-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.5fr) minmax(120px,.5fr);gap:8px;margin:10px 0}.memory-tools input,.memory-tools select{margin:0;min-width:0;padding:10px;background:#061426;border:1px solid #24516e;border-radius:8px;color:#dff8ff}.memory-count{font-size:10px;color:#85b7cf;margin:4px 0 8px}@media(max-width:560px){.memory-tools{grid-template-columns:1fr}}.core-hud{position:absolute;inset:0;pointer-events:none;perspective:700px}.hud-orbit{position:absolute;left:50%;top:50%;width:255px;height:110px;margin:-55px 0 0 -127px;border:1px solid #43dfff55;border-radius:50%;box-shadow:0 0 16px #18a9e522;transform-style:preserve-3d}.orbit-a{transform:rotateX(68deg) rotateZ(0deg);animation:orbit-a 13s linear infinite}.orbit-b{width:285px;height:130px;margin:-65px 0 0 -142px;transform:rotateY(70deg) rotateZ(35deg);border-style:dashed;animation:orbit-b 19s linear infinite}.orbit-c{width:205px;height:205px;margin:-102px 0 0 -102px;border-color:#43dfff22;transform:rotateX(72deg) rotateZ(0deg);animation:orbit-c 24s linear infinite}.hud-particle{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#b9faff;box-shadow:0 0 12px 3px #32cfff}.particle-a{animation:particle-a 8s linear infinite}.particle-b{animation:particle-b 11s linear infinite}.particle-c{animation:particle-c 14s linear infinite}@keyframes orbit-a{to{transform:rotateX(68deg) rotateZ(360deg)}}@keyframes orbit-b{to{transform:rotateY(70deg) rotateZ(395deg)}}@keyframes orbit-c{to{transform:rotateX(72deg) rotateZ(-360deg)}}@keyframes particle-a{0%{transform:translate(0,-90px)}25%{transform:translate(110px,0)}50%{transform:translate(0,90px)}75%{transform:translate(-110px,0)}100%{transform:translate(0,-90px)}}@keyframes particle-b{0%{transform:translate(-110px,-35px)}33%{transform:translate(80px,-75px)}66%{transform:translate(90px,75px)}100%{transform:translate(-110px,-35px)}}@keyframes particle-c{0%{transform:translate(95px,-65px)}50%{transform:translate(-90px,70px)}100%{transform:translate(95px,-65px)}}@media(prefers-reduced-motion:reduce){.core-panel:after,.reactor,.hud-orbit,.hud-particle{animation:none!important}}
+#voiceInputState,#voiceOutputState{display:inline-block;transition:color .2s,text-shadow .2s}
+#voiceInputState[data-voice-state="listening"]{color:var(--cyan);text-shadow:0 0 12px #36cfff;animation:voice-glow 1.5s ease-in-out infinite}
+#voiceInputState[data-voice-state="processing"]{color:var(--amber);text-shadow:0 0 10px #ffbf55}
+#voiceInputState[data-voice-state="error"],#voiceOutputState[data-voice-state="error"]{color:#ff8b9b;text-shadow:0 0 10px #ff526b66}
+#voiceInputState[data-voice-state="idle"],#voiceOutputState[data-voice-state="idle"]{color:var(--green)}
+#voiceOutputState[data-voice-state="speaking"]{color:var(--cyan);text-shadow:0 0 12px #36cfff;animation:voice-glow .8s ease-in-out infinite}
+@keyframes voice-glow{50%{opacity:.62;text-shadow:0 0 20px currentColor}}
+@media(prefers-reduced-motion:reduce){#voiceInputState,#voiceOutputState{animation:none!important}}
+
+.core-node{position:absolute;z-index:2;display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #3b83a755;border-radius:20px;background:#061a2ddd;color:#85a9c0;font-size:9px;letter-spacing:.8px;box-shadow:0 0 14px #159bdf18;backdrop-filter:blur(6px);transition:border-color .25s,color .25s,box-shadow .25s}
+.core-node:before{content:"";width:6px;height:6px;border-radius:50%;background:#66859a;box-shadow:0 0 5px currentColor}
+.core-node[data-state="active"]{color:#aaf5ff;border-color:#48dcff;box-shadow:0 0 18px #20cfff55}
+.core-node[data-state="active"]:before{background:#54eaff;box-shadow:0 0 10px #54eaff;animation:node-pulse 1.2s ease-in-out infinite}
+.core-node[data-state="warning"]{color:#ffc979;border-color:#d99542}
+.core-node[data-state="error"]{color:#ff9aa8;border-color:#ff657c}
+.node-input{left:12px;top:22%}.node-core{right:12px;top:22%}.node-output{left:50%;bottom:12px;transform:translateX(-50%)}
+@keyframes node-pulse{50%{opacity:.35;transform:scale(.75)}}
+@media(max-width:600px){.core-node{font-size:8px;padding:5px 7px}.node-input{left:7px}.node-core{right:7px}}
+@media(prefers-reduced-motion:reduce){.core-node:before{animation:none!important}}
 </style>
 </head>
 <body>
 <header>
-<h1>J.A.R.V.I.S</h1>
-<div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM</div>
+  <div class="brand"><div class="brand-mark">J</div><div><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI COMMAND SYSTEM</div></div></div>
+  <div class="header-right"><span><i class="live-dot"></i>系统在线</span><span class="header-extra" id="systemClock">--:--:--</span><span class="header-extra">SECURE CONNECTION · v0.3</span><button id="installAppButton" hidden onclick="jarvisInstallApp()">安装到设备</button></div>
 </header>
 <main>
-<section class="status">
-<div class="sub">PERSONAL AI ASSISTANT</div>
-<div class="circle"><span>J</span></div>
-<h2>你好，主人</h2>
-<p id="status">贾维斯系统界面已启动</p>
-<button onclick="greet()">呼叫贾维斯</button>
-</section>
-
-<div class="grid">
-<div class="card"><b>◉ AI 智能中心</b><p>智能对话与问题分析</p></div>
-<div class="card"><b>◷ 任务管理</b><p>日常工作和任务安排</p></div>
-<div class="card"><b>◎ 个人记忆</b><p>保存个人知识与笔记</p></div>
-<div class="card"><b>▣ 文件中心</b><p>管理办公文件和资料</p></div>
-<div class="card"><b>◇ 3D 可视化</b><p>三维模型与机械展示</p></div>
-<div class="card"><b>⚙ 系统设置</b><p>连接、权限与安全管理</p></div>
+  <section class="hero" id="home">
+    <div class="hero-copy">
+      <div class="eyebrow">PERSONAL INTELLIGENCE · COMMAND CENTER</div>
+      <h2>欢迎回来，<span>主人。</span></h2>
+      <p>我是 JARVIS，你的私人智能助理。通过自然语音与文字交互，管理日程、知识、任务和资料，并协助分析问题与执行经过授权的操作。</p>
+      <div class="hero-actions"><button onclick="greet()">⌁ 呼叫贾维斯</button><button onclick="document.getElementById('question').focus()">开始对话 ↗</button></div>
+      <p id="status">系统核心已启动 · 等待你的指令</p>
+    </div>
+    <div class="core-panel" id="corePanel"><div class="hud-immersive-controls"><button class="hud-layer-toggle" id="hudTraceToggle" type="button" aria-pressed="true" aria-controls="coreActivityTrace" onclick="jarvisToggleCoreTrace()">轨迹显示 · 开</button><button class="hud-layer-toggle" id="hudShortcutHelpToggle" type="button" aria-expanded="false" aria-controls="hudShortcutHelp" onclick="jarvisToggleShortcutHelp()">快捷键 ?</button><button class="hud-immersive-toggle" id="hudImmersiveToggle" type="button" aria-pressed="false" aria-controls="corePanel" onclick="jarvisToggleImmersiveHud()">⛶ 沉浸模式</button><div id="hudShortcutHelp" class="hud-shortcut-help" hidden role="region" aria-label="HUD 键盘快捷键"><b>键盘快捷键</b><span><kbd>?</kbd> 打开/关闭快捷键说明<br><kbd>F</kbd> 切换沉浸模式</span><span><kbd>Esc</kbd> 退出沉浸模式</span><span><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> 聚焦聊天输入框</span><button type="button" onclick="jarvisToggleShortcutHelp(false)">关闭说明</button></div></div><div class="core-hud" aria-hidden="true"><span class="hud-orbit orbit-a"></span><span class="hud-orbit orbit-b"></span><span class="hud-orbit orbit-c"></span><i class="hud-particle particle-a"></i><i class="hud-particle particle-b"></i><i class="hud-particle particle-c"></i></div><div class="core-node node-input" id="hudVoiceInput" data-state="idle">VOICE INPUT · STANDBY</div><div class="core-node node-core" id="hudAiCore" data-state="idle">AI CORE · STANDBY</div><div class="core-node node-output" id="hudVoiceOutput" data-state="idle">VOICE OUTPUT · OFF</div><div class="reactor" id="neuralReactor" data-state="idle" aria-label="JARVIS 核心待命"><span class="reactor-energy" aria-hidden="true"><i></i></span><div class="reactor-core">J</div></div><div class="core-trace" id="coreActivityTrace" aria-label="最近核心状态轨迹" aria-live="polite"><span class="trace-empty">SYSTEM TRACE · WAITING</span></div><div class="core-label" id="coreStateLabel" role="status" aria-live="polite" aria-atomic="true">JARVIS NEURAL CORE · STANDBY</div></div>
+  </section>
+  <section class="metrics">
+    <div class="metric"><small>AI CORE</small><strong id="aiStatus">待验证</strong></div>
+    <div class="metric"><small>CLOUD LINK</small><strong id="cloudStatus">检测中</strong></div>
+    <div class="metric"><small>VOICE ENGINE</small><strong>READY</strong></div>
+    <div class="metric"><small>SECURITY</small><strong>GUARDED</strong></div>
+  </section>
+  <div class="section-head"><div><div class="eyebrow">SYSTEM MODULES</div><h3>智能功能矩阵</h3></div><small>个人助理工作空间</small></div>
+  <section class="grid">
+    <div class="card" onclick="document.getElementById('assistant-chat').scrollIntoView({behavior:'smooth'})"><b>◉ AI 智能中枢</b><p>自然语言对话、问题分析与指令理解</p></div>
+    <div class="card" onclick="document.getElementById('workspace').scrollIntoView({behavior:'smooth'})"><b>◷ 日程与任务</b><p>任务规划、进度追踪、每日总结与提醒</p></div>
+    <div class="card" onclick="document.getElementById('workspace').scrollIntoView({behavior:'smooth'})"><b>◎ 长期记忆库</b><p>个人知识、偏好和重要信息管理</p></div>
+    <div class="card" onclick="document.getElementById('assistant-chat').scrollIntoView({behavior:'smooth'})"><b>▣ 文件分析中心</b><p>导入文本、表格数据与结构化资料</p></div>
+    <div class="card" onclick="document.getElementById('lab').scrollIntoView({behavior:'smooth'})"><b>◇ 3D 全息实验舱</b><p>机械结构、零件拆解与三维交互模块</p></div>
+    <div class="card" onclick="document.getElementById('system-status').scrollIntoView({behavior:'smooth'})"><b>⚙ 安全与系统设置</b><p>服务状态、账户权限与授权操作</p></div>
+  </section>
+  <section class="panel" id="lab">
+    <div class="section-head"><div><div class="eyebrow">HOLOGRAPHIC WORKBENCH</div><h3>3D 全息实验舱</h3></div><small>交互式三维模块开发中</small></div>
+    <div class="lab"><div class="lab-visual"><div class="lab-ring">3D CORE</div></div><div><h3 style="color:#a9eaff">智能可视化工作台</h3><p style="font-size:12px;color:#8baec7;line-height:1.8">按照参考视频规划：支持三维模型旋转、缩放、结构查看、零件拆解和动态演示。当前先建立界面入口与视觉框架，真实三维模型引擎将在后续接入。</p><div class="account-actions"><button disabled title="三维引擎尚未接入">模型查看 · 规划中</button><button disabled title="三维引擎尚未接入">零件拆解 · 规划中</button></div></div></div>
+  </section>
+  <section class="account" id="workspace">
+    <div class="section-head"><div><div class="eyebrow">PERSONAL WORKSPACE</div><h3>个人工作空间</h3></div><small>登录后管理你的专属数据</small></div>
+    <div id="accountStatus"><small>尚未登录。登录后可同步管理自己的项目、记忆和任务。</small></div>
+    <div class="account-actions" style="margin-top:10px"><button type="button" id="exportBackupButton" onclick="jarvisExportBackup()">导出个人数据备份</button><small id="backupStatus" aria-live="polite">仅导出当前账户的项目、记忆和任务；文件保存在你的设备上。</small></div>
+    <div class="account-grid">
+      <div class="account-panel"><b>账户登录</b><input id="accountUsername" autocomplete="username" placeholder="用户名（3–32位）" aria-label="用户名"><input id="accountPassword" type="password" autocomplete="current-password" placeholder="密码" aria-label="密码"><div class="account-actions"><button onclick="jarvisLogin()">登录</button><button onclick="jarvisLogout()">退出登录</button></div><small>目前注册入口关闭，账户注册服务尚未开放。</small></div>
+      <div class="account-panel"><b>我的项目</b><input id="projectName" maxlength="80" placeholder="新项目名称" aria-label="新项目名称"><input id="projectDescription" maxlength="2000" placeholder="项目说明（可选）" aria-label="项目说明"><button onclick="jarvisCreateProject()">创建项目</button><div id="projectList" class="account-list"></div></div>
+    </div>
+    <div class="account-grid">
+      <div class="account-panel">
+        <b>智能计划中心</b><div class="account-actions" style="margin-top:8px"><input id="dailyPlanDate" type="date" aria-label="计划日期"><button type="button" onclick="jarvisDailyPlan()">生成计划草稿</button></div><div id="dailyPlan" class="account-list" aria-live="polite" style="white-space:pre-wrap;margin-top:10px">登录后可根据你的未完成任务生成每日计划。计划仅供预览，不会自动修改任务。</div><div class="account-actions" style="margin-top:8px"><button id="copyDailyPlanButton" type="button" onclick="jarvisCopyDailyPlan()" disabled>复制计划</button><button id="refineDailyPlanButton" type="button" onclick="jarvisUseDailyPlanInChat()" disabled>交给贾维斯细化</button></div><small id="dailyPlanMeta" aria-live="polite">生成后可复制，或发送到对话继续细化；保存任务仍需你逐项确认。</small>
+        <div style="margin-top:14px"><b>每日工作总结</b><input id="summaryDate" type="date" aria-label="总结日期"><button onclick="jarvisDailySummary()">生成指定日期总结</button><div id="dailySummary" class="account-list" style="white-space:pre-wrap;margin-top:8px">按日期汇总任务进度。</div></div>
+        <div class="notification-center" style="margin-top:14px">
+  <div class="notification-center-head"><b>站内提醒设置</b><span id="notificationPreferenceState" class="notification-note">登录后管理</span></div>
+  <label style="display:flex;align-items:center;gap:9px;margin:10px 0;color:#c7e8f7;font-size:12px"><input id="remindersEnabled" type="checkbox" checked style="width:18px;min-height:18px;margin:0">开启任务到期站内提醒</label>
+  <div class="memory-tools">
+    <label for="reminderLeadMinutes">提前提醒</label>
+    <select id="reminderLeadMinutes" aria-label="提前提醒时间"><option value="5">5 分钟</option><option value="15" selected>15 分钟</option><option value="30">30 分钟</option><option value="60">60 分钟</option></select>
+    <label for="reminderTimezone">时区（IANA）</label>
+    <input id="reminderTimezone" type="text" maxlength="80" aria-label="提醒时区，例如 Africa/Harare" placeholder="例如 Africa/Harare">
+  </div>
+  <div class="account-actions"><button type="button" id="saveNotificationPreferencesButton" onclick="jarvisSaveNotificationPreferences()">保存提醒设置</button></div>
+  <small class="notification-note">关闭后不再生成新的提前或逾期提醒；已有提醒记录保留。时区用于账户时间显示，不改变任务截止时间。当前为站内提醒，不是 Android 系统推送。</small>
 </div>
-
-<section class="card">
-<b>贾维斯 · 智能对话</b>
-<div class="chat" id="chat">
-<div class="msg">贾维斯：系统界面已就绪，请输入你的指令。</div>
+<div class="notification-center" style="margin-top:10px">
+  <div class="notification-center-head"><b>站内提醒中心</b><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" onclick="jarvisMarkAllNotificationsRead()">全部标记已读</button><button type="button" onclick="jarvisLoadNotifications()">刷新提醒</button></div></div>
+  <div id="notificationSummary" class="notification-summary" aria-live="polite">登录后同步提醒统计。</div>
+  <div class="notification-filters" role="group" aria-label="提醒状态筛选">
+    <button type="button" data-notification-filter="all" aria-pressed="true" onclick="jarvisSetNotificationFilter('all')">全部</button>
+    <button type="button" data-notification-filter="unread" aria-pressed="false" onclick="jarvisSetNotificationFilter('unread')">未读</button>
+    <button type="button" data-notification-filter="read" aria-pressed="false" onclick="jarvisSetNotificationFilter('read')">已读</button>
+  </div>
+  <div class="memory-tools" style="margin-top:9px">
+    <input id="notificationSearch" type="search" maxlength="120" placeholder="搜索提醒标题或内容" aria-label="搜索提醒标题或内容" oninput="jarvisRenderNotifications()">
+    <input id="notificationDateFilter" type="date" aria-label="按提醒日期筛选" onchange="jarvisRenderNotifications()">
+  </div>
+  <small class="notification-note">可按关键词和提醒日期筛选当前已加载的最近 100 条记录；筛选只影响显示，不会删除或修改提醒。</small>
+  <div id="notificationList" class="account-list" style="margin-top:8px">登录后查看任务到期提醒。</div>
+  <small class="notification-note">提醒记录来自当前账户；标记已读只更新提醒状态，不会改变关联任务。</small>
 </div>
-<input id="question" placeholder="输入你想对贾维斯说的话...">
-<button onclick="send()">发送指令</button>
-<button onclick="voice()">语音输入</button>
-</section>
-
-<section class="card" style="margin-top:15px">
-<b>系统运行状态</b>
-<p>界面：<span style="color:#54e8a4">正常</span></p>
-<p>AI 模型：尚未连接</p>
-<p>电脑控制：尚未连接</p>
-<p>云端服务：尚未部署</p>
-</section>
+      </div>
+      <div class="account-panel"><b>个人长期记忆</b><div class="memory-tools"><input id="memorySearch" type="search" placeholder="搜索记忆内容" aria-label="搜索个人记忆" oninput="jarvisFilterMemories()"><select id="memoryCategoryFilter" aria-label="按记忆分类筛选" onchange="jarvisFilterMemories()"><option value="all">全部分类</option></select><select id="memoryProjectFilter" aria-label="按项目筛选记忆" onchange="jarvisFilterMemories()"><option value="all">全部项目</option></select><select id="memorySort" aria-label="记忆排序" onchange="jarvisFilterMemories()"><option value="importance">按重要程度</option><option value="category">按分类</option><option value="content">按内容</option></select></div><div id="memoryFilterCount" class="memory-count" aria-live="polite">登录后加载记忆</div><div id="memoryCategorySummary" class="memory-review-tools" aria-label="记忆分类统计"></div><input id="memoryCategoryInput" maxlength="40" placeholder="记忆分类（默认 general）" aria-label="记忆分类"><select id="memoryProject" aria-label="关联项目"><option value="">不关联项目</option></select><select id="memoryImportance" aria-label="记忆重要程度"><option value="3">普通重要度</option><option value="4">重要记忆</option><option value="5">核心记忆</option><option value="2">较低重要度</option><option value="1">低重要度</option></select><textarea id="memoryContent" maxlength="8000" placeholder="输入希望贾维斯保存的个人知识或偏好" aria-label="个人长期记忆"></textarea><button onclick="jarvisCreateMemory()">保存记忆</button><div class="memory-review-tools"><button type="button" onclick="jarvisReviewDuplicateMemories()">检查相似记忆</button><span id="memoryReviewCount" aria-live="polite">仅分析建议，不会自动修改或删除记忆</span></div><div id="memoryReviewList" class="account-list"></div><div id="memoryList" class="account-list"></div></div>
+    </div>
+    <div class="account-grid"><div class="account-panel"><b>任务中心 · 智能提取</b><textarea id="taskExtractText" maxlength="5000" placeholder="粘贴想法或对话，贾维斯将识别待办事项（仅生成草稿）" aria-label="任务提取文本"></textarea><button onclick="jarvisExtractTasks()">识别任务草稿</button><div id="taskDrafts" class="account-list" style="margin-top:8px"></div><input id="taskTitle" maxlength="200" placeholder="任务标题" aria-label="任务标题"><input id="taskDue" type="datetime-local" aria-label="任务截止时间（可选）"><select id="taskProject" aria-label="任务所属项目"><option value="">不关联项目</option></select><button onclick="jarvisCreateTask()">添加任务</button><div class="task-overview" id="taskOverview" aria-live="polite"><div class="task-overview-head"><b>任务态势</b><span id="taskProgressLabel">登录后同步</span></div><div class="task-progress"><span id="taskProgressBar"></span></div><div class="task-stats"><div><strong id="taskTotal">—</strong><small>全部任务</small></div><div><strong id="taskPending">—</strong><small>待处理</small></div><div><strong id="taskActive">—</strong><small>进行中</small></div><div><strong id="taskCompleted">—</strong><small>已完成</small></div><div><strong id="taskOverdue">—</strong><small>已逾期</small></div></div><div class="task-priority-summary" id="taskPrioritySummary" aria-label="当前加载任务的优先级分布"></div><small class="task-calendar-note">统计范围：当前账户本次加载的任务；优先级分布包含全部状态，逾期率仅按未完成且未取消任务计算。</small></div><div class="task-tools"><input id="taskSearch" type="search" placeholder="搜索任务标题或说明" aria-label="搜索任务" oninput="jarvisFilterTasks()"><select id="taskFilter" aria-label="按状态筛选任务" onchange="jarvisFilterTasks()"><option value="all">全部状态</option><option value="todo">待处理</option><option value="in_progress">进行中</option><option value="completed">已完成</option><option value="cancelled">已取消</option></select><select id="taskProjectFilter" aria-label="按项目筛选任务" onchange="jarvisFilterTasks()"><option value="all">全部项目</option></select><select id="taskPriorityFilter" aria-label="按优先级筛选任务" onchange="jarvisFilterTasks()"><option value="all">全部优先级</option><option value="urgent">紧急</option><option value="high">高</option><option value="normal">普通</option><option value="low">低</option></select><span id="taskFilterCount" aria-live="polite">显示全部任务</span></div><div class="task-calendar" aria-label="任务日历与到期时间">
+  <div class="task-calendar-head"><div><b>任务日历 · 到期总览</b><small>按任务截止时间查看；这里只筛选显示，不修改任务。</small></div><button type="button" onclick="jarvisClearTaskDateFilter()">清除日期筛选</button></div>
+  <div class="task-calendar-controls"><label for="taskCalendarDate">查看日期</label><input id="taskCalendarDate" type="date" aria-label="任务日历查看日期" onchange="jarvisSelectTaskCalendarDate(this.value)"><span id="taskCalendarSelectedCount" aria-live="polite">选择日期查看当天任务</span></div>
+  <div id="taskCalendarDays" class="task-calendar-days" aria-label="未来七天任务到期分布"></div>
+  <div id="taskCalendarSummary" class="task-calendar-summary" aria-live="polite">登录后同步任务到期分布。</div>
+  <small class="task-calendar-note">站内提醒由后台定时任务检查：预计到期前 15 分钟提醒；到期后也会生成提醒。此处是任务日历，不代表 Android 推送通知。</small>
+</div>
+<div class="task-review-tools"><button type="button" onclick="jarvisSuggestTaskPriorities()">智能优先级建议</button><span id="taskSuggestionCount" aria-live="polite">根据紧急词和截止时间提供建议，不自动修改任务</span></div><div id="taskSuggestionList" class="account-list"></div><div id="taskList" class="account-list"></div></div></div>
+  </section>
+  <section class="panel" id="assistant-chat">
+    <div class="section-head"><div><div class="eyebrow">VOICE & LANGUAGE INTERFACE</div><h3>贾维斯 · 智能对话</h3></div><small>语音交互 / 文件输入</small></div>
+    <div class="chat-layout"><div><div class="chat" id="chat"><div class="msg">JARVIS：系统界面已就绪。主人，我随时待命。</div></div><div class="quick-command" id="quickCommands" aria-label="快捷指令"><button type="button" onclick="jarvisSetPrompt('请帮我制定今天的工作计划，并按优先级排序。')">◷ 今日计划</button><button type="button" onclick="jarvisSetPrompt('请帮我整理今天最重要的三件事。')">◎ 重点事项</button><button type="button" onclick="jarvisSetPrompt('请分析我提供的资料，提炼重点、风险和行动建议。')">▣ 资料分析</button><button type="button" onclick="jarvisSetPrompt('请帮我进行一次头脑风暴，提出可执行的解决方案。')">◇ 灵感助手</button></div>
+<input id="question" placeholder="输入你想对贾维斯说的话..." aria-label="对话输入框"><input id="jarvisFileInput" type="file" accept=".txt,.md,.csv,.json" hidden onchange="jarvisReadTextFile(event)"><div id="fileStatus" class="account-list">支持 TXT、MD、CSV、JSON，最大 256 KB。</div><div class="chat-tools"><button onclick="document.getElementById('jarvisFileInput').click()">＋ 导入文件</button><button onclick="send()">发送指令</button><button onclick="voice()">🎙 语音输入</button><button id="continuousVoiceButton" type="button" onclick="jarvisToggleContinuousVoice()">开启连续语音</button><button onclick="jarvisClearChat()">清空对话</button><button id="speechToggle" onclick="jarvisToggleSpeech()">开启语音播报</button><button onclick="jarvisStopSpeech()">停止播报</button></div></div><div class="account-panel"><b>交互状态</b><p style="font-size:12px;color:#8baec7;line-height:1.8">语音输入与播报由设备浏览器能力支持。发送前可检查文件内容，AI不会自动执行文件中的指令。</p><div class="status-row">VOICE INPUT<strong id="voiceInputState" aria-live="polite" aria-atomic="true">待命</strong></div><div class="status-row" style="margin-top:8px">VOICE OUTPUT<strong id="voiceOutputState" aria-live="polite" aria-atomic="true">关闭（需手动开启）</strong></div><div class="status-row" style="margin-top:8px">FILE READER<strong>LOCAL PREVIEW</strong></div></div></div>
+  </section>
+  <section class="panel" id="system-status">
+    <div class="section-head"><div><div class="eyebrow">DIAGNOSTICS</div><h3>系统运行状态</h3></div><small>实时状态以连接检测结果为准</small></div>
+    <div class="status-list"><div class="status-row">界面运行<strong style="color:var(--green)">正常</strong></div><div class="status-row">AI 模型<strong id="aiStatusDetail">等待首次对话验证</strong></div><div class="status-row">电脑控制<strong id="computerStatus">尚未授权连接</strong></div><div class="status-row">云端服务<strong id="cloudStatusDetail" aria-live="polite">正在检测……</strong></div><div class="status-row">API 响应耗时<strong id="cloudLatency">等待检测</strong></div><div class="status-row">最近检测时间<strong id="cloudCheckedAt">尚未检测</strong></div><div class="status-row">语音识别能力<strong id="speechRecognitionCapability">检测中</strong></div><div class="status-row">语音播报能力<strong id="speechSynthesisCapability">检测中</strong></div><div class="status-row">离线缓存能力<strong id="offlineCapability">检测中</strong></div><div class="status-row">网络状态<strong id="browserNetworkStatus" aria-live="polite">检测中</strong></div><div class="status-row">安全连接<strong id="secureContextStatus">检测中</strong></div><div class="status-row">离线缓存注册<strong id="serviceWorkerStatus">检测中</strong></div><div class="status-row">本地存储使用<strong id="browserStorageStatus">检测中</strong></div><div class="status-row">页面运行时长<strong id="pageUptime">计算中</strong></div><div class="status-row">页面活动状态<strong id="pageVisibilityStatus">检测中</strong></div><div class="status-row">减少动态效果<strong id="reducedMotionStatus">检测中</strong></div><div class="status-row">逻辑处理器<strong id="processorHintStatus">读取中</strong></div><div class="status-row">设备内存提示<strong id="deviceMemoryHintStatus">读取中</strong></div><div class="status-row">神经核心状态<strong id="neuralCoreStatus">待命</strong></div><div class="status-row">当前状态持续<strong id="neuralCoreDuration">00:00</strong></div></div><div class="account-actions" style="margin-top:12px"><button type="button" onclick="jarvisCheckHealth()">重新检测云端连接</button></div>
+  </section>
 </main>
-<footer>JARVIS PERSONAL AI · VERSION 0.1</footer>
+<footer>J.A.R.V.I.S · PERSONAL AI COMMAND SYSTEM · DESIGNED FOR HUMAN-AI COLLABORATION</footer>
 <script>
+
+const JARVIS_BASE = "https://jarvis-ai-backend.maoningzhiu.workers.dev";
+let jarvisToken = sessionStorage.getItem("jarvis_session_token") || "";
+
+function jarvisRefreshBrowserCapabilities() {
+  const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
+  set("speechRecognitionCapability",("SpeechRecognition" in window||"webkitSpeechRecognition" in window)?"浏览器支持（权限待用户授予）":"浏览器未提供接口");
+  set("speechSynthesisCapability",("speechSynthesis" in window&&"SpeechSynthesisUtterance" in window)?"浏览器支持":"浏览器未提供接口");
+  set("offlineCapability",("serviceWorker" in navigator)?"Service Worker 可用（缓存状态另行验证）":"浏览器不支持");
+  const online=navigator.onLine;
+  set("browserNetworkStatus",online?"浏览器报告在线":"浏览器报告离线");
+  const dot=document.querySelector(".header-right .live-dot");
+  const networkLabel=dot?.parentElement;
+  if(dot)dot.style.background=online?"var(--green)":"var(--amber)";
+  if(dot)dot.style.boxShadow=online?"0 0 10px var(--green)":"0 0 10px var(--amber)";
+  if(networkLabel)networkLabel.lastChild.textContent=online?"网络在线":"网络离线";
+  set("secureContextStatus",window.isSecureContext?"安全上下文可用":"非安全上下文 · 部分能力受限");
+  const storage=document.getElementById("browserStorageStatus");
+  if(storage){
+    if(navigator.storage?.estimate){
+      navigator.storage.estimate().then(estimate=>{
+        const usage=Number(estimate.usage),quota=Number(estimate.quota);
+        if(Number.isFinite(usage)&&Number.isFinite(quota)&&quota>0){
+          const used=usage<1048576?(usage/1024).toFixed(1)+" KB":(usage/1048576).toFixed(1)+" MB";
+          const total=quota<1048576?(quota/1024).toFixed(1)+" KB":(quota/1048576).toFixed(1)+" MB";
+          storage.textContent=used+" / "+total;
+        }else storage.textContent="浏览器未提供用量";
+      }).catch(()=>{storage.textContent="暂不可读取";});
+    }else storage.textContent="浏览器不支持存储估算";
+  }
+  const worker=document.getElementById("serviceWorkerStatus");
+  if(worker){
+    if(!("serviceWorker" in navigator))worker.textContent="不支持";
+    else navigator.serviceWorker.getRegistration().then(registration=>{
+      worker.textContent=registration?(registration.active?"已注册并激活":registration.installing?"正在安装":"已注册，等待激活"):"尚未注册";
+    }).catch(()=>{worker.textContent="状态读取失败";});
+  }
+}
+window.addEventListener("online",jarvisRefreshBrowserCapabilities);
+window.addEventListener("offline",jarvisRefreshBrowserCapabilities);
+async function jarvisCheckHealth() {
+  const status=document.getElementById("cloudStatus");
+  if(!status) return;
+  const detail=document.getElementById("cloudStatusDetail");
+  const latency=document.getElementById("cloudLatency");
+  const checked=document.getElementById("cloudCheckedAt");
+  const started=performance.now();
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),8000);
+  if(detail)detail.textContent="正在检测接口……";
+  if(latency)latency.textContent="检测中";
+  try {
+    const response=await fetch(JARVIS_BASE+"/health",{method:"GET",headers:{"Accept":"application/json"},signal:controller.signal,cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok||data.success!==true||data.status!=="ok") throw new Error("health check failed");
+    const elapsed=Math.max(0,Math.round(performance.now()-started));
+    status.textContent="连接正常";
+    status.style.color="#54e8a4";
+    if(detail)detail.textContent="API 可访问";
+    if(latency)latency.textContent=elapsed+" ms";
+  } catch {
+    status.textContent="暂时无法连接";
+    status.style.color="#ffb36b";
+    if(detail)detail.textContent="检测失败 · 请检查网络或服务";
+    if(latency)latency.textContent="不可用";
+  } finally {
+    clearTimeout(timeout);
+    if(checked)checked.textContent=new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());
+  }
+}
+
+async function jarvisRequest(path, options = {}) {
+  const headers = { "Accept":"application/json", ...(options.body ? {"Content-Type":"application/json"} : {}), ...(jarvisToken ? {"Authorization":"Bearer "+jarvisToken} : {}), ...(options.headers || {}) };
+  const response = await fetch(JARVIS_BASE + path, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success !== true) throw new Error(data.error || ("请求失败（HTTP "+response.status+"）"));
+  return data;
+}
+function jarvisText(id, value) { const el=document.getElementById(id); if(el) el.textContent=value; }
+function jarvisAddList(id, rows, formatter, action) {
+  const root=document.getElementById(id); root.replaceChildren();
+  if (!rows.length) { const empty=document.createElement("small"); empty.textContent="暂无记录"; root.appendChild(empty); return; }
+  rows.forEach(row=>{
+    const item=document.createElement("div"); item.className="account-item";
+    const label=document.createElement("span"); label.textContent=formatter(row); item.appendChild(label);
+    if(action){ const btn=document.createElement("button"); btn.textContent=action.label; btn.style.marginLeft="8px"; btn.style.padding="6px 9px"; btn.onclick=()=>action.run(row); item.appendChild(btn); }
+    root.appendChild(item);
+  });
+}
+async function jarvisLogin() {
+  const username=document.getElementById("accountUsername").value.trim();
+  const password=document.getElementById("accountPassword").value;
+  try {
+    const response=await jarvisRequest("/auth/login",{method:"POST",body:JSON.stringify({username,password})});
+    jarvisToken=response.token; sessionStorage.setItem("jarvis_session_token",jarvisToken);
+    document.getElementById("accountPassword").value="";
+    jarvisText("accountStatus","已登录："+response.user.username);
+    await jarvisLoadWorkspace();
+  } catch(error) { jarvisText("accountStatus","登录失败："+error.message); }
+}
+async function jarvisLogout() {
+  try { if(jarvisToken) await jarvisRequest("/auth/logout",{method:"POST"}); } catch(error) { console.warn("Logout request:",error.message); }
+  jarvisToken=""; sessionStorage.removeItem("jarvis_session_token");
+  jarvisClearChat();
+  jarvisNotificationItems=[];jarvisNotificationFilter="all";const notificationSearch=document.getElementById("notificationSearch");if(notificationSearch)notificationSearch.value="";const notificationDate=document.getElementById("notificationDateFilter");if(notificationDate)notificationDate.value="";jarvisRenderNotifications();
+  ["projectList","memoryList","taskList"].forEach(id=>document.getElementById(id).replaceChildren());jarvisTaskDateFilter="";jarvisRenderTaskCalendar([]);
+  jarvisText("accountStatus","已退出登录。");
+}
+async function jarvisExportBackup() {
+  const button=document.getElementById("exportBackupButton");
+  const status=document.getElementById("backupStatus");
+  if(!jarvisToken){jarvisText("backupStatus","请先登录，再导出个人数据。");return;}
+  if(button)button.disabled=true;
+  jarvisText("backupStatus","正在从账户安全读取数据……");
+  try {
+    const [projects,memories,tasks]=await Promise.all([
+      jarvisRequest("/projects"),jarvisRequest("/memory"),jarvisRequest("/tasks")
+    ]);
+    const payload={
+      format:"jarvis-personal-backup",
+      version:1,
+      exported_at:new Date().toISOString(),
+      data:{
+        projects:Array.isArray(projects.items)?projects.items:[],
+        memories:Array.isArray(memories.items)?memories.items:[],
+        tasks:Array.isArray(tasks.items)?tasks.items:[]
+      }
+    };
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="jarvis-backup-"+jarvisLocalDate()+".json";
+    link.style.display="none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const counts=payload.data;
+    jarvisText("backupStatus","备份已生成：项目 "+counts.projects.length+" 个、记忆 "+counts.memories.length+" 条、任务 "+counts.tasks.length+" 项。请妥善保管文件。");
+  } catch(error) {
+    jarvisText("backupStatus","备份失败："+error.message);
+  } finally {
+    if(button)button.disabled=false;
+  }
+}
+async function jarvisLoadWorkspace() {
+  if(!jarvisToken) return;
+  try {
+    const [projects,memories,tasks]=await Promise.all([jarvisRequest("/projects"),jarvisRequest("/memory"),jarvisRequest("/tasks")]);
+    jarvisProjectItems=Array.isArray(projects.items)?projects.items:[];jarvisRenderProjectSelectors();
+    jarvisAddList("projectList",projects.items,p=>p.name+" — "+(p.description||"无说明"),{label:"归档",run:async p=>{await jarvisRequest("/projects/"+p.id,{method:"DELETE"});await jarvisLoadWorkspace();}});
+    jarvisRenderMemories(memories.items);
+    jarvisRenderTaskOverview(tasks.items);
+    jarvisRenderTaskCalendar(tasks.items);
+    jarvisRenderTasks(tasks.items);
+    await Promise.all([jarvisLoadNotifications(),jarvisLoadNotificationPreferences()]);
+  } catch(error) { jarvisText("accountStatus","工作空间加载失败："+error.message); }
+}
+let jarvisMemoryItems=[];
+let jarvisProjectItems=[];
+function jarvisRenderProjectSelectors(){
+  ["memoryProject","taskProject"].forEach(id=>{const select=document.getElementById(id);if(!select)return;const current=select.value;select.replaceChildren();const none=document.createElement("option");none.value="";none.textContent="不关联项目";select.appendChild(none);jarvisProjectItems.forEach(project=>{const option=document.createElement("option");option.value=project.id;option.textContent=project.name;select.appendChild(option);});select.value=jarvisProjectItems.some(project=>project.id===current)?current:"";});
+  [["memoryProjectFilter","筛选全部记忆"],["taskProjectFilter","筛选全部任务"]].forEach(([id,label])=>{const select=document.getElementById(id);if(!select)return;const current=select.value;select.replaceChildren();const all=document.createElement("option");all.value="all";all.textContent="全部项目";select.appendChild(all);const unassigned=document.createElement("option");unassigned.value="none";unassigned.textContent="未关联项目";select.appendChild(unassigned);jarvisProjectItems.forEach(project=>{const option=document.createElement("option");option.value=project.id;option.textContent=project.name;select.appendChild(option);});select.value=current==="none"||jarvisProjectItems.some(project=>project.id===current)?current:"all";});
+  jarvisRenderMemories(jarvisMemoryItems);if(Array.isArray(jarvisTaskItems))jarvisRenderTasks(jarvisTaskItems);
+}
+function jarvisFilterMemories(){jarvisRenderMemories(jarvisMemoryItems);}
+function jarvisEditMemory(memory,row){
+  row.replaceChildren();
+  const category=document.createElement("input");category.maxLength=40;category.value=memory.category||"general";category.setAttribute("aria-label","编辑记忆分类");
+  const importance=document.createElement("select");importance.setAttribute("aria-label","编辑记忆重要程度");
+  [["1","低重要度"],["2","较低重要度"],["3","普通重要度"],["4","重要记忆"],["5","核心记忆"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;importance.appendChild(option);});
+  importance.value=String(memory.importance||3);
+  const content=document.createElement("textarea");content.maxLength=8000;content.value=memory.content||"";content.setAttribute("aria-label","编辑记忆内容");
+  const project=document.createElement("select");project.setAttribute("aria-label","记忆关联项目");const none=document.createElement("option");none.value="";none.textContent="不关联项目";project.appendChild(none);jarvisProjectItems.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.name;project.appendChild(option);});project.value=memory.project_id||"";
+  const save=document.createElement("button");save.type="button";save.textContent="保存修改";
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="取消";cancel.style.marginLeft="6px";
+  cancel.onclick=()=>jarvisRenderMemories(jarvisMemoryItems);
+  save.onclick=async()=>{const nextContent=content.value.trim(),nextCategory=category.value.trim();if(!nextContent||!nextCategory){jarvisText("accountStatus","记忆内容和分类不能为空。");return;}save.disabled=true;try{await jarvisRequest("/memory/"+memory.id,{method:"PATCH",body:JSON.stringify({content:nextContent,category:nextCategory,importance:Number(importance.value),project_id:project.value||null})});await jarvisLoadWorkspace();}catch(error){save.disabled=false;jarvisText("accountStatus","修改记忆失败："+error.message);}};
+  row.append(category,importance,project,content,save,cancel);
+}
+
+function jarvisReviewDuplicateMemories(){
+  const root=document.getElementById("memoryReviewList");if(!root)return;root.replaceChildren();
+  const items=jarvisMemoryItems.filter(item=>String(item.content||"").trim().length>=12);
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[\\s\\p{P}\\p{S}]+/gu,"");
+  const tokens=value=>new Set((String(value||"").toLocaleLowerCase().match(/[\\p{L}\\p{N}]{2,}/gu)||[]));
+  const pairs=[];const seen=new Set();
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+    const a=normalize(items[i].content),b=normalize(items[j].content);let score=0;
+    if(a===b)score=1;
+    else if(Math.min(a.length,b.length)>=18&&(a.includes(b)||b.includes(a)))score=Math.min(a.length,b.length)/Math.max(a.length,b.length);
+    else {const ta=tokens(items[i].content),tb=tokens(items[j].content);if(ta.size&&tb.size){let common=0;ta.forEach(token=>{if(tb.has(token))common++;});score=common/(ta.size+tb.size-common);}}
+    if(score>=0.72){const key=[items[i].id,items[j].id].sort().join(":");if(!seen.has(key)){seen.add(key);pairs.push({a:items[i],b:items[j],score});}}
+  }
+  pairs.sort((a,b)=>b.score-a.score);
+  jarvisText("memoryReviewCount",pairs.length?"发现 "+pairs.length+" 组可能相似的记忆，请人工核对。":"没有发现明显重复或高度相似的记忆。");
+  if(!pairs.length)return;
+  pairs.slice(0,30).forEach(pair=>{const card=document.createElement("div");card.className="review-item";const heading=document.createElement("b");heading.textContent="相似度 "+Math.round(pair.score*100)+"%";const one=document.createElement("div");one.textContent="记忆 A："+pair.a.content;const two=document.createElement("div");two.textContent="记忆 B："+pair.b.content;const note=document.createElement("small");note.textContent="分类："+(pair.a.category||"general")+" / "+(pair.b.category||"general")+"。此处仅提示，不会自动合并或删除。";card.append(heading,one,two,note);root.appendChild(card);});
+  if(pairs.length>30){const more=document.createElement("small");more.textContent="另有 "+(pairs.length-30)+" 组未展开。";root.appendChild(more);}
+}
+function jarvisSuggestTaskPriorities(){
+  const root=document.getElementById("taskSuggestionList");if(!root)return;root.replaceChildren();
+  const now=Date.now(),urgentWords=/(紧急|马上|立即|尽快|今天必须|逾期|阻塞|故障|事故|urgent|asap|immediately|overdue|blocked|critical)/i;
+  const suggestions=jarvisTaskItems.filter(task=>!["completed","cancelled"].includes(task.status)).map(task=>{
+    const due=task.due_at?Date.parse(task.due_at):NaN;let priority="normal",reason="常规任务";
+    if(urgentWords.test((task.title||"")+" "+(task.description||""))){priority="urgent";reason="内容包含紧急或风险关键词";}
+    else if(Number.isFinite(due)&&due<now){priority="urgent";reason="已超过截止时间";}
+    else if(Number.isFinite(due)&&due-now<=24*60*60*1000){priority="high";reason="将在24小时内到期";}
+    else if(Number.isFinite(due)&&due-now<=3*24*60*60*1000){priority="high";reason="将在3天内到期";}
+    else if(task.priority==="urgent"||task.priority==="high"){priority=task.priority;reason="保留当前较高优先级";}
+    return {task,priority,reason};
+  }).filter(item=>({low:0,normal:1,high:2,urgent:3}[item.priority]>{low:0,normal:1,high:2,urgent:3}[item.task.priority||"normal"]));
+  jarvisText("taskSuggestionCount",suggestions.length?"有 "+suggestions.length+" 项任务建议提高优先级；请逐项确认。":"当前没有需要提高优先级的任务。");
+  suggestions.sort((a,b)=>({urgent:0,high:1,normal:2,low:3}[a.priority]-({urgent:0,high:1,normal:2,low:3}[b.priority])));
+  suggestions.slice(0,20).forEach(item=>{const card=document.createElement("div");card.className="review-item";const title=document.createElement("b");title.textContent=item.task.title+" · 建议："+({urgent:"紧急",high:"高",normal:"普通",low:"低"}[item.priority]);const reason=document.createElement("small");reason.textContent=item.reason+"；当前："+(item.task.priority||"normal");const apply=document.createElement("button");apply.type="button";apply.textContent="应用建议";apply.onclick=async()=>{apply.disabled=true;try{await jarvisRequest("/tasks/"+item.task.id,{method:"PATCH",body:JSON.stringify({priority:item.priority})});await jarvisLoadWorkspace();jarvisSuggestTaskPriorities();}catch(error){apply.disabled=false;jarvisText("accountStatus","应用优先级建议失败："+error.message);}};card.append(title,reason,apply);root.appendChild(card);});
+}
+function jarvisRenderMemories(items){
+  if(Array.isArray(items)) jarvisMemoryItems=items;
+  const root=document.getElementById("memoryList");
+  const query=(document.getElementById("memorySearch")?.value||"").trim().toLocaleLowerCase();
+  const select=document.getElementById("memoryCategoryFilter");
+  const current=select?.value||"all";
+  const categories=[...new Set(jarvisMemoryItems.map(item=>String(item.category||"general")))].sort((a,b)=>a.localeCompare(b));
+  const summary=document.getElementById("memoryCategorySummary");
+  if(summary){
+    summary.replaceChildren();
+    const counts=new Map();
+    jarvisMemoryItems.forEach(item=>{const key=String(item.category||"general");counts.set(key,(counts.get(key)||0)+1);});
+    [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([name,count])=>{
+      const chip=document.createElement("button");chip.type="button";chip.textContent=name+" · "+count;
+      chip.style.minHeight="34px";chip.style.padding="6px 10px";chip.style.fontSize="11px";
+      chip.setAttribute("aria-label","筛选分类 "+name+"，共 "+count+" 条记忆");
+      chip.onclick=()=>{if(select){select.value=name;jarvisFilterMemories();}};
+      summary.appendChild(chip);
+    });
+    if(!counts.size){const empty=document.createElement("small");empty.textContent="保存记忆后，这里会显示分类数量。";summary.appendChild(empty);}
+  }
+  if(select){
+    const valid=categories.includes(current);
+    select.replaceChildren();
+    const all=document.createElement("option");all.value="all";all.textContent="全部分类";select.appendChild(all);
+    categories.forEach(category=>{const option=document.createElement("option");option.value=category;option.textContent=category;select.appendChild(option);});
+    select.value=valid?current:"all";
+  }
+  const category=select?.value||"all";
+  const projectFilter=document.getElementById("memoryProjectFilter")?.value||"all";
+  const filtered=jarvisMemoryItems.filter(item=>(category==="all"||item.category===category)&&(projectFilter==="all"||(projectFilter==="none"?!item.project_id:item.project_id===projectFilter))&&(!query||(String(item.content||"")+" "+String(item.category||"")).toLocaleLowerCase().includes(query)));
+  const sort=document.getElementById("memorySort")?.value||"importance";
+  const filteredSorted=[...filtered].sort((a,b)=>{if(sort==="category")return String(a.category||"general").localeCompare(String(b.category||"general"))||Number(b.importance||3)-Number(a.importance||3);if(sort==="content")return String(a.content||"").localeCompare(String(b.content||""));return Number(b.importance||3)-Number(a.importance||3)||String(a.category||"").localeCompare(String(b.category||""));});
+  jarvisText("memoryFilterCount","显示 "+filtered.length+" / "+jarvisMemoryItems.length+" 条记忆");
+  root.replaceChildren();
+  if(!filtered.length){const empty=document.createElement("small");empty.textContent=jarvisMemoryItems.length?"没有符合条件的记忆":"暂无记忆";root.appendChild(empty);return;}
+  filteredSorted.forEach(memory=>{
+    const row=document.createElement("div");row.className="account-item";
+    const label=document.createElement("span");label.textContent=(memory.category||"general")+" · "+(["","低","较低","普通","重要","核心"][Number(memory.importance)||3]||"普通")+" · "+(memory.content||"");const projectName=jarvisProjectItems.find(item=>item.id===memory.project_id)?.name;
+    if(projectName) label.textContent+=" · 项目："+projectName;
+    row.appendChild(label);
+    const edit=document.createElement("button");edit.type="button";edit.textContent="编辑";edit.setAttribute("aria-label","编辑记忆："+String(memory.content||"").slice(0,40));edit.style.marginLeft="8px";edit.style.padding="6px 9px";edit.onclick=()=>jarvisEditMemory(memory,row);
+    const button=document.createElement("button");button.type="button";button.textContent="删除";button.setAttribute("aria-label","删除记忆："+String(memory.content||"").slice(0,40));button.style.marginLeft="6px";button.style.padding="6px 9px";
+    button.onclick=async()=>{button.disabled=true;try{await jarvisRequest("/memory/"+memory.id,{method:"DELETE"});await jarvisLoadWorkspace();}catch(error){button.disabled=false;jarvisText("accountStatus","删除记忆失败："+error.message);}};
+    row.appendChild(edit);row.appendChild(button);root.appendChild(row);
+  });
+}
+let jarvisTaskItems=[];
+function jarvisFilterTasks(){jarvisRenderTasks(jarvisTaskItems);}
+function jarvisEditTaskProject(task,row){
+  const select=document.createElement("select");select.setAttribute("aria-label","任务所属项目");
+  const none=document.createElement("option");none.value="";none.textContent="不关联项目";select.appendChild(none);
+  jarvisProjectItems.forEach(project=>{const option=document.createElement("option");option.value=project.id;option.textContent=project.name;select.appendChild(option);});
+  select.value=task.project_id||"";
+  const save=document.createElement("button");save.type="button";save.textContent="保存项目";save.style.marginLeft="6px";
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="取消";cancel.style.marginLeft="6px";
+  cancel.onclick=()=>jarvisRenderTasks(jarvisTaskItems);
+  save.onclick=async()=>{save.disabled=true;try{await jarvisRequest("/tasks/"+task.id,{method:"PATCH",body:JSON.stringify({project_id:select.value||null})});await jarvisLoadWorkspace();}catch(error){save.disabled=false;jarvisText("accountStatus","关联项目失败："+error.message);}};
+  row.append(select,save,cancel);
+}
+function jarvisEditTaskPriority(task,row){
+  row.replaceChildren();
+  const label=document.createElement("span");label.textContent=task.title+" · 调整优先级：";
+  const select=document.createElement("select");select.setAttribute("aria-label","任务优先级");
+  [["urgent","紧急"],["high","高"],["normal","普通"],["low","低"]].forEach(([value,text])=>{const option=document.createElement("option");option.value=value;option.textContent=text;select.appendChild(option);});
+  select.value=task.priority||"normal";
+  const save=document.createElement("button");save.type="button";save.textContent="保存优先级";save.style.marginLeft="6px";
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="取消";cancel.style.marginLeft="6px";
+  cancel.onclick=()=>jarvisRenderTasks(jarvisTaskItems);
+  save.onclick=async()=>{save.disabled=true;try{await jarvisRequest("/tasks/"+task.id,{method:"PATCH",body:JSON.stringify({priority:select.value})});await jarvisLoadWorkspace();}catch(error){save.disabled=false;jarvisText("accountStatus","修改优先级失败："+error.message);}};
+  row.append(label,select,save,cancel);
+}
+let jarvisTaskDateFilter="";
+function jarvisDateKey(value){
+  const date=value instanceof Date?value:new Date(value);
+  if(Number.isNaN(date.getTime()))return "";
+  return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+function jarvisIsTaskOverdue(task,now=Date.now()){
+  const due=task&&task.due_at?Date.parse(task.due_at):NaN;
+  return Number.isFinite(due)&&due<now&&task.status!=="completed"&&task.status!=="cancelled";
+}
+function jarvisSelectTaskCalendarDate(value){
+  jarvisTaskDateFilter=value||"";
+  const input=document.getElementById("taskCalendarDate");if(input)input.value=jarvisTaskDateFilter;
+  jarvisRenderTaskCalendar(jarvisTaskItems);
+  jarvisRenderTasks(jarvisTaskItems);
+}
+function jarvisClearTaskDateFilter(){
+  jarvisSelectTaskCalendarDate("");
+}
+function jarvisRenderTaskCalendar(tasks){
+  const items=Array.isArray(tasks)?tasks:[];
+  const active=items.filter(task=>task.status==="todo"||task.status==="in_progress");
+  const today=jarvisLocalDate();
+  const dateInput=document.getElementById("taskCalendarDate");
+  if(dateInput&&dateInput.value!==jarvisTaskDateFilter)dateInput.value=jarvisTaskDateFilter;
+  const days=document.getElementById("taskCalendarDays");if(!days)return;
+  days.replaceChildren();
+  const overdue=active.filter(task=>jarvisIsTaskOverdue(task));
+  const overdueButton=document.createElement("button");overdueButton.type="button";overdueButton.setAttribute("aria-pressed",jarvisTaskDateFilter==="overdue"?"true":"false");
+  const overdueTitle=document.createElement("strong");overdueTitle.textContent="已逾期";
+  const overdueCount=document.createElement("small");overdueCount.textContent=overdue.length+" 项待处理";
+  overdueButton.append(overdueTitle,overdueCount);overdueButton.onclick=()=>{jarvisTaskDateFilter="overdue";if(dateInput)dateInput.value="";jarvisRenderTaskCalendar(items);jarvisRenderTasks(items);};days.appendChild(overdueButton);
+  for(let offset=0;offset<7;offset++){
+    const date=new Date();date.setHours(12,0,0,0);date.setDate(date.getDate()+offset);const key=jarvisDateKey(date);
+    const count=active.filter(task=>task.due_at&&jarvisDateKey(task.due_at)===key).length;
+    const button=document.createElement("button");button.type="button";button.setAttribute("aria-pressed",jarvisTaskDateFilter===key?"true":"false");
+    const title=document.createElement("strong");title.textContent=offset===0?"今天":offset===1?"明天":date.toLocaleDateString("zh-CN",{month:"numeric",day:"numeric",weekday:"short"});
+    const total=document.createElement("small");total.textContent=count+" 项到期";
+    button.append(title,total);button.onclick=()=>jarvisSelectTaskCalendarDate(key);days.appendChild(button);
+  }
+  const selected=jarvisTaskDateFilter==="overdue"?overdue:jarvisTaskDateFilter?items.filter(task=>task.due_at&&jarvisDateKey(task.due_at)===jarvisTaskDateFilter):[];
+  const label=jarvisTaskDateFilter==="overdue"?"已逾期":jarvisTaskDateFilter||"未筛选";
+  jarvisText("taskCalendarSelectedCount",jarvisTaskDateFilter?(label+" · "+selected.length+" 项"):"选择日期查看当天任务");
+  const nextSeven=active.filter(task=>task.due_at&&Date.parse(task.due_at)>=Date.now()&&jarvisDateKey(task.due_at)>=today&&jarvisDateKey(task.due_at)<=jarvisDateKey(new Date(Date.now()+7*86400000)));
+  jarvisText("taskCalendarSummary","待处理任务 "+active.length+" 项 · 已逾期 "+overdue.length+" 项 · 未来 7 天到期 "+nextSeven.length+" 项。"+(jarvisTaskDateFilter?" 当前列表已按 "+label+" 筛选。":" 点击日期卡片可筛选任务列表。"));
+}
+function jarvisRenderTasks(tasks) {
+  if(Array.isArray(tasks)) jarvisTaskItems=tasks;
+  const root=document.getElementById("taskList");
+  root.replaceChildren();
+  if(!Array.isArray(tasks)||!tasks.length){const empty=document.createElement("small");empty.textContent="暂无记录";root.appendChild(empty);jarvisText("taskFilterCount","暂无任务");return;}
+  const labels={todo:"待处理",in_progress:"进行中",completed:"已完成",cancelled:"已取消"};
+  const priorities={urgent:"紧急",high:"高",normal:"普通",low:"低"};
+  const priorityRank={urgent:0,high:1,normal:2,low:3};
+  const query=(document.getElementById("taskSearch")?.value||"").trim().toLocaleLowerCase();
+  const filter=document.getElementById("taskFilter")?.value||"all";
+  const projectFilter=document.getElementById("taskProjectFilter")?.value||"all";
+  const priorityFilter=document.getElementById("taskPriorityFilter")?.value||"all";
+  const filteredTasks=tasks.filter(task=>(filter==="all"||task.status===filter)&&(priorityFilter==="all"||(task.priority||"normal")===priorityFilter)&&(projectFilter==="all"||(projectFilter==="none"?!task.project_id:task.project_id===projectFilter))&&(!jarvisTaskDateFilter||(jarvisTaskDateFilter==="overdue"?jarvisIsTaskOverdue(task):(task.due_at&&jarvisDateKey(task.due_at)===jarvisTaskDateFilter)))&&(!query||(String(task.title||"")+" "+String(task.description||"")).toLocaleLowerCase().includes(query)));
+  jarvisText("taskFilterCount","显示 "+filteredTasks.length+" / "+tasks.length+" 项");
+  if(!filteredTasks.length){const empty=document.createElement("small");empty.textContent="没有符合条件的任务";root.appendChild(empty);return;}
+  const sortedTasks=[...filteredTasks].sort((a,b)=>{
+    const statusRank={in_progress:0,todo:1,completed:2,cancelled:3};
+    const statusDiff=(statusRank[a.status]??4)-(statusRank[b.status]??4);
+    if(statusDiff) return statusDiff;
+    const priorityDiff=(priorityRank[a.priority]??4)-(priorityRank[b.priority]??4);
+    if(priorityDiff) return priorityDiff;
+    const aDue=a.due_at?Date.parse(a.due_at):Infinity;
+    const bDue=b.due_at?Date.parse(b.due_at):Infinity;
+    return aDue-bDue;
+  });
+  sortedTasks.forEach(task=>{
+    const row=document.createElement("div");row.className="account-item";
+    const label=document.createElement("span");
+    const projectName=jarvisProjectItems.find(item=>item.id===task.project_id)?.name;
+    const due=task.due_at?" · 截止 "+new Date(task.due_at).toLocaleString():"";
+    label.textContent=task.title+" · "+(labels[task.status]||task.status)+" · "+(priorities[task.priority]||task.priority)+(projectName?" · 项目："+projectName:"")+due;
+    row.appendChild(label);
+    const projectButton=document.createElement("button");projectButton.type="button";projectButton.textContent="关联项目";projectButton.style.marginLeft="8px";projectButton.style.padding="6px 9px";projectButton.onclick=()=>jarvisEditTaskProject(task,row);row.appendChild(projectButton);
+    const priorityButton=document.createElement("button");priorityButton.type="button";priorityButton.textContent="优先级";priorityButton.setAttribute("aria-label","调整优先级："+task.title);priorityButton.style.marginLeft="8px";priorityButton.style.padding="6px 9px";priorityButton.onclick=()=>jarvisEditTaskPriority(task,row);row.appendChild(priorityButton);
+    const next=task.status==="todo"?"in_progress":task.status==="in_progress"?"completed":task.status==="completed"?"todo":null;
+    if(next){
+      const button=document.createElement("button");
+      button.type="button";button.textContent=next==="in_progress"?"开始":next==="completed"?"完成":"重新打开";
+      button.setAttribute("aria-label",button.textContent+"任务："+task.title);
+      button.style.marginLeft="8px";button.style.padding="6px 9px";
+      button.onclick=async()=>{button.disabled=true;try{await jarvisRequest("/tasks/"+task.id,{method:"PATCH",body:JSON.stringify({status:next})});await jarvisLoadWorkspace();}catch(error){button.disabled=false;label.textContent=task.title+" · 更新失败："+error.message;}};
+      row.appendChild(button);
+    }
+    root.appendChild(row);
+  });
+}
+function jarvisRenderTaskOverview(tasks) {
+  const items=Array.isArray(tasks)?tasks:[];
+  const completed=items.filter(t=>t.status==="completed").length;
+  const active=items.filter(t=>t.status==="in_progress"||t.status==="in-progress").length;
+  const pending=items.filter(t=>t.status!=="completed"&&t.status!=="cancelled"&&t.status!=="in_progress"&&t.status!=="in-progress").length;
+  const overdue=items.filter(t=>jarvisIsTaskOverdue(t)).length;
+  const open=items.filter(t=>t.status!=="completed"&&t.status!=="cancelled").length;
+  const total=items.length;
+  const percent=total?Math.round(completed/total*100):0;
+  const overduePercent=open?Math.round(overdue/open*100):0;
+  const values={taskTotal:total,taskPending:pending,taskActive:active,taskCompleted:completed,taskOverdue:overdue};
+  Object.entries(values).forEach(([id,value])=>jarvisText(id,String(value)));
+  jarvisText("taskProgressLabel",total?("完成率 "+percent+"% · 未完成任务逾期率 "+overduePercent+"%"):"暂无任务");
+  const bar=document.getElementById("taskProgressBar");
+  if(bar) bar.style.width=percent+"%";
+  const priorityRoot=document.getElementById("taskPrioritySummary");
+  if(priorityRoot){
+    priorityRoot.replaceChildren();
+    const counts={urgent:0,high:0,normal:0,low:0};
+    items.forEach(task=>{const key=counts[task.priority]===undefined?"normal":task.priority;counts[key]++;});
+    const labels={urgent:"紧急",high:"高",normal:"普通",low:"低"};
+    const max=Math.max(1,...Object.values(counts));
+    Object.entries(counts).forEach(([key,count])=>{
+      const row=document.createElement("div");row.className="task-priority-row";
+      const label=document.createElement("span");label.textContent=labels[key];
+      const track=document.createElement("div");track.className="task-priority-track";
+      const fill=document.createElement("i");fill.style.width=(count/max*100)+"%";fill.setAttribute("aria-hidden","true");track.appendChild(fill);
+      const value=document.createElement("strong");value.textContent=String(count);
+      row.append(label,track,value);priorityRoot.appendChild(row);
+    });
+  }
+}
+let jarvisNotificationItems=[];
+let jarvisNotificationTimezone="UTC";
+let jarvisNotificationFilter="all";
+function jarvisSetNotificationFilter(filter){
+  if(!["all","unread","read"].includes(filter))return;
+  jarvisNotificationFilter=filter;
+  document.querySelectorAll("[data-notification-filter]").forEach(button=>button.setAttribute("aria-pressed",button.dataset.notificationFilter===filter?"true":"false"));
+  jarvisRenderNotifications();
+}
+function jarvisNotificationLocalDate(value){
+  const date=new Date(value);
+  if(Number.isNaN(date.getTime()))return "";
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:jarvisNotificationTimezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
+  const part=name=>parts.find(item=>item.type===name)?.value||"";
+  return part("year")+"-"+part("month")+"-"+part("day");
+}
+function jarvisRenderNotifications(){
+  const root=document.getElementById("notificationList");if(!root)return;
+  const items=Array.isArray(jarvisNotificationItems)?jarvisNotificationItems:[];
+  const unread=items.filter(item=>!item.read_at).length,read=items.length-unread;
+  jarvisText("notificationSummary","最近 "+items.length+" 条 · 未读 "+unread+" 条 · 已读 "+read+" 条");
+  root.replaceChildren();
+  const search=(document.getElementById("notificationSearch")?.value||"").trim().toLocaleLowerCase();
+  const selectedDate=document.getElementById("notificationDateFilter")?.value||"";
+  const visible=items.filter(item=>{
+    const stateMatch=jarvisNotificationFilter==="all"||(jarvisNotificationFilter==="unread"?!item.read_at:!!item.read_at);
+    const textMatch=!search||[item.title,item.message].some(value=>String(value||"").toLocaleLowerCase().includes(search));
+    const dateMatch=!selectedDate||jarvisNotificationLocalDate(item.scheduled_for||item.created_at)===selectedDate;
+    return stateMatch&&textMatch&&dateMatch;
+  });
+  if(!visible.length){
+    const empty=document.createElement("small");
+    empty.textContent=items.length?"没有符合当前筛选条件的提醒。":"目前没有任务到期提醒。";
+    root.appendChild(empty);return;
+  }
+  visible.forEach(item=>{
+    const row=document.createElement("div");row.className="notification-item";
+    const head=document.createElement("div");head.className="notification-item-head";
+    const title=document.createElement("b");title.textContent=item.title||"任务提醒";title.style.fontSize="11px";head.appendChild(title);
+    const state=document.createElement("span");state.className="notification-state";state.textContent=item.read_at?"已读":"未读";head.appendChild(state);row.appendChild(head);
+    const message=document.createElement("p");message.textContent=item.message||"";row.appendChild(message);
+    const time=document.createElement("small");const date=new Date(item.scheduled_for||item.created_at);time.textContent="提醒时间："+(Number.isNaN(date.getTime())?"时间未知":date.toLocaleString("zh-CN",{timeZone:jarvisNotificationTimezone}));row.appendChild(time);
+    const actions=document.createElement("div");actions.className="notification-item-actions";
+    if(item.task_id){
+      const task=jarvisTaskItems.find(task=>task.id===item.task_id);
+      if(task){
+        const locate=document.createElement("button");locate.type="button";locate.textContent="定位关联任务";
+        locate.onclick=()=>{jarvisTaskDateFilter="";jarvisRenderTaskCalendar(jarvisTaskItems);const search=document.getElementById("taskSearch");if(search){search.value=task.title||"";jarvisRenderTasks(jarvisTaskItems);}document.getElementById("taskList")?.scrollIntoView({behavior:"smooth",block:"center"});};
+        actions.appendChild(locate);
+      }
+    }
+    if(!item.read_at){
+      const button=document.createElement("button");button.type="button";button.textContent="标记已读";
+      button.onclick=async()=>{button.disabled=true;try{await jarvisRequest("/notifications/"+item.id,{method:"PATCH",body:JSON.stringify({read:true})});await jarvisLoadNotifications();}catch(error){button.disabled=false;jarvisText("notificationSummary","标记已读失败："+error.message);}};
+      actions.appendChild(button);
+    }
+    if(actions.childElementCount)row.appendChild(actions);
+    root.appendChild(row);
+  });
+}
+async function jarvisLoadNotificationPreferences(){
+  if(!jarvisToken){jarvisText("notificationPreferenceState","请先登录");return;}
+  const state=document.getElementById("notificationPreferenceState");
+  if(state)state.textContent="正在读取……";
+  try{
+    const result=await jarvisRequest("/notification-preferences");
+    const p=result.preferences||{};
+    document.getElementById("remindersEnabled").checked=p.reminders_enabled!==false;
+    document.getElementById("reminderLeadMinutes").value=String(p.reminder_lead_minutes||15);
+    const browserZone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+    jarvisNotificationTimezone=p.exists?p.timezone:browserZone;
+    document.getElementById("reminderTimezone").value=jarvisNotificationTimezone;
+    if(state)state.textContent=p.exists?"已加载账户设置":"尚未保存，当前显示设备时区";
+  }catch(error){if(state)state.textContent="读取失败："+error.message;}
+}
+async function jarvisSaveNotificationPreferences(){
+  const button=document.getElementById("saveNotificationPreferencesButton");
+  const state=document.getElementById("notificationPreferenceState");
+  if(!jarvisToken){if(state)state.textContent="请先登录";return;}
+  const payload={
+    reminders_enabled:document.getElementById("remindersEnabled").checked,
+    reminder_lead_minutes:Number(document.getElementById("reminderLeadMinutes").value),
+    timezone:document.getElementById("reminderTimezone").value.trim()
+  };
+  if(button)button.disabled=true;
+  if(state)state.textContent="正在保存……";
+  try{
+    await jarvisRequest("/notification-preferences",{method:"PATCH",body:JSON.stringify(payload)});
+    jarvisNotificationTimezone=payload.timezone;
+    if(state)state.textContent="设置已保存";
+    await jarvisLoadNotifications();
+  }catch(error){if(state)state.textContent="保存失败："+error.message;}
+  finally{if(button)button.disabled=false;}
+}
+async function jarvisMarkAllNotificationsRead(){
+  if(!jarvisToken){jarvisText("notificationSummary","请先登录");return;}
+  try{
+    const result=await jarvisRequest("/notifications",{method:"PATCH",body:JSON.stringify({read:true})});
+    jarvisText("notificationSummary","已将 "+Number(result.updated||0)+" 条提醒标记为已读。");
+    await jarvisLoadNotifications();
+  }catch(error){jarvisText("notificationSummary","批量标记失败："+error.message);}
+}
+async function jarvisLoadNotifications() {
+  const root=document.getElementById("notificationList");
+  if(!jarvisToken){jarvisNotificationItems=[];if(root)root.textContent="登录后查看任务到期提醒。";jarvisText("notificationSummary","登录后同步提醒统计。");return;}
+  if(root)root.textContent="正在加载提醒……";
+  try {
+    const result=await jarvisRequest("/notifications?limit=100");
+    jarvisNotificationItems=Array.isArray(result.items)?result.items:[];
+    jarvisRenderNotifications();
+  } catch(error){jarvisNotificationItems=[];if(root)root.textContent="提醒加载失败："+error.message;jarvisText("notificationSummary","提醒服务暂时不可用。");}
+}
+async function jarvisCreateProject() {
+  try { const name=document.getElementById("projectName").value.trim(); const description=document.getElementById("projectDescription").value; await jarvisRequest("/projects",{method:"POST",body:JSON.stringify({name,description})}); document.getElementById("projectName").value="";document.getElementById("projectDescription").value="";await jarvisLoadWorkspace(); }
+  catch(error){jarvisText("accountStatus","创建项目失败："+error.message);}
+}
+async function jarvisCreateMemory() {
+  try { const content=document.getElementById("memoryContent").value.trim(); const category=document.getElementById("memoryCategoryInput").value.trim()||"general"; const importance=Number(document.getElementById("memoryImportance").value||3); const projectId=document.getElementById("memoryProject").value; if(!content){jarvisText("accountStatus","请先填写记忆内容。");return;} await jarvisRequest("/memory",{method:"POST",body:JSON.stringify({content,category,importance,...(projectId?{project_id:projectId}:{})})}); document.getElementById("memoryContent").value="";document.getElementById("memoryCategoryInput").value="";document.getElementById("memoryImportance").value="3";document.getElementById("memoryProject").value="";await jarvisLoadWorkspace(); }
+  catch(error){jarvisText("accountStatus","保存记忆失败："+error.message);}
+}
+function jarvisLocalDate() { const now=new Date(); return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+async function jarvisDailySummary() {
+  try {
+    const date=document.getElementById("summaryDate").value||jarvisLocalDate();
+    jarvisText("dailySummary","正在汇总指定日期的任务……");
+    const result=await jarvisRequest("/assistant/daily-summary",{method:"POST",body:JSON.stringify({date,timezoneOffsetMinutes:new Date().getTimezoneOffset()})});
+    jarvisText("dailySummary",result.summary);
+  } catch(error) { jarvisText("dailySummary","总结生成失败："+error.message); }
+}
+let jarvisCurrentDailyPlan="";
+async function jarvisDailyPlan() {
+  const date=document.getElementById("dailyPlanDate").value||jarvisLocalDate();
+  const copyButton=document.getElementById("copyDailyPlanButton");
+  const refineButton=document.getElementById("refineDailyPlanButton");
+  if(copyButton)copyButton.disabled=true;
+  if(refineButton)refineButton.disabled=true;
+  jarvisCurrentDailyPlan="";
+  jarvisText("dailyPlan","正在整理 "+date+" 的任务并生成计划草稿……");
+  jarvisText("dailyPlanMeta","正在分析未完成任务；本次生成只读数据，不会自动创建或修改任务。");
+  try {
+    const result=await jarvisRequest("/assistant/daily-plan",{method:"POST",body:JSON.stringify({date})});
+    if(!result||result.success!==true||typeof result.plan!=="string"||!result.plan.trim())throw new Error("计划服务返回内容无效。");
+    jarvisCurrentDailyPlan=result.plan.trim();
+    jarvisText("dailyPlan",jarvisCurrentDailyPlan);
+    if(copyButton)copyButton.disabled=false;
+    if(refineButton)refineButton.disabled=false;
+    jarvisText("dailyPlanMeta",date+" · 参考任务 "+result.taskCount+" 项 · 草稿预览，不会自动修改任务。");
+  } catch(error) {
+    jarvisText("dailyPlan","计划生成失败："+error.message);
+    jarvisText("dailyPlanMeta","请检查登录状态和服务连接后重试。");
+  }
+}
+async function jarvisCopyDailyPlan() {
+  if(!jarvisCurrentDailyPlan)return;
+  try {
+    if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(jarvisCurrentDailyPlan);
+    else {
+      const field=document.createElement("textarea");field.value=jarvisCurrentDailyPlan;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();
+      const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("当前浏览器不支持复制。");
+    }
+    jarvisText("dailyPlanMeta","计划已复制到剪贴板。");
+  } catch(error) { jarvisText("dailyPlanMeta","复制失败："+error.message); }
+}
+function jarvisUseDailyPlanInChat() {
+  if(!jarvisCurrentDailyPlan)return;
+  jarvisSetPrompt("请在以下计划草稿基础上进一步细化时间安排、检查冲突并给出可执行步骤。不要自动创建或修改任务。\n\n"+jarvisCurrentDailyPlan);
+  document.getElementById("assistant-chat")?.scrollIntoView({behavior:"smooth"});
+}
+async function jarvisExtractTasks() {
+  const text=document.getElementById("taskExtractText").value.trim();
+  const root=document.getElementById("taskDrafts");
+  root.replaceChildren();
+  if(!jarvisToken){jarvisText("accountStatus","请先登录，再使用任务识别。");return;}
+  if(!text){jarvisText("accountStatus","请先输入需要识别的内容。");return;}
+  const loading=document.createElement("small");loading.textContent="正在识别待办事项……";root.appendChild(loading);
+  try {
+    const result=await jarvisRequest("/assistant/extract-tasks",{method:"POST",body:JSON.stringify({text})});
+    root.replaceChildren();
+    if(!result.drafts.length){const empty=document.createElement("small");empty.textContent="没有识别到明确的待办事项。";root.appendChild(empty);return;}
+    result.drafts.forEach(draft=>{
+      const item=document.createElement("div");item.className="account-item";
+      const details=document.createElement("div");
+      details.textContent=draft.title+" · "+draft.priority+(draft.due_at?" · "+draft.due_at:"")+(draft.description?" · "+draft.description:"");
+      item.appendChild(details);
+      const create=document.createElement("button");create.textContent="确认并创建任务";create.style.marginTop="6px";
+      create.onclick=async()=>{
+        create.disabled=true;
+        try {const payload={title:draft.title,description:draft.description,priority:draft.priority};const projectId=document.getElementById("taskProject").value;if(projectId)payload.project_id=projectId;if(draft.due_at)payload.due_at=draft.due_at;
+          await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)});
+          item.textContent="已创建："+draft.title;await jarvisLoadWorkspace();
+        } catch(error){create.disabled=false;details.textContent="创建失败："+error.message;}
+      };
+      item.appendChild(create);root.appendChild(item);
+    });
+  } catch(error){root.replaceChildren();const message=document.createElement("small");message.textContent="识别失败："+error.message;root.appendChild(message);}
+}
+async function jarvisCreateTask() {
+  try { const title=document.getElementById("taskTitle").value.trim(); const due=document.getElementById("taskDue").value; const payload={title}; const projectId=document.getElementById("taskProject").value;if(projectId)payload.project_id=projectId;if(due) payload.due_at=new Date(due).toISOString(); await jarvisRequest("/tasks",{method:"POST",body:JSON.stringify(payload)}); document.getElementById("taskTitle").value="";document.getElementById("taskDue").value="";document.getElementById("taskProject").value="";await jarvisLoadWorkspace(); }
+  catch(error){jarvisText("accountStatus","创建任务失败："+error.message);}
+}
+document.getElementById("summaryDate").value=jarvisLocalDate();
+document.getElementById("dailyPlanDate").value=jarvisLocalDate();
+jarvisRestoreChat();
+jarvisUpdateSpeechButton();
+jarvisRefreshBrowserCapabilities();
+jarvisCheckHealth();
+if(jarvisToken) { jarvisRequest("/auth/me").then(r=>{jarvisText("accountStatus","已登录："+r.user.username);return jarvisLoadWorkspace();}).catch(()=>{jarvisToken="";sessionStorage.removeItem("jarvis_session_token");jarvisText("accountStatus","登录状态已过期，请重新登录。");}); }
+
+function jarvisSetPrompt(prompt) {
+  const input=document.getElementById("question");
+  if(!input) return;
+  input.value=prompt;
+  input.focus();
+  jarvisText("status","快捷指令已准备好，请检查内容后发送。");
+}
+const jarvisPageStartedAt=performance.now();
+let jarvisCoreStateStartedAt=performance.now();
+let jarvisCoreStateName="idle";
+function jarvisFormatDuration(milliseconds) {
+  const total=Math.max(0,Math.floor(milliseconds/1000));
+  const hours=Math.floor(total/3600),minutes=Math.floor((total%3600)/60),seconds=total%60;
+  return [hours,minutes,seconds].map(value=>String(value).padStart(2,"0")).join(":");
+}
+const jarvisReducedMotionQuery=window.matchMedia("(prefers-reduced-motion: reduce)");
+function jarvisUpdateRuntimeStatus() {
+  const uptime=document.getElementById("pageUptime");
+  if(uptime)uptime.textContent=jarvisFormatDuration(performance.now()-jarvisPageStartedAt);
+  const visibility=document.getElementById("pageVisibilityStatus");
+  if(visibility)visibility.textContent=document.visibilityState==="visible"?"当前标签页前台活动":"当前标签页在后台";
+  const motion=document.getElementById("reducedMotionStatus");
+  if(motion)motion.textContent=jarvisReducedMotionQuery.matches?"已启用（降低动画）":"未启用";
+  const processors=document.getElementById("processorHintStatus");
+  if(processors)processors.textContent=Number.isFinite(navigator.hardwareConcurrency)?String(navigator.hardwareConcurrency)+" 个逻辑处理器（浏览器提示）":"浏览器未提供";
+  const memory=document.getElementById("deviceMemoryHintStatus");
+  if(memory)memory.textContent=Number.isFinite(navigator.deviceMemory)?"约 "+navigator.deviceMemory+" GB（浏览器估算）":"浏览器未提供";
+  const coreDuration=document.getElementById("neuralCoreDuration");
+  if(coreDuration)coreDuration.textContent=jarvisFormatDuration(performance.now()-jarvisCoreStateStartedAt).slice(3);
+}
+document.addEventListener("visibilitychange",jarvisUpdateRuntimeStatus);
+if(jarvisReducedMotionQuery.addEventListener)jarvisReducedMotionQuery.addEventListener("change",jarvisUpdateRuntimeStatus);
+else if(jarvisReducedMotionQuery.addListener)jarvisReducedMotionQuery.addListener(jarvisUpdateRuntimeStatus);
+function jarvisUpdateClock() {
+  const clock=document.getElementById("systemClock");
+  if(clock) {
+    const now=new Date();
+    clock.textContent=new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(now);
+  }
+  jarvisUpdateRuntimeStatus();
+  jarvisUpdateHudNodes();
+}
+jarvisUpdateClock();
+setInterval(jarvisUpdateClock,1000);
+document.addEventListener("keydown",event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){
+    event.preventDefault();
+    document.getElementById("question")?.focus();
+    return;
+  }
+  const typing=jarvisIsTypingTarget(event.target);
+  if(!typing&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.repeat&&event.key==="?"){
+    event.preventDefault();
+    jarvisToggleShortcutHelp();
+    return;
+  }
+  if(!typing&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.repeat&&event.key.toLowerCase()==="f"){
+    event.preventDefault();
+    jarvisToggleImmersiveHud();
+  }
+});
+
 function greet(){
 document.getElementById('status').innerText='贾维斯：我在这里，随时为你服务。';
 }
@@ -78,6 +878,186 @@ const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
 
 let jarvisMessages = [];
 let jarvisSending = false;
+let jarvisSpeechEnabled = sessionStorage.getItem("jarvis_speech_enabled") === "true";
+let jarvisSpeechPending = false;
+const jarvisCoreActivity=[];
+function jarvisRenderCoreActivity(){
+  const host=document.getElementById("coreActivityTrace");
+  if(!host)return;
+  host.replaceChildren();
+  if(!jarvisCoreActivity.length){const empty=document.createElement("span");empty.className="trace-empty";empty.textContent="SYSTEM TRACE · WAITING";host.appendChild(empty);return;}
+  jarvisCoreActivity.slice(-4).forEach(item=>{const entry=document.createElement("span");entry.className=item.state==="error"?"trace-error":["listening","speaking"].includes(item.state)?"trace-active":item.state==="processing"?"trace-warning":"";entry.textContent=item.time+" · "+item.label;entry.title=item.label+" · "+item.time;host.appendChild(entry);});
+}
+function jarvisRecordCoreActivity(state,label){
+  const now=new Date();
+  jarvisCoreActivity.push({state,label,time:new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(now)});
+  if(jarvisCoreActivity.length>8)jarvisCoreActivity.shift();
+  jarvisRenderCoreActivity();
+}
+function jarvisSetCoreState(state,label) {
+  if(state!==jarvisCoreStateName){jarvisCoreStateName=state;jarvisCoreStateStartedAt=performance.now();jarvisRecordCoreActivity(state,label);}
+  const core=document.getElementById("neuralReactor");
+  if(core){core.dataset.state=state;core.setAttribute("aria-label","JARVIS 核心："+label);core.parentElement?.setAttribute("data-state",state);}
+  jarvisText("coreStateLabel","JARVIS NEURAL CORE · "+label.toUpperCase());
+  jarvisText("neuralCoreStatus",label);
+  jarvisUpdateRuntimeStatus();
+  jarvisUpdateHudNodes();
+}
+function jarvisToggleCoreTrace(force){
+  const panel=document.getElementById("corePanel");
+  const button=document.getElementById("hudTraceToggle");
+  if(!panel||!button)return;
+  const visible=typeof force==="boolean"?force:panel.classList.contains("core-trace-hidden");
+  panel.classList.toggle("core-trace-hidden",!visible);
+  button.setAttribute("aria-pressed",String(visible));
+  button.textContent=visible?"轨迹显示 · 开":"轨迹显示 · 关";
+}
+function jarvisToggleShortcutHelp(force){
+  const panel=document.getElementById("hudShortcutHelp");
+  const button=document.getElementById("hudShortcutHelpToggle");
+  if(!panel||!button)return;
+  const show=typeof force==="boolean"?force:panel.hidden;
+  panel.hidden=!show;
+  button.setAttribute("aria-expanded",String(show));
+  if(show)button.focus();
+}
+
+function jarvisIsTypingTarget(target){
+  return target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+}
+document.addEventListener("pointerdown",event=>{
+  const panel=document.getElementById("hudShortcutHelp");
+  const button=document.getElementById("hudShortcutHelpToggle");
+  if(!panel||panel.hidden||!(event.target instanceof Node))return;
+  if(panel.contains(event.target)||button?.contains(event.target))return;
+  jarvisToggleShortcutHelp(false);
+});
+let jarvisImmersivePreviousFocus=null;
+function jarvisToggleImmersiveHud(force){
+  const panel=document.getElementById("corePanel");
+  const button=document.getElementById("hudImmersiveToggle");
+  if(!panel||!button)return;
+  const enter=typeof force==="boolean"?force:!panel.classList.contains("hud-immersive");
+  if(enter){if(panel.classList.contains("hud-immersive"))return;jarvisImmersivePreviousFocus=document.activeElement;panel.classList.add("hud-immersive");document.body.classList.add("hud-immersive-open");button.setAttribute("aria-pressed","true");button.textContent="✕ 退出沉浸模式";button.focus();}
+  else{if(!panel.classList.contains("hud-immersive"))return;panel.classList.remove("hud-immersive");document.body.classList.remove("hud-immersive-open");button.setAttribute("aria-pressed","false");button.textContent="⛶ 沉浸模式";if(jarvisImmersivePreviousFocus&&typeof jarvisImmersivePreviousFocus.focus==="function")jarvisImmersivePreviousFocus.focus();else button.focus();jarvisImmersivePreviousFocus=null;}
+}
+document.addEventListener("keydown",event=>{if(event.key!=="Escape")return;const help=document.getElementById("hudShortcutHelp");if(help&&!help.hidden){event.preventDefault();jarvisToggleShortcutHelp(false);document.getElementById("hudShortcutHelpToggle")?.focus();return;}if(document.getElementById("corePanel")?.classList.contains("hud-immersive")){event.preventDefault();jarvisToggleImmersiveHud(false);}});
+function jarvisUpdateHudNodes(){
+  const input=document.getElementById("voiceInputState")?.dataset.voiceState||"idle";
+  const output=document.getElementById("voiceOutputState")?.dataset.voiceState||"idle";
+  const core=document.getElementById("neuralReactor")?.dataset.state||"idle";
+  const set=(id,state,label)=>{const node=document.getElementById(id);if(node){node.dataset.state=state;node.textContent=label;}};
+  const inputLabels={error:"VOICE INPUT · ERROR",listening:"VOICE INPUT · LISTENING",processing:"VOICE INPUT · PROCESSING",idle:"VOICE INPUT · STANDBY",ready:"VOICE INPUT · READY"};
+  const outputLabels={error:"VOICE OUTPUT · ERROR",speaking:"VOICE OUTPUT · SPEAKING",processing:"VOICE OUTPUT · PROCESSING",idle:"VOICE OUTPUT · IDLE"};
+  const coreLabels={error:"AI CORE · ALERT",listening:"AI CORE · LISTENING",speaking:"AI CORE · SPEAKING",processing:"AI CORE · PROCESSING",idle:"AI CORE · STANDBY"};
+  set("hudVoiceInput",input==="error"?"error":input==="listening"?"active":input==="processing"?"warning":"idle",inputLabels[input]||inputLabels.idle);
+  set("hudVoiceOutput",output==="error"?"error":output==="speaking"?"active":output==="processing"?"warning":"idle",outputLabels[output]||outputLabels.idle);
+  set("hudAiCore",core==="error"?"error":["listening","speaking"].includes(core)?"active":core==="processing"?"warning":"idle",coreLabels[core]||coreLabels.idle);
+}
+function jarvisSetVoiceState(input,output) {
+  const inputNode=document.getElementById("voiceInputState");
+  const outputNode=document.getElementById("voiceOutputState");
+  if(input){jarvisText("voiceInputState",input);if(inputNode){const value=input.toLowerCase();inputNode.dataset.voiceState=/失败|超时|不支持|无法|未听清/.test(input)?"error":/聆听|识别：/.test(input)?"listening":/发送|恢复中/.test(input)?"processing":/完成|停止|待命|未启用/.test(input)?"idle":"ready";}}
+  if(output){jarvisText("voiceOutputState",output);if(outputNode){outputNode.dataset.voiceState=/失败/.test(output)?"error":/正在播报|准备播报/.test(output)?"speaking":/等待贾维斯回复/.test(output)?"processing":"idle";}}
+  const inputState=inputNode?.dataset.voiceState||"idle";
+  const outputState=outputNode?.dataset.voiceState||"idle";
+  const coreState=inputState==="error"||outputState==="error"?"error":inputState==="listening"?"listening":outputState==="speaking"?"speaking":inputState==="processing"||outputState==="processing"?"processing":"idle";
+  const labels={error:"Voice error",listening:"Listening",speaking:"Speaking",processing:"Processing",idle:"Standby"};
+  const core=document.getElementById("neuralReactor");
+  if(core&&["listening","speaking","processing","error"].includes(core.dataset.state)||coreState!=="idle")jarvisSetCoreState(coreState,labels[coreState]);
+  else if(core&&core.dataset.state==="idle")jarvisSetCoreState("idle",labels.idle);
+  jarvisUpdateHudNodes();
+}
+function jarvisUpdateSpeechButton() {
+  const button=document.getElementById("speechToggle");
+  if(button) button.textContent=jarvisSpeechEnabled?"关闭语音播报":"开启语音播报";
+  jarvisSetVoiceState(null,jarvisSpeechEnabled?"已开启 · 等待播报":"关闭（需手动开启）");
+}
+function jarvisToggleSpeech() {
+  if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    jarvisText("status","当前浏览器不支持语音播报。");return;
+  }
+  jarvisSpeechEnabled=!jarvisSpeechEnabled;
+  sessionStorage.setItem("jarvis_speech_enabled",String(jarvisSpeechEnabled));
+  if(!jarvisSpeechEnabled) window.speechSynthesis.cancel();
+  jarvisUpdateSpeechButton();
+  jarvisText("status",jarvisSpeechEnabled?"语音播报已开启。":"语音播报已关闭。");
+}
+function jarvisSpeak(text) {
+  if(!jarvisSpeechEnabled || !("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
+  const clean=String(text||"").trim().slice(0,4000);
+  if(!clean) return;
+  window.speechSynthesis.cancel();
+  jarvisSpeechPending=true;
+  const utterance=new SpeechSynthesisUtterance(clean);
+  utterance.lang="zh-CN";
+  utterance.rate=1;
+  utterance.pitch=1;
+  utterance.onstart=()=>{jarvisSetVoiceState(null,"正在播报");jarvisSetCoreState("speaking","Speaking");};
+  utterance.onend=()=>{jarvisSpeechPending=false;jarvisSetVoiceState(null,"播报完成");jarvisSetCoreState("idle","Standby");jarvisRestartContinuousVoice();};
+  utterance.onerror=()=>{jarvisSpeechPending=false;jarvisSetVoiceState(null,"播报失败，请检查设备语音设置");jarvisSetCoreState("error","Voice error");jarvisRestartContinuousVoice();};
+  jarvisSetVoiceState(null,"准备播报");
+  window.speechSynthesis.speak(utterance);
+}
+function jarvisStopSpeech() {
+  if("speechSynthesis" in window) window.speechSynthesis.cancel();
+  jarvisSpeechPending=false;
+  jarvisSetVoiceState(null,jarvisSpeechEnabled?"已开启 · 等待播报":"关闭（需手动开启）");
+  jarvisSetCoreState("idle","Standby");
+}
+function jarvisPersistChat() {
+  try { sessionStorage.setItem("jarvis_chat_history",JSON.stringify(jarvisMessages.slice(-12))); }
+  catch(error) { console.warn("JARVIS chat history could not be saved:",error); }
+}
+function jarvisRestoreChat() {
+  const chat=document.getElementById("chat");
+  try {
+    const saved=JSON.parse(sessionStorage.getItem("jarvis_chat_history")||"[]");
+    if(Array.isArray(saved)) jarvisMessages=saved.filter(item=>item&&["user","assistant"].includes(item.role)&&typeof item.content==="string").slice(-12);
+  } catch { jarvisMessages=[]; }
+  if(!jarvisMessages.length) return;
+  chat.replaceChildren();
+  jarvisMessages.forEach(item=>{
+    const div=document.createElement("div");div.className="msg";
+    div.textContent=(item.role==="user"?"你：":"贾维斯：")+item.content;chat.appendChild(div);
+  });
+  chat.scrollTop=chat.scrollHeight;
+}
+function jarvisClearChat() {
+  jarvisMessages=[];
+  sessionStorage.removeItem("jarvis_chat_history");
+  const chat=document.getElementById("chat");chat.replaceChildren();
+  const intro=document.createElement("div");intro.className="msg";intro.textContent="贾维斯：对话已清空，请输入新的指令。";chat.appendChild(intro);
+}
+
+
+async function jarvisReadTextFile(event) {
+  const input=event.target;
+  const file=input.files && input.files[0];
+  if(!file) return;
+  if(!/\.(txt|md|csv|json)$/i.test(file.name)) {
+    jarvisText("fileStatus","文件格式不支持，请选择 TXT、MD、CSV 或 JSON。");
+    input.value="";
+    return;
+  }
+  if(file.size>256*1024) {
+    jarvisText("fileStatus","文件超过 256 KB 限制。");
+    input.value="";
+    return;
+  }
+  try {
+    const content=await file.text();
+    if(content.includes(String.fromCharCode(0))) throw new Error("文件包含二进制内容。");
+    if(/\.json$/i.test(file.name)) JSON.parse(content);
+    const excerpt=content.slice(0,12000);
+    document.getElementById("question").value="请分析以下文件，提炼重点并提出建议。文件名："+file.name+"\n文件内容：\n"+excerpt+(content.length>excerpt.length?"\n（已截取前 12000 个字符）":"");
+    jarvisText("fileStatus","已在本机读取 "+file.name+"。请检查输入框，确认后再发送给 AI。");
+  } catch(error) {
+    jarvisText("fileStatus","读取失败："+error.message);
+  } finally {
+    input.value="";
+  }
+}
 
 async function send() {
   const input = document.getElementById("question");
@@ -88,6 +1068,7 @@ async function send() {
 
   jarvisSending = true;
   input.disabled = true;
+  jarvisSetCoreState("thinking","Thinking");
 
   function addMessage(text) {
     const div = document.createElement("div");
@@ -104,26 +1085,40 @@ async function send() {
     role: "user",
     content: value
   });
+  jarvisPersistChat();
 
   addMessage("贾维斯：正在思考，请稍候……");
 
   const loading = chat.lastElementChild;
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
+
   try {
     const response = await fetch(JARVIS_API, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        ...(jarvisToken ? { "Authorization": "Bearer " + jarvisToken } : {})
       },
+      signal: controller.signal,
       body: JSON.stringify({
         messages: jarvisMessages.slice(-12)
       })
     });
 
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("application/json")) {
+      throw new Error("AI服务返回了非JSON响应，请检查后端接口。");
+    }
+
     const data = await response.json();
 
-    if (!response.ok || !data.success || !data.reply) {
-      throw new Error(data.detail || data.error || "AI连接失败");
+    if (!response.ok || !data || data.success !== true ||
+        typeof data.reply !== "string" || !data.reply.trim()) {
+      throw new Error((data && (data.detail || data.error)) ||
+        ("AI服务请求失败（HTTP " + response.status + "）"));
     }
 
     loading.textContent = "贾维斯：" + data.reply;
@@ -132,39 +1127,138 @@ async function send() {
       role: "assistant",
       content: data.reply
     });
+    jarvisPersistChat();
+    jarvisSpeak(data.reply);
+    if(!jarvisSpeechEnabled) jarvisSetCoreState("idle","Standby");
 
     document.getElementById("status").innerText =
       "贾维斯：AI 已连接，正在为你服务。";
+    jarvisText("aiStatus","对话接口已验证可用");
 
   } catch (error) {
     jarvisMessages.pop();
-    loading.textContent =
-      "贾维斯：连接暂时失败，请稍后重试。错误：" +
-      error.message;
+    jarvisPersistChat();
+    const message = error.name === "AbortError"
+      ? "连接超时（30秒），请检查网络或后端服务。"
+      : error.message;
+    loading.textContent = "贾维斯：连接暂时失败。 " + message;
+    jarvisSetCoreState("error","Connection error");
 
   } finally {
+    clearTimeout(timeoutId);
     jarvisSending = false;
     input.disabled = false;
+    if(document.getElementById("neuralReactor")?.dataset.state==="thinking") jarvisSetCoreState("idle","Standby");
     input.focus();
     chat.scrollTop = chat.scrollHeight;
+    if(jarvisContinuousVoice&&!jarvisSpeechPending) jarvisRestartContinuousVoice();
   }
 }
 
-}
 function safe(s){
 return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+document.getElementById('question').addEventListener('keydown',e=>{
+if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}
+});
+
+let jarvisContinuousVoice=false;
+let jarvisContinuousRecognition=null;
+let jarvisContinuousPending=false;
+let jarvisVoiceRestartTimer=null;
+let jarvisVoiceRetryAttempts=0;
+function jarvisStopRecognitionInstance(){
+  if(jarvisContinuousRecognition){try{jarvisContinuousRecognition.onend=null;jarvisContinuousRecognition.stop();}catch{}jarvisContinuousRecognition=null;}
+}
+function jarvisRestartContinuousVoice(){
+  if(!jarvisContinuousVoice||jarvisSending||jarvisContinuousPending)return;
+  clearTimeout(jarvisVoiceRestartTimer);
+  const delay=Math.min(650*Math.pow(2,jarvisVoiceRetryAttempts),10000);
+  jarvisVoiceRetryAttempts=Math.min(jarvisVoiceRetryAttempts+1,4);
+  jarvisSetVoiceState("语音连接恢复中（"+Math.ceil(delay/1000)+"秒后重试）",null);
+  jarvisVoiceRestartTimer=setTimeout(()=>{if(jarvisContinuousVoice&&!jarvisSending&&!jarvisContinuousPending)jarvisStartContinuousRecognition();},delay);
+}
+function jarvisStartContinuousRecognition(){
+  if(!jarvisContinuousVoice||jarvisSending||jarvisContinuousRecognition)return;
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition){jarvisText("status","当前浏览器不支持连续语音识别。");jarvisStopContinuousVoice();return;}
+  const recognition=new Recognition();jarvisContinuousRecognition=recognition;
+  recognition.lang="zh-CN";recognition.interimResults=true;recognition.maxAlternatives=1;recognition.continuous=true;
+  recognition.onresult=event=>{
+    const result=event.results&&event.results[event.results.length-1];
+    const transcript=result&&result[0]?String(result[0].transcript||"").trim():"";
+    if(!transcript||jarvisContinuousPending)return;
+    if(!result.isFinal){jarvisSetVoiceState("实时识别："+transcript.slice(0,90),null);return;}
+    jarvisContinuousPending=true;jarvisVoiceRetryAttempts=0;
+    const input=document.getElementById("question");input.value=transcript;
+    jarvisSetVoiceState("已识别，正在发送","等待贾维斯回复");
+    try{recognition.stop();}catch{}
+  };
+  recognition.onstart=()=>{jarvisVoiceRetryAttempts=0;jarvisSetVoiceState("连续聆听中（可随时停止）",null);jarvisSetCoreState("listening","Listening");};
+  recognition.onerror=event=>{
+    if(event.error==="not-allowed"||event.error==="service-not-allowed"){jarvisText("status","麦克风权限未允许，连续语音已停止。");jarvisStopContinuousVoice();}
+    else {jarvisSetVoiceState("语音识别异常："+(event.error||"请重试"),"待命");jarvisText("status","连续语音遇到问题，将自动尝试恢复；也可手动停止。");}
+  };
+  recognition.onend=()=>{
+    if(jarvisContinuousRecognition===recognition)jarvisContinuousRecognition=null;
+    if(jarvisContinuousPending&&jarvisContinuousVoice){
+      jarvisContinuousPending=false;
+      send().finally(()=>{if(jarvisContinuousVoice&&(!jarvisSpeechEnabled||!("speechSynthesis" in window)))jarvisRestartContinuousVoice();});
+    }else jarvisRestartContinuousVoice();
+  };
+  try{recognition.start();jarvisSetVoiceState("连续聆听中（可随时停止）",null);jarvisSetCoreState("listening","Listening");}
+  catch(error){jarvisContinuousRecognition=null;jarvisSetVoiceState("无法启动连续语音："+error.message,"待命");jarvisStopContinuousVoice();}
+}
+function jarvisStartContinuousVoice(){
+  if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){jarvisText("status","当前浏览器不支持语音识别，请使用支持语音识别的浏览器。");return;}
+  jarvisContinuousVoice=true;const button=document.getElementById("continuousVoiceButton");if(button)button.textContent="停止连续语音";
+  jarvisText("status","连续语音已开启。说话后会自动发送，贾维斯回复后继续聆听；请在安静环境使用。");
+  jarvisStartContinuousRecognition();
+}
+function jarvisStopContinuousVoice(){
+  jarvisContinuousVoice=false;jarvisContinuousPending=false;jarvisVoiceRetryAttempts=0;clearTimeout(jarvisVoiceRestartTimer);jarvisStopRecognitionInstance();
+  const button=document.getElementById("continuousVoiceButton");if(button)button.textContent="开启连续语音";
+  jarvisSetVoiceState("连续语音已停止",null);if(!jarvisSending)jarvisSetCoreState("idle","Standby");
+}
+function jarvisToggleContinuousVoice(){if(jarvisContinuousVoice)jarvisStopContinuousVoice();else jarvisStartContinuousVoice();}
 function voice(){
 if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
-alert('当前浏览器暂不支持语音识别，请使用文字输入。');return;
+jarvisSetVoiceState("浏览器不支持","未启用");jarvisText("status","当前浏览器暂不支持语音识别，请使用文字输入。");return;
 }
-let R=window.SpeechRecognition||window.webkitSpeechRecognition;
-let r=new R();r.lang='zh-CN';
+const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+const r=new R();r.lang='zh-CN';r.interimResults=true;r.maxAlternatives=1;
+let recognitionFinished=false;
+const recognitionTimeout=setTimeout(()=>{if(!recognitionFinished){recognitionFinished=true;try{r.stop();}catch{}jarvisSetVoiceState("识别超时，请靠近麦克风后重试","待命");jarvisText("status","暂未识别到语音（15秒超时），请检查麦克风权限和环境后重试。");}},15000);
+jarvisSetVoiceState("正在聆听","待命");jarvisSetCoreState("listening","Listening");
+r.onstart=()=>jarvisText("status","正在聆听，请开始说话（最长15秒）。");
 r.onresult=e=>{
-document.getElementById('question').value=e.results[0][0].transcript;
+  const result=e.results&&e.results[e.results.length-1];
+  const transcript=result&&result[0]?String(result[0].transcript||"").trim():"";
+  if(!transcript)return;
+  if(!result.isFinal){jarvisSetVoiceState("实时识别："+transcript.slice(0,90),"待命");return;}
+  recognitionFinished=true;clearTimeout(recognitionTimeout);
+  document.getElementById("question").value=transcript;
+  jarvisSetVoiceState("识别完成","待命");jarvisText("status","语音识别完成，请检查文字后发送。");
 };
-r.start();
+r.onnomatch=()=>{recognitionFinished=true;clearTimeout(recognitionTimeout);jarvisSetVoiceState("未听清，请重试","待命");jarvisText("status","没有识别到清晰语音，请靠近麦克风并重试。");};
+r.onerror=e=>{recognitionFinished=true;clearTimeout(recognitionTimeout);jarvisSetVoiceState("识别失败："+(e.error||"请重试"),"待命");jarvisSetCoreState("error","Voice error");jarvisText("status","语音识别暂不可用："+(e.error||"请重试"));};
+r.onend=()=>{clearTimeout(recognitionTimeout);document.getElementById("question").focus();if(document.getElementById("neuralReactor")?.dataset.state==="listening")jarvisSetCoreState("idle","Standby");};
+try{r.start();}catch(error){recognitionFinished=true;clearTimeout(recognitionTimeout);jarvisSetVoiceState("无法启动："+error.message,"待命");jarvisSetCoreState("error","Voice error");}
 }
+let jarvisInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",event=>{
+  event.preventDefault();jarvisInstallPrompt=event;
+  document.getElementById("installAppButton").hidden=false;
+});
+async function jarvisInstallApp() {
+  if(!jarvisInstallPrompt){document.getElementById("status").textContent="请打开浏览器菜单，选择“添加到主屏幕”。";return;}
+  jarvisInstallPrompt.prompt();
+  const choice=await jarvisInstallPrompt.userChoice;
+  if(choice.outcome==="accepted") document.getElementById("status").textContent="JARVIS 已开始安装。";
+  jarvisInstallPrompt=null;document.getElementById("installAppButton").hidden=true;
+}
+window.addEventListener("appinstalled",()=>{document.getElementById("status").textContent="JARVIS 已安装到设备。";});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("JARVIS offline shell unavailable:", error))); }
 </script>
 </body>
 </html>

@@ -1,0 +1,20 @@
+{
+  "name": "JARVIS Personal AI Assistant",
+  "short_name": "JARVIS",
+  "description": "Personal AI assistant workspace",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#06101f",
+  "theme_color": "#06101f",
+  "icons": [
+    {
+      "src": "./assets/jarvis-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

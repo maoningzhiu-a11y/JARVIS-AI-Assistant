@@ -1,0 +1,23 @@
+name: JARVIS checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "jarvis/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run smoke tests
+        run: node --test tests/smoke.test.js tests/worker.test.mjs tests/migration.test.mjs tests/auth.test.mjs tests/auth-api.test.mjs tests/personal-data.test.mjs tests/projects.test.mjs tests/assistant.test.mjs tests/task-extraction.test.mjs tests/notifications.test.mjs tests/notifications.test.js tests/daily-summary.test.mjs tests/pwa.test.mjs
