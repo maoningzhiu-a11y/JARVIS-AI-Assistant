@@ -617,3 +617,11 @@ test("HUD shortcut help dismisses on outside pointer interaction while clicks in
   assert.ok(html.includes('if(panel.contains(event.target)||button?.contains(event.target))return;'));
   assert.ok(html.includes('jarvisToggleShortcutHelp(false);'));
 });
+
+
+test("Question-mark shortcut toggles HUD help outside editable controls without modifier conflicts",()=>{
+  assert.ok(html.includes('function jarvisIsTypingTarget(target)'));
+  assert.ok(html.includes('!typing&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.repeat&&event.key==="?"'));
+  assert.ok(html.includes('event.preventDefault();\n    jarvisToggleShortcutHelp();\n    return;'));
+  assert.ok(html.includes('<kbd>?</kbd> 打开/关闭快捷键说明'));
+});
