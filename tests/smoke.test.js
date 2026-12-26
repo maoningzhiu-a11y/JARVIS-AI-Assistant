@@ -502,3 +502,13 @@ test("voice HUD states have distinct visual feedback and respect reduced motion"
   assert.ok(html.includes('@media(prefers-reduced-motion:reduce){#voiceInputState,#voiceOutputState{animation:none!important}}'));
   assert.ok(html.includes('/失败|超时|不支持|无法|未听清/'));
 });
+
+
+test("voice interaction drives the neural core HUD with prioritized states",()=>{
+  assert.ok(html.includes('outputNode.dataset.voiceState=/失败/.test(output)?"error":/正在播报|准备播报/.test(output)?"speaking":/等待贾维斯回复/.test(output)?"processing":"idle"'));
+  assert.ok(html.includes('inputState==="error"||outputState==="error"?"error"'));
+  assert.ok(html.includes('inputState==="listening"?"listening"'));
+  assert.ok(html.includes('outputState==="speaking"?"speaking"'));
+  assert.ok(html.includes('inputState==="processing"||outputState==="processing"?"processing":"idle"'));
+  assert.ok(html.includes('jarvisSetCoreState(coreState,labels[coreState])'));
+});
