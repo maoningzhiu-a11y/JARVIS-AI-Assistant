@@ -52,7 +52,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 0.9</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.0</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -63,6 +63,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <button class="secondary" data-tab="home" onclick="showTab('home')">总览</button>
  <button class="secondary" data-tab="chat" onclick="showTab('chat')">智能对话</button>
  <button class="secondary" data-tab="tasks" onclick="showTab('tasks')">任务中心</button>
+ <button class="secondary" data-tab="planner" onclick="showTab('planner')">计划中心</button>
  <button class="secondary" data-tab="report" onclick="showTab('report')">工作日报</button>
  <button class="secondary" data-tab="memory" onclick="showTab('memory')">个人记忆</button>
 </nav>
@@ -102,6 +103,15 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div class="row" style="margin-top:12px"><select id="taskFilter" aria-label="任务筛选" onchange="renderTasks()"><option value="all">全部任务</option><option value="open">未完成</option><option value="done">已完成</option></select><span class="pill" id="taskCount">0 项</span></div>
  <div id="taskList"></div>
 </section>
+<section id="tab-planner" class="panel hidden">
+ <h3>自主规划与授权中心</h3>
+ <p class="muted">把目标拆解为可执行步骤。计划先保存为草案，只有你点击“批准并加入任务”后，步骤才会进入任务中心。</p>
+ <label for="planGoal">目标 / 想完成的事情</label><input id="planGoal" maxlength="180" placeholder="例如：规划下个月的个人学习安排">
+ <label for="planSteps">执行步骤（每行一项）</label><textarea id="planSteps" maxlength="5000" placeholder="收集现状与资料&#10;确定阶段目标&#10;安排时间并开始执行"></textarea>
+ <label for="planRisk">注意事项 / 风险（可选）</label><textarea id="planRisk" maxlength="1000" placeholder="需要确认的事项、依赖条件或风险"></textarea>
+ <button onclick="savePlanDraft()">保存计划草案</button>
+ <div id="planList"></div>
+</section>
 <section id="tab-report" class="panel hidden">
  <h3>工作日报</h3>
  <label for="reportDate">日报日期</label><input id="reportDate" type="date">
@@ -127,7 +137,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p>云端同步：尚未配置</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 0.9 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 1.0 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -140,9 +150,9 @@ function writeStore(key,value){try{localStorage.setItem(key,JSON.stringify(value
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function showTab(name){
- ["home","chat","tasks","report","memory"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
+ ["home","chat","tasks","planner","report","memory"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
  document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#087ca9":"#10263c");
- if(name==="tasks")renderTasks();if(name==="report")generateReport();if(name==="memory")renderMemories();
+ if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();
 }
 function greet(){document.getElementById("status").textContent="贾维斯：我在这里，随时为你服务。"}
 function addTask(){
@@ -176,6 +186,55 @@ function updateOverview(){
  const tasks=readStore(STORE.tasks,[]).filter(t=>(t.createdAt||"").slice(0,10)===today());
  const done=tasks.filter(t=>t.done).length;document.getElementById("todayTotal").textContent=tasks.length;
  document.getElementById("todayDone").textContent=done;document.getElementById("todayRate").textContent=(tasks.length?Math.round(done/tasks.length*100):0)+"%";
+}
+function savePlanDraft(){
+ const goal=document.getElementById("planGoal").value.trim();
+ const steps=document.getElementById("planSteps").value.split(String.fromCharCode(10)).map(x=>x.trim()).filter(Boolean);
+ const risk=document.getElementById("planRisk").value.trim();
+ if(!goal){alert("请先填写目标。");return}
+ if(!steps.length){alert("请至少填写一个执行步骤，每行一项。");return}
+ if(steps.length>30){alert("单个计划最多支持30个步骤，请拆分计划。");return}
+ const plans=readStore("jarvis_plans_v1",[]);
+ plans.unshift({id:uid(),goal,steps:steps.map(title=>({id:uid(),title,done:false})),risk,status:"pending",createdAt:new Date().toISOString(),approvedAt:null});
+ if(writeStore("jarvis_plans_v1",plans)){
+  document.getElementById("planGoal").value="";document.getElementById("planSteps").value="";document.getElementById("planRisk").value="";
+  renderPlans();
+ }
+}
+function renderPlans(){
+ const host=document.getElementById("planList");host.replaceChildren();
+ const plans=readStore("jarvis_plans_v1",[]);
+ if(!plans.length){host.textContent="暂无计划草案。";return}
+ plans.forEach(p=>{
+  const card=document.createElement("div");card.className="task";card.style.display="block";
+  const heading=document.createElement("div");heading.style.fontWeight="bold";heading.style.color="var(--cyan)";heading.textContent=p.goal;
+  const status=document.createElement("p");status.className="muted";status.textContent=(p.status==="approved"?"已批准并加入任务":p.status==="cancelled"?"已取消":"待你审核 · 尚未执行");
+  const list=document.createElement("ol");list.style.paddingLeft="22px";
+  (p.steps||[]).forEach(st=>{const li=document.createElement("li");li.textContent=st.title;li.style.margin="6px 0";list.append(li)});
+  card.append(heading,status,list);
+  if(p.risk){const risk=document.createElement("p");risk.className="muted";risk.textContent="注意事项："+p.risk;card.append(risk)}
+  const actions=document.createElement("div");actions.className="row";
+  if(p.status==="pending"){
+   const approve=document.createElement("button");approve.textContent="批准并加入任务";approve.onclick=()=>approvePlan(p.id);
+   const cancel=document.createElement("button");cancel.className="danger";cancel.textContent="取消草案";cancel.onclick=()=>cancelPlan(p.id);
+   actions.append(approve,cancel);
+  }
+  card.append(actions);host.append(card);
+ });
+}
+function approvePlan(id){
+ const plans=readStore("jarvis_plans_v1",[]);const p=plans.find(x=>x.id===id);
+ if(!p||p.status!=="pending")return;
+ if(!confirm("批准后将把该计划的所有步骤加入任务中心。是否继续？"))return;
+ const tasks=readStore(STORE.tasks,[]);
+ (p.steps||[]).forEach((step,index)=>tasks.unshift({id:uid(),title:step.title,note:"来自计划："+p.goal+"（步骤 "+(index+1)+"）",due:"",createdAt:new Date().toISOString(),done:false,completedAt:null,planId:p.id}));
+ p.status="approved";p.approvedAt=new Date().toISOString();
+ if(writeStore(STORE.tasks,tasks)&&writeStore("jarvis_plans_v1",plans)){renderPlans();updateOverview();alert("计划已批准，步骤已加入任务中心。")}
+}
+function cancelPlan(id){
+ if(!confirm("确定取消这份计划草案？"))return;
+ const plans=readStore("jarvis_plans_v1",[]);const p=plans.find(x=>x.id===id);if(!p||p.status!=="pending")return;
+ p.status="cancelled";writeStore("jarvis_plans_v1",plans);renderPlans();
 }
 function saveReport(){
  const date=document.getElementById("reportDate").value||today();const reports=readStore(STORE.reports,{});
