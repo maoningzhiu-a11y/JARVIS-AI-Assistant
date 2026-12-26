@@ -512,3 +512,17 @@ test("voice interaction drives the neural core HUD with prioritized states",()=>
   assert.ok(html.includes('inputState==="processing"||outputState==="processing"?"processing":"idle"'));
   assert.ok(html.includes('jarvisSetCoreState(coreState,labels[coreState])'));
 });
+
+
+test("holographic command HUD exposes live input, AI core, and output nodes",()=>{
+  assert.ok(html.includes('id="hudVoiceInput" data-state="idle"'));
+  assert.ok(html.includes('id="hudAiCore" data-state="idle"'));
+  assert.ok(html.includes('id="hudVoiceOutput" data-state="idle"'));
+  assert.ok(html.includes('function jarvisUpdateHudNodes()'));
+  assert.ok(html.includes('set("hudVoiceInput"'));
+  assert.ok(html.includes('set("hudVoiceOutput"'));
+  assert.ok(html.includes('set("hudAiCore"'));
+  assert.ok(html.includes('.core-node[data-state="active"]'));
+  assert.ok(html.includes('.core-node[data-state="error"]'));
+  assert.ok(html.includes('@media(prefers-reduced-motion:reduce){.core-node:before{animation:none!important}}'));
+});
