@@ -602,3 +602,10 @@ test("HUD shortcut help panel is accessible, toggleable and documents supported 
   assert.ok(html.includes('onclick="jarvisToggleShortcutHelp(false)"'));
   assert.ok(html.includes('.hud-shortcut-help[hidden]{display:none}'));
 });
+
+
+test("Escape closes the shortcut help first and preserves immersive HUD exit as the next Escape action",()=>{
+  assert.ok(html.includes('if(event.key!=="Escape")return;const help=document.getElementById("hudShortcutHelp")'));
+  assert.ok(html.includes('if(help&&!help.hidden){event.preventDefault();jarvisToggleShortcutHelp(false);document.getElementById("hudShortcutHelpToggle")?.focus();return;}'));
+  assert.ok(html.includes('if(document.getElementById("corePanel")?.classList.contains("hud-immersive")){event.preventDefault();jarvisToggleImmersiveHud(false);}'));
+});
