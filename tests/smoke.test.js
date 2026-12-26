@@ -561,7 +561,7 @@ test("immersive holographic HUD can be toggled accessibly and exited with Escape
   assert.ok(html.includes('document.body.classList.remove("hud-immersive-open")'));
   assert.ok(html.includes('button.setAttribute("aria-pressed","true")'));
   assert.ok(html.includes('button.setAttribute("aria-pressed","false")'));
-  assert.ok(html.includes('event.key==="Escape"'));
+  assert.ok(html.includes('if(event.key!=="Escape")return;const help=document.getElementById("hudShortcutHelp")'));
   assert.ok(html.includes('jarvisToggleImmersiveHud(false)'));
   assert.ok(html.includes('jarvisImmersivePreviousFocus.focus()'));
   assert.ok(html.includes('.core-panel.hud-immersive{position:fixed;inset:0;z-index:1000'));
