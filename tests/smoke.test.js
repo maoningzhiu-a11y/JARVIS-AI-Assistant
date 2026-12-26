@@ -580,3 +580,11 @@ test("HUD activity trace visibility has an accessible live toggle",()=>{
   assert.ok(html.includes('.hud-immersive-controls{'));
   assert.ok(html.includes('aria-controls="corePanel"'));
 });
+
+
+test("F shortcut toggles immersive HUD only outside editable controls and ignores modified or repeated keys",()=>{
+  assert.ok(html.includes('target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))'));
+  assert.ok(html.includes('!typing&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.repeat&&event.key.toLowerCase()==="f"'));
+  assert.ok(html.includes('event.preventDefault();\n    jarvisToggleImmersiveHud();'));
+  assert.ok(html.includes('event.key.toLowerCase()==="k"'));
+});
