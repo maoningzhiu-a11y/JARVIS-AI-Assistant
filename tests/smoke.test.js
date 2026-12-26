@@ -548,3 +548,22 @@ test("core activity trace records only state transitions and safely renders a bo
   assert.ok(html.includes('entry.textContent=item.time+" · "+item.label'));
   assert.ok(html.includes('host.replaceChildren()'));
 });
+
+
+test("immersive holographic HUD can be toggled accessibly and exited with Escape",()=>{
+  assert.ok(html.includes('id="corePanel"'));
+  assert.ok(html.includes('id="hudImmersiveToggle" type="button" aria-pressed="false" aria-controls="corePanel"'));
+  assert.ok(html.includes('onclick="jarvisToggleImmersiveHud()"'));
+  assert.ok(html.includes('function jarvisToggleImmersiveHud(force)'));
+  assert.ok(html.includes('panel.classList.add("hud-immersive")'));
+  assert.ok(html.includes('panel.classList.remove("hud-immersive")'));
+  assert.ok(html.includes('document.body.classList.add("hud-immersive-open")'));
+  assert.ok(html.includes('document.body.classList.remove("hud-immersive-open")'));
+  assert.ok(html.includes('button.setAttribute("aria-pressed","true")'));
+  assert.ok(html.includes('button.setAttribute("aria-pressed","false")'));
+  assert.ok(html.includes('event.key==="Escape"'));
+  assert.ok(html.includes('jarvisToggleImmersiveHud(false)'));
+  assert.ok(html.includes('jarvisImmersivePreviousFocus.focus()'));
+  assert.ok(html.includes('.core-panel.hud-immersive{position:fixed;inset:0;z-index:1000'));
+  assert.ok(html.includes('@media(prefers-reduced-motion:reduce){.core-panel.hud-immersive:after{animation:none!important}}'));
+});
