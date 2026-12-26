@@ -7,7 +7,17 @@
 <meta name="description" content="JARVIS 私人智能助理：任务、规划、记忆与安全操作记录。">
 <title>JARVIS | 私人智能助理</title>
 <style>
-:root{color-scheme:dark;--bg:#06101f;--panel:#0b1d32;--line:#174666;--cyan:#55dfff;--muted:#91b4ca;--green:#54e8a4}
+:root{color-scheme:dark;--bg:#06101f;--panel:#0b1d32;--line:#174666;--cyan:#55dfff;--muted:#91b4ca;--green:#54e8a4;--amber:#ffc66d}
+@keyframes hudPulse{0%,100%{opacity:.55;box-shadow:0 0 8px #28cfff33}50%{opacity:1;box-shadow:0 0 22px #28cfff88}}
+@keyframes scanline{0%{transform:translateY(-110%)}100%{transform:translateY(220%)}}
+.hud-shell{position:relative;overflow:hidden;border:1px solid #1d7094;background:linear-gradient(135deg,#0b2942ee,#071526f5 62%,#10334a);box-shadow:0 0 28px #087ba933,inset 0 0 30px #087ba91c}
+.hud-shell:after{content:"";position:absolute;left:0;right:0;top:0;height:38%;pointer-events:none;background:linear-gradient(180deg,transparent,#55dfff0b,transparent);animation:scanline 7s linear infinite}
+.hud-kicker{font-size:10px;letter-spacing:2.5px;color:#79cce7;text-transform:uppercase}
+.hud-orb{width:76px;height:76px;border:1px solid #55dfff;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 7px #55dfff0b,0 0 24px #28cfff55;animation:hudPulse 3s ease-in-out infinite}
+.hud-orb span{font-size:27px;color:var(--cyan);text-shadow:0 0 14px #55dfff}
+.hud-readout{border-left:2px solid #38bde7;padding-left:10px}
+.hud-readout b{display:block;font-size:19px;color:#e3faff}
+.hud-readout small{color:var(--muted);font-size:10px}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 50% -20%,#123b5c 0%,var(--bg) 55%);color:#dff7ff;font-family:Arial,"Microsoft YaHei",sans-serif;min-height:100vh}
 header{padding:18px 14px;text-align:center;border-bottom:1px solid #164b70;background:#06101fdc;position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
@@ -70,6 +80,11 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <button class="secondary" data-tab="audit" onclick="showTab('audit')">操作记录</button>
 </nav>
 <section id="tab-home">
+ <div class="panel hud-shell">
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">Personal intelligence system · 2.0</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-orb"><span>◈</span></div></div>
+  <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
+  <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
+ </div>
  <div class="grid">
   <div class="card"><b>◉ AI 智能中心</b><p>连接 AI 服务后进行对话与分析</p></div>
   <div class="card"><b>◷ 自主任务中心</b><p>创建任务、更新进度、跟踪待办</p></div>
@@ -170,7 +185,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 1.9 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 2.0 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -178,14 +193,17 @@ const STORE = {tasks:"jarvis_tasks_v1",reports:"jarvis_reports_v1",memories:"jar
 let jarvisMessages = [];
 let jarvisSending = false;
 let latestReportText = "";
-function readStore(key, fallback){try{const v=JSON.parse(localStorage.getItem(key)||"null");return v??fallback}catch(e){return fallback}}
-function writeStore(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){alert("本机存储失败，可能是浏览器空间不足。");return false}}
+const STORE_SCHEMA_VERSION=1;
+const storageAdapter={mode:"localStorage",lastWriteAt:null,lastError:null,get(key){return localStorage.getItem(key)},set(key,value){localStorage.setItem(key,value);this.lastWriteAt=new Date().toISOString();this.lastError=null},remove(key){localStorage.removeItem(key)},estimate(keys){return keys.reduce((n,k)=>n+(this.get(k)||"").length,0)}};
+function readStore(key,fallback){try{const raw=storageAdapter.get(key);if(raw===null)return fallback;const value=JSON.parse(raw);return value??fallback}catch(e){storageAdapter.lastError="读取失败："+e.message;return fallback}}
+function writeStore(key,value){try{storageAdapter.set(key,JSON.stringify(value));return true}catch(e){storageAdapter.lastError="写入失败："+e.message;alert("本机存储失败，可能是浏览器空间不足或权限受限。原数据未主动清除。");return false}}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function audit(action,description,entityId){const rows=readStore(STORE.audit,[]);rows.unshift({id:uid(),at:new Date().toISOString(),action,description:String(description||"").slice(0,160),entityId:entityId||null});writeStore(STORE.audit,rows.slice(0,300))}
 function exportAudit(){const payload={format:"JARVIS_AUDIT_LOG",schemaVersion:1,exportedAt:new Date().toISOString(),entries:readStore(STORE.audit,[])};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-audit-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);audit("audit.export","导出操作记录");}
 function renderAudit(){const host=document.getElementById("auditList");if(!host)return;host.replaceChildren();const rows=readStore(STORE.audit,[]);if(!rows.length){host.textContent="暂无操作记录。";return}rows.forEach(x=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=x.description;const meta=document.createElement("p");meta.className="muted";meta.textContent=(x.at||"")+" · "+(x.action||"操作");body.append(title,meta);el.append(body);host.append(el)})}
 function clearAudit(){if(!confirm("确定清空本机保存的全部操作记录？此操作不可撤销。"))return;if(writeStore(STORE.audit,[]))renderAudit()}
-function renderSystemPulse(){const tasks=readStore(STORE.tasks,[]),plans=readStore(STORE.plans,[]),open=tasks.filter(t=>!t.done);document.getElementById("pulseOpen").textContent=open.length;document.getElementById("pulseOverdue").textContent=open.filter(t=>t.due&&t.due<today()).length;document.getElementById("pulsePlans").textContent=plans.filter(p=>p.status==="pending").length;const bytes=[STORE.tasks,STORE.reports,STORE.memories,STORE.plans,STORE.audit].reduce((n,k)=>n+(localStorage.getItem(k)||"").length,0);document.getElementById("pulseStorage").textContent="本机数据估算："+Math.round(bytes/1024*10)/10+" KB · 不代表云端同步或服务器状态"}
+function renderSystemPulse(){const tasks=readStore(STORE.tasks,[]),plans=readStore(STORE.plans,[]),open=tasks.filter(t=>!t.done);document.getElementById("pulseOpen").textContent=open.length;document.getElementById("pulseOverdue").textContent=open.filter(t=>t.due&&t.due<today()).length;document.getElementById("pulsePlans").textContent=plans.filter(p=>p.status==="pending").length;let bytes=0;try{bytes=storageAdapter.estimate([STORE.tasks,STORE.reports,STORE.memories,STORE.plans,STORE.audit])}catch(e){storageAdapter.lastError="存储检查失败："+e.message}document.getElementById("pulseStorage").textContent="本地数据估算："+Math.round(bytes/1024*10)/10+" KB · 不代表云端同步或服务器状态";const state=storageAdapter.lastError?"需检查":"可读写",storage=document.getElementById("hudStorageState"),status=document.getElementById("hudStatus");if(storage)storage.textContent=state;if(status)status.textContent=storageAdapter.lastError?storageAdapter.lastError:"本机数据接口正常 · "+tasks.length+" 项任务 · "+plans.length+" 项计划；尚未连接云端服务。"}
+function updateHudClock(){const el=document.getElementById("hudClock");if(el)el.textContent=new Date().toLocaleTimeString("zh-CN",{hour12:false})}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function showTab(name){
  ["home","chat","tasks","planner","report","memory","audit"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
@@ -473,7 +491,7 @@ function voice(){
  try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false)}
 }
 function stopVoice(){if(!jarvisRecognition)return;setVoiceStatus("正在停止……",false);try{jarvisRecognition.stop()}catch(e){jarvisRecognition=null;setVoiceStatus("已停止。",false)}}
-showTab("home");updateOverview();renderSystemPulse();renderTasks();
+showTab("home");updateOverview();renderSystemPulse();renderTasks();updateHudClock();setInterval(updateHudClock,1000);
 </script>
 </body>
 </html>
