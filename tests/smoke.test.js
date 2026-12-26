@@ -567,3 +567,16 @@ test("immersive holographic HUD can be toggled accessibly and exited with Escape
   assert.ok(html.includes('.core-panel.hud-immersive{position:fixed;inset:0;z-index:1000'));
   assert.ok(html.includes('@media(prefers-reduced-motion:reduce){.core-panel.hud-immersive:after{animation:none!important}}'));
 });
+
+
+test("HUD activity trace visibility has an accessible live toggle",()=>{
+  assert.ok(html.includes('id="hudTraceToggle" type="button" aria-pressed="true" aria-controls="coreActivityTrace"'));
+  assert.ok(html.includes('onclick="jarvisToggleCoreTrace()"'));
+  assert.ok(html.includes('function jarvisToggleCoreTrace(force)'));
+  assert.ok(html.includes('panel.classList.toggle("core-trace-hidden",!visible)'));
+  assert.ok(html.includes('button.setAttribute("aria-pressed",String(visible))'));
+  assert.ok(html.includes('button.textContent=visible?"轨迹显示 · 开":"轨迹显示 · 关"'));
+  assert.ok(html.includes('.core-panel.core-trace-hidden .core-trace{visibility:hidden}'));
+  assert.ok(html.includes('.hud-immersive-controls{'));
+  assert.ok(html.includes('aria-controls="corePanel"'));
+});
