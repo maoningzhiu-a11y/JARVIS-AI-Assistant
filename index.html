@@ -892,7 +892,16 @@ function jarvisSetCoreState(state,label) {
   jarvisUpdateRuntimeStatus();
   jarvisUpdateHudNodes();
 }
-function jarvisToggleCoreTrace(force){\n  const panel=document.getElementById("corePanel");\n  const button=document.getElementById("hudTraceToggle");\n  if(!panel||!button)return;\n  const visible=typeof force==="boolean"?force:panel.classList.contains("core-trace-hidden");\n  panel.classList.toggle("core-trace-hidden",!visible);\n  button.setAttribute("aria-pressed",String(visible));\n  button.textContent=visible?"轨迹显示 · 开":"轨迹显示 · 关";\n}\nlet jarvisImmersivePreviousFocus=null;
+function jarvisToggleCoreTrace(force){
+  const panel=document.getElementById("corePanel");
+  const button=document.getElementById("hudTraceToggle");
+  if(!panel||!button)return;
+  const visible=typeof force==="boolean"?force:panel.classList.contains("core-trace-hidden");
+  panel.classList.toggle("core-trace-hidden",!visible);
+  button.setAttribute("aria-pressed",String(visible));
+  button.textContent=visible?"轨迹显示 · 开":"轨迹显示 · 关";
+}
+let jarvisImmersivePreviousFocus=null;
 function jarvisToggleImmersiveHud(force){
   const panel=document.getElementById("corePanel");
   const button=document.getElementById("hudImmersiveToggle");
