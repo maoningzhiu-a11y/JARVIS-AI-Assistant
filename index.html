@@ -1,170 +1,237 @@
-
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06101f">
 <title>JARVIS | 私人智能助理</title>
 <style>
+:root{color-scheme:dark;--bg:#06101f;--panel:#0b1d32;--line:#174666;--cyan:#55dfff;--muted:#91b4ca;--green:#54e8a4}
 *{box-sizing:border-box}
-body{margin:0;background:#06101f;color:#dff7ff;font-family:Arial,"Microsoft YaHei",sans-serif}
-header{padding:20px;text-align:center;border-bottom:1px solid #164b70}
-h1{color:#48d9ff;letter-spacing:5px;margin:5px}
-.sub{color:#7eabc4;font-size:12px}
-main{max-width:900px;margin:auto;padding:18px}
-.status{text-align:center;padding:24px;background:#0b1d32;border:1px solid #17628b;border-radius:15px}
-.circle{width:110px;height:110px;border:3px solid #38cfff;border-radius:50%;margin:15px auto;display:grid;place-items:center;box-shadow:0 0 25px #087ba9}
-.circle span{font-size:38px;color:#54dfff}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}
-.card{background:#0b1d32;border:1px solid #174666;border-radius:12px;padding:17px;min-height:100px}
-.card b{color:#55d9ff}
-.card p{font-size:12px;color:#91b4ca}
-button{background:#087ca9;border:0;color:white;padding:12px 16px;border-radius:8px;cursor:pointer}
-button:active{opacity:.7}
-input{width:100%;padding:13px;background:#10263c;border:1px solid #246080;border-radius:8px;color:white;margin:8px 0}
-.chat{height:180px;overflow:auto;background:#09182a;padding:12px;border-radius:9px;margin:12px 0;font-size:14px}
-.msg{padding:8px;margin:6px 0;border-radius:7px;background:#12324b}
-footer{text-align:center;color:#63869c;font-size:11px;padding:25px}
+body{margin:0;background:radial-gradient(ellipse at 50% -20%,#123b5c 0%,var(--bg) 55%);color:#dff7ff;font-family:Arial,"Microsoft YaHei",sans-serif;min-height:100vh}
+header{padding:18px 14px;text-align:center;border-bottom:1px solid #164b70;background:#06101fdc;position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
+h1{color:#48d9ff;letter-spacing:5px;margin:3px;font-size:25px;text-shadow:0 0 18px #087ba9}
+.sub{color:#7eabc4;font-size:11px;letter-spacing:1.5px}
+main{max-width:980px;margin:auto;padding:16px}
+.status,.panel,.card{background:linear-gradient(145deg,#0d233b,#09182a);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 8px 30px #0003}
+.status{text-align:center;padding:20px}
+.circle{width:86px;height:86px;border:2px solid #38cfff;border-radius:50%;margin:12px auto;display:grid;place-items:center;box-shadow:0 0 25px #087ba9,inset 0 0 20px #087ba944}
+.circle span{font-size:34px;color:var(--cyan)}
+h2{font-size:18px;margin:8px}
+nav{display:flex;gap:8px;overflow:auto;padding:14px 0;position:sticky;top:70px;background:#06101fdd;z-index:4}
+nav button{white-space:nowrap;flex:1}
+button{background:#087ca9;border:1px solid #1698c8;color:white;padding:11px 14px;border-radius:8px;cursor:pointer;min-height:44px;font-size:13px}
+button:active{opacity:.75}
+button.secondary{background:#10263c;border-color:#28516c}
+button.danger{background:#572b39;border-color:#884455}
+button:disabled{opacity:.55;cursor:not-allowed}
+input,textarea,select{width:100%;padding:12px;background:#10263c;border:1px solid #246080;border-radius:8px;color:white;margin:6px 0;font:inherit;min-height:44px}
+textarea{min-height:90px;resize:vertical}
+label{font-size:12px;color:#a8c7d9;display:block;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.card{min-height:90px}
+.card b,.panel h3{color:var(--cyan)}
+.card p,.muted{font-size:12px;color:var(--muted);line-height:1.5}
+.chat{height:260px;overflow:auto;background:#071526;padding:10px;border-radius:9px;margin:10px 0;border:1px solid #163c58}
+.msg{padding:9px 11px;margin:7px 0;border-radius:8px;background:#12324b;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
+.msg.user{background:#12465a;margin-left:12%}
+.msg.assistant{margin-right:8%}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{min-width:0}
+.row input{flex:1}
+.task{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #183a52}
+.task:last-child{border-bottom:0}
+.task .body{flex:1;min-width:0}
+.task.done .task-title{text-decoration:line-through;color:#7895a8}
+.pill{font-size:10px;border:1px solid #28617c;border-radius:20px;padding:3px 8px;color:#9bdcf0}
+.metric{font-size:24px;color:var(--cyan);font-weight:bold}
+.hidden{display:none!important}
+footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
+@media(min-width:700px){main{padding:22px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.chat{height:340px}}
+@media(max-width:420px){nav button{padding:10px 9px;font-size:12px}.grid{gap:8px}.status{padding:15px}}
 </style>
 </head>
 <body>
-<header>
-<h1>J.A.R.V.I.S</h1>
-<div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM</div>
-</header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 0.9</div></header>
 <main>
 <section class="status">
-<div class="sub">PERSONAL AI ASSISTANT</div>
-<div class="circle"><span>J</span></div>
-<h2>你好，主人</h2>
-<p id="status">贾维斯系统界面已启动</p>
-<button onclick="greet()">呼叫贾维斯</button>
+ <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
+ <h2>你好，主人</h2><p id="status" class="muted">本地工作中心已就绪 · AI 服务状态以实际连接为准</p>
+ <button onclick="greet()">呼叫贾维斯</button>
 </section>
-
-<div class="grid">
-<div class="card"><b>◉ AI 智能中心</b><p>智能对话与问题分析</p></div>
-<div class="card"><b>◷ 任务管理</b><p>日常工作和任务安排</p></div>
-<div class="card"><b>◎ 个人记忆</b><p>保存个人知识与笔记</p></div>
-<div class="card"><b>▣ 文件中心</b><p>管理办公文件和资料</p></div>
-<div class="card"><b>◇ 3D 可视化</b><p>三维模型与机械展示</p></div>
-<div class="card"><b>⚙ 系统设置</b><p>连接、权限与安全管理</p></div>
-</div>
-
-<section class="card">
-<b>贾维斯 · 智能对话</b>
-<div class="chat" id="chat">
-<div class="msg">贾维斯：系统界面已就绪，请输入你的指令。</div>
-</div>
-<input id="question" placeholder="输入你想对贾维斯说的话...">
-<button onclick="send()">发送指令</button>
-<button onclick="voice()">语音输入</button>
+<nav aria-label="主导航">
+ <button class="secondary" data-tab="home" onclick="showTab('home')">总览</button>
+ <button class="secondary" data-tab="chat" onclick="showTab('chat')">智能对话</button>
+ <button class="secondary" data-tab="tasks" onclick="showTab('tasks')">任务中心</button>
+ <button class="secondary" data-tab="report" onclick="showTab('report')">工作日报</button>
+ <button class="secondary" data-tab="memory" onclick="showTab('memory')">个人记忆</button>
+</nav>
+<section id="tab-home">
+ <div class="grid">
+  <div class="card"><b>◉ AI 智能中心</b><p>连接 AI 服务后进行对话与分析</p></div>
+  <div class="card"><b>◷ 自主任务中心</b><p>创建任务、更新进度、跟踪待办</p></div>
+  <div class="card"><b>▤ 工作日报</b><p>按日期汇总任务完成情况与工作记录</p></div>
+  <div class="card"><b>◎ 个人记忆</b><p>本机保存重要笔记，支持搜索</p></div>
+  <div class="card"><b>◇ 安全控制</b><p>敏感操作需确认，不擅自执行</p></div>
+  <div class="card"><b>⌁ 运行状态</b><p>本地数据保存在当前浏览器</p></div>
+ </div>
+ <div class="panel">
+  <h3>今日工作概况</h3>
+  <div class="grid">
+   <div><div class="metric" id="todayTotal">0</div><div class="muted">今日任务</div></div>
+   <div><div class="metric" id="todayDone">0</div><div class="muted">已完成</div></div>
+   <div><div class="metric" id="todayRate">0%</div><div class="muted">完成率</div></div>
+  </div>
+  <button onclick="showTab('tasks')">进入任务中心</button> <button class="secondary" onclick="showTab('report')">生成今日日报</button>
+ </div>
 </section>
-
-<section class="card" style="margin-top:15px">
-<b>系统运行状态</b>
-<p>界面：<span style="color:#54e8a4">正常</span></p>
-<p>AI 模型：尚未连接</p>
-<p>电脑控制：尚未连接</p>
-<p>云端服务：尚未部署</p>
+<section id="tab-chat" class="panel hidden">
+ <h3>贾维斯 · 智能对话</h3>
+ <div class="chat" id="chat" aria-live="polite"><div class="msg assistant">贾维斯：系统已就绪。你可以输入问题或工作指令。</div></div>
+ <label for="question">输入消息</label>
+ <div class="row"><input id="question" placeholder="输入你想对贾维斯说的话..." autocomplete="off"><button id="sendBtn" onclick="send()">发送</button></div>
+ <button class="secondary" onclick="voice()">语音输入</button>
+ <p class="muted">AI 对话依赖已部署的后端服务；任务与记忆功能可在本机独立使用。</p>
+</section>
+<section id="tab-tasks" class="panel hidden">
+ <h3>自主任务中心</h3>
+ <label for="taskTitle">任务名称</label><input id="taskTitle" maxlength="120" placeholder="例如：整理本周个人计划">
+ <label for="taskNote">任务说明（可选）</label><textarea id="taskNote" maxlength="1000" placeholder="补充目标、步骤或注意事项"></textarea>
+ <label for="taskDue">截止日期（可选）</label><input id="taskDue" type="date">
+ <button onclick="addTask()">创建任务</button>
+ <div class="row" style="margin-top:12px"><select id="taskFilter" aria-label="任务筛选" onchange="renderTasks()"><option value="all">全部任务</option><option value="open">未完成</option><option value="done">已完成</option></select><span class="pill" id="taskCount">0 项</span></div>
+ <div id="taskList"></div>
+</section>
+<section id="tab-report" class="panel hidden">
+ <h3>工作日报</h3>
+ <label for="reportDate">日报日期</label><input id="reportDate" type="date">
+ <label for="reportNote">工作记录 / 今日总结</label><textarea id="reportNote" maxlength="3000" placeholder="记录今天推进的工作、问题和明日安排..."></textarea>
+ <button onclick="saveReport()">保存日报</button> <button class="secondary" onclick="generateReport()">生成任务总结</button>
+ <div id="reportPreview" class="chat" style="height:auto;min-height:120px">选择日期后，可生成当天任务总结。</div>
+ <button class="secondary" onclick="copyReport()">复制日报内容</button>
+</section>
+<section id="tab-memory" class="panel hidden">
+ <h3>个人记忆与笔记</h3>
+ <label for="memoryTitle">标题</label><input id="memoryTitle" maxlength="100" placeholder="记忆标题">
+ <label for="memoryContent">内容</label><textarea id="memoryContent" maxlength="5000" placeholder="保存需要长期查阅的信息..."></textarea>
+ <button onclick="addMemory()">保存记忆</button>
+ <label for="memorySearch">搜索记忆</label><input id="memorySearch" placeholder="输入关键词" oninput="renderMemories()">
+ <div id="memoryList"></div>
+</section>
+<section class="panel" style="margin-top:14px">
+ <h3>系统运行状态</h3>
+ <p>界面：<span style="color:var(--green)">正常</span></p>
+ <p id="aiState">AI 模型：未验证连接</p>
+ <p>任务 / 日报 / 记忆：本机浏览器存储</p>
+ <p>电脑控制：未连接（不会擅自执行电脑操作）</p>
+ <p>云端同步：尚未配置</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · VERSION 0.1</footer>
+<footer>JARVIS PERSONAL AI · 0.9 · 本地数据请定期自行备份</footer>
 <script>
-function greet(){
-document.getElementById('status').innerText='贾维斯：我在这里，随时为你服务。';
-}
-
+"use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
-
+const STORE = {tasks:"jarvis_tasks_v1",reports:"jarvis_reports_v1",memories:"jarvis_memories_v1"};
 let jarvisMessages = [];
 let jarvisSending = false;
-
-async function send() {
-  const input = document.getElementById("question");
-  const chat = document.getElementById("chat");
-  const value = input.value.trim();
-
-  if (!value || jarvisSending) return;
-
-  jarvisSending = true;
-  input.disabled = true;
-
-  function addMessage(text) {
-    const div = document.createElement("div");
-    div.className = "msg";
-    div.textContent = text;
-    chat.appendChild(div);
-    chat.scrollTop = chat.scrollHeight;
-  }
-
-  addMessage("你：" + value);
-  input.value = "";
-
-  jarvisMessages.push({
-    role: "user",
-    content: value
-  });
-
-  addMessage("贾维斯：正在思考，请稍候……");
-
-  const loading = chat.lastElementChild;
-
-  try {
-    const response = await fetch(JARVIS_API, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        messages: jarvisMessages.slice(-12)
-      })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success || !data.reply) {
-      throw new Error(data.detail || data.error || "AI连接失败");
-    }
-
-    loading.textContent = "贾维斯：" + data.reply;
-
-    jarvisMessages.push({
-      role: "assistant",
-      content: data.reply
-    });
-
-    document.getElementById("status").innerText =
-      "贾维斯：AI 已连接，正在为你服务。";
-
-  } catch (error) {
-    jarvisMessages.pop();
-    loading.textContent =
-      "贾维斯：连接暂时失败，请稍后重试。错误：" +
-      error.message;
-
-  } finally {
-    jarvisSending = false;
-    input.disabled = false;
-    input.focus();
-    chat.scrollTop = chat.scrollHeight;
-  }
+let latestReportText = "";
+function readStore(key, fallback){try{const v=JSON.parse(localStorage.getItem(key)||"null");return v??fallback}catch(e){return fallback}}
+function writeStore(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){alert("本机存储失败，可能是浏览器空间不足。");return false}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function showTab(name){
+ ["home","chat","tasks","report","memory"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
+ document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#087ca9":"#10263c");
+ if(name==="tasks")renderTasks();if(name==="report")generateReport();if(name==="memory")renderMemories();
 }
-
+function greet(){document.getElementById("status").textContent="贾维斯：我在这里，随时为你服务。"}
+function addTask(){
+ const title=document.getElementById("taskTitle").value.trim();if(!title){alert("请先填写任务名称。");return}
+ const tasks=readStore(STORE.tasks,[]);
+ tasks.unshift({id:uid(),title,note:document.getElementById("taskNote").value.trim(),due:document.getElementById("taskDue").value,createdAt:new Date().toISOString(),done:false,completedAt:null});
+ if(!writeStore(STORE.tasks,tasks))return;
+ document.getElementById("taskTitle").value="";document.getElementById("taskNote").value="";document.getElementById("taskDue").value="";
+ renderTasks();updateOverview();
 }
-function safe(s){
-return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toggleTask(id){const a=readStore(STORE.tasks,[]);const t=a.find(x=>x.id===id);if(!t)return;t.done=!t.done;t.completedAt=t.done?new Date().toISOString():null;writeStore(STORE.tasks,a);renderTasks();updateOverview()}
+function deleteTask(id){if(!confirm("确定删除这项任务？"))return;writeStore(STORE.tasks,readStore(STORE.tasks,[]).filter(x=>x.id!==id));renderTasks();updateOverview()}
+function renderTasks(){
+ const filter=document.getElementById("taskFilter").value;const all=readStore(STORE.tasks,[]);
+ const list=all.filter(t=>filter==="all"||(filter==="done"?t.done:!t.done));
+ document.getElementById("taskCount").textContent=list.length+" 项";
+ const host=document.getElementById("taskList");host.replaceChildren();
+ if(!list.length){host.textContent="暂无符合条件的任务。";return}
+ list.forEach(t=>{
+  const el=document.createElement("div");el.className="task"+(t.done?" done":"");
+  const check=document.createElement("input");check.type="checkbox";check.checked=!!t.done;check.setAttribute("aria-label","完成任务");check.style.width="22px";check.style.minHeight="22px";check.onchange=()=>toggleTask(t.id);
+  const body=document.createElement("div");body.className="body";
+  const title=document.createElement("div");title.className="task-title";title.textContent=t.title;title.style.fontWeight="bold";
+  const note=document.createElement("div");note.className="muted";note.textContent=t.note||"无补充说明";
+  const meta=document.createElement("div");meta.className="muted";meta.textContent=(t.due?"截止："+t.due+" · ":"")+"创建："+new Date(t.createdAt).toLocaleDateString();
+  body.append(title,note,meta);const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>deleteTask(t.id);
+  el.append(check,body,del);host.append(el);
+ });
 }
+function updateOverview(){
+ const tasks=readStore(STORE.tasks,[]).filter(t=>(t.createdAt||"").slice(0,10)===today());
+ const done=tasks.filter(t=>t.done).length;document.getElementById("todayTotal").textContent=tasks.length;
+ document.getElementById("todayDone").textContent=done;document.getElementById("todayRate").textContent=(tasks.length?Math.round(done/tasks.length*100):0)+"%";
+}
+function saveReport(){
+ const date=document.getElementById("reportDate").value||today();const reports=readStore(STORE.reports,{});
+ reports[date]={note:document.getElementById("reportNote").value.trim(),updatedAt:new Date().toISOString()};
+ if(writeStore(STORE.reports,reports)){document.getElementById("reportDate").value=date;alert("日报已保存在本机浏览器。")}
+}
+function generateReport(){
+ const date=document.getElementById("reportDate").value||today();document.getElementById("reportDate").value=date;
+ const tasks=readStore(STORE.tasks,[]).filter(t=>(t.createdAt||"").slice(0,10)===date);
+ const reports=readStore(STORE.reports,{});const saved=reports[date]||{};
+ if(document.activeElement!==document.getElementById("reportNote"))document.getElementById("reportNote").value=saved.note||"";
+ const done=tasks.filter(t=>t.done);const open=tasks.filter(t=>!t.done);
+ latestReportText="JARVIS 工作日报\n日期："+date+"\n\n任务总数："+tasks.length+"\n已完成："+done.length+"\n未完成："+open.length+"\n\n已完成事项：\n"+(done.map(t=>"• "+t.title).join("\n")||"• 无")+
+ "\n\n待继续事项：\n"+(open.map(t=>"• "+t.title+(t.due?"（截止 "+t.due+"）":"")).join("\n")||"• 无")+
+ "\n\n工作记录：\n"+(saved.note||document.getElementById("reportNote").value.trim()||"暂无记录");
+ document.getElementById("reportPreview").textContent=latestReportText;
+}
+async function copyReport(){generateReport();try{await navigator.clipboard.writeText(latestReportText);alert("日报已复制。")}catch(e){alert("当前浏览器不允许自动复制，请长按日报内容手动复制。")}}
+function addMemory(){
+ const title=document.getElementById("memoryTitle").value.trim(),content=document.getElementById("memoryContent").value.trim();
+ if(!title||!content){alert("请填写标题和内容。");return}
+ const a=readStore(STORE.memories,[]);a.unshift({id:uid(),title,content,createdAt:new Date().toISOString()});
+ if(writeStore(STORE.memories,a)){document.getElementById("memoryTitle").value="";document.getElementById("memoryContent").value="";renderMemories()}
+}
+function renderMemories(){
+ const q=document.getElementById("memorySearch").value.trim().toLowerCase();const host=document.getElementById("memoryList");host.replaceChildren();
+ const items=readStore(STORE.memories,[]).filter(m=>(m.title+" "+m.content).toLowerCase().includes(q));
+ if(!items.length){host.textContent="暂无记忆记录。";return}
+ items.forEach(m=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=m.title;title.style.color="var(--cyan)";const content=document.createElement("p");content.className="muted";content.textContent=m.content;const date=document.createElement("small");date.className="muted";date.textContent=new Date(m.createdAt).toLocaleString();body.append(title,content,date);const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>{if(confirm("确定删除这条记忆？")){writeStore(STORE.memories,readStore(STORE.memories,[]).filter(x=>x.id!==m.id));renderMemories()}};el.append(body,del);host.append(el)})
+}
+function addMessage(text,kind){const chat=document.getElementById("chat");const div=document.createElement("div");div.className="msg "+kind;div.textContent=text;chat.appendChild(div);chat.scrollTop=chat.scrollHeight;return div}
+async function send(){
+ const input=document.getElementById("question"),value=input.value.trim();if(!value||jarvisSending)return;
+ jarvisSending=true;input.disabled=true;document.getElementById("sendBtn").disabled=true;
+ addMessage("你："+value,"user");input.value="";
+ jarvisMessages.push({role:"user",content:value});
+ const loading=addMessage("贾维斯：正在连接 AI 服务……","assistant");
+ try{
+  const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:jarvisMessages.slice(-12)})});
+  const data=await response.json();
+  if(!response.ok||!data.success||!data.reply)throw new Error(data.detail||data.error||"AI连接失败");
+  loading.textContent="贾维斯："+data.reply;jarvisMessages.push({role:"assistant",content:data.reply});
+  document.getElementById("status").textContent="贾维斯：AI 服务已成功响应。";document.getElementById("aiState").textContent="AI 模型：最近一次请求已成功响应";
+ }catch(error){
+  jarvisMessages.pop();loading.textContent="贾维斯：连接失败，未能获得 AI 回复。原因："+error.message;
+  document.getElementById("aiState").textContent="AI 模型：最近一次请求失败";
+ }finally{jarvisSending=false;input.disabled=false;document.getElementById("sendBtn").disabled=false;input.focus()}
+}
+document.getElementById("question").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+document.getElementById("reportDate").value=today();document.getElementById("reportDate").addEventListener("change",generateReport);
 function voice(){
-if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
-alert('当前浏览器暂不支持语音识别，请使用文字输入。');return;
+ const API=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!API){alert("当前浏览器暂不支持语音识别，请使用文字输入。");return}
+ const r=new API();r.lang="zh-CN";r.onresult=e=>{document.getElementById("question").value=e.results[0][0].transcript};r.onerror=()=>alert("语音识别未成功，请重试。");r.start();
 }
-let R=window.SpeechRecognition||window.webkitSpeechRecognition;
-let r=new R();r.lang='zh-CN';
-r.onresult=e=>{
-document.getElementById('question').value=e.results[0][0].transcript;
-};
-r.start();
-}
+showTab("home");updateOverview();renderTasks();
 </script>
 </body>
 </html>
