@@ -98,7 +98,8 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <h3>自主任务中心</h3>
  <label for="taskTitle">任务名称</label><input id="taskTitle" maxlength="120" placeholder="例如：整理本周个人计划">
  <label for="taskNote">任务说明（可选）</label><textarea id="taskNote" maxlength="1000" placeholder="补充目标、步骤或注意事项"></textarea>
- <label for="taskDue">截止日期（可选）</label><input id="taskDue" type="date">\n <label for="taskPriority">任务优先级</label><select id="taskPriority"><option value="medium">中优先级</option><option value="high">高优先级</option><option value="low">低优先级</option></select>\n <label for="taskDependency">前置任务（可选）</label><select id="taskDependency"><option value="">无前置任务</option></select>
+ <label for="taskDue">截止日期（可选）</label><input id="taskDue" type="date">
+ <label for="taskPriority">任务优先级</label><select id="taskPriority"><option value="medium">中优先级</option><option value="high">高优先级</option><option value="low">低优先级</option></select>\n <label for="taskDependency">前置任务（可选）</label><select id="taskDependency"><option value="">无前置任务</option></select>
  <button onclick="addTask()">创建任务</button>
  <div class="row" style="margin-top:12px"><select id="taskFilter" aria-label="任务筛选" onchange="renderTasks()"><option value="all">全部任务</option><option value="open">未完成</option><option value="done">已完成</option></select><span class="pill" id="taskCount">0 项</span></div>
  <div id="taskList"></div>
@@ -166,7 +167,8 @@ function addTask(){
 function toggleTask(id){const a=readStore(STORE.tasks,[]);const t=a.find(x=>x.id===id);if(!t)return;if(!t.done&&t.dependsOn){const dependency=a.find(x=>x.id===t.dependsOn);if(dependency&&!dependency.done){alert("该任务尚不能完成：请先完成前置任务「"+dependency.title+"」。");renderTasks();return}}t.done=!t.done;t.completedAt=t.done?new Date().toISOString():null;writeStore(STORE.tasks,a);renderTasks();updateOverview()}
 function deleteTask(id){if(!confirm("确定删除这项任务？关联任务的前置条件也将解除。"))return;const a=readStore(STORE.tasks,[]).filter(x=>x.id!==id);a.forEach(x=>{if(x.dependsOn===id)x.dependsOn=null});writeStore(STORE.tasks,a);renderTasks();updateOverview()}
 function renderTasks(){
- const filter=document.getElementById("taskFilter").value;const all=readStore(STORE.tasks,[]);\n const dependencySelect=document.getElementById("taskDependency");const previousDependency=dependencySelect.value;dependencySelect.replaceChildren();const noDependency=document.createElement("option");noDependency.value="";noDependency.textContent="无前置任务";dependencySelect.append(noDependency);all.filter(t=>!t.done).forEach(t=>{const option=document.createElement("option");option.value=t.id;option.textContent=t.title;dependencySelect.append(option)});if(all.some(t=>t.id===previousDependency&&!t.done))dependencySelect.value=previousDependency;
+ const filter=document.getElementById("taskFilter").value;const all=readStore(STORE.tasks,[]);
+ const dependencySelect=document.getElementById("taskDependency");const previousDependency=dependencySelect.value;dependencySelect.replaceChildren();const noDependency=document.createElement("option");noDependency.value="";noDependency.textContent="无前置任务";dependencySelect.append(noDependency);all.filter(t=>!t.done).forEach(t=>{const option=document.createElement("option");option.value=t.id;option.textContent=t.title;dependencySelect.append(option)});if(all.some(t=>t.id===previousDependency&&!t.done))dependencySelect.value=previousDependency;
  const list=all.filter(t=>filter==="all"||(filter==="done"?t.done:!t.done));
  document.getElementById("taskCount").textContent=list.length+" 项";
  const host=document.getElementById("taskList");host.replaceChildren();
