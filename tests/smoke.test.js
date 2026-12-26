@@ -632,3 +632,10 @@ test("HUD shortcut help remains usable on short mobile viewports and has visible
   assert.ok(html.includes('.hud-shortcut-help button:focus-visible,.hud-layer-toggle:focus-visible,.hud-immersive-toggle:focus-visible{outline:2px solid #8deaff'));
   assert.ok(html.includes('.hud-shortcut-help button{min-height:38px}'));
 });
+
+
+test("JARVIS neural core state label announces state changes to assistive technology",()=>{
+  assert.ok(html.includes('id="coreStateLabel" role="status" aria-live="polite" aria-atomic="true"'));
+  assert.ok(html.includes('jarvisText("coreStateLabel","JARVIS NEURAL CORE · "+label.toUpperCase())'));
+  assert.ok(html.includes('core.setAttribute("aria-label","JARVIS 核心："+label)'));
+});
