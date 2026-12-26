@@ -52,7 +52,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.1</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.2</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -99,14 +99,16 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <label for="taskTitle">任务名称</label><input id="taskTitle" maxlength="120" placeholder="例如：整理本周个人计划">
  <label for="taskNote">任务说明（可选）</label><textarea id="taskNote" maxlength="1000" placeholder="补充目标、步骤或注意事项"></textarea>
  <label for="taskDue">截止日期（可选）</label><input id="taskDue" type="date">
- <label for="taskPriority">任务优先级</label><select id="taskPriority"><option value="medium">中优先级</option><option value="high">高优先级</option><option value="low">低优先级</option></select>\n <label for="taskDependency">前置任务（可选）</label><select id="taskDependency"><option value="">无前置任务</option></select>
+ <label for="taskPriority">任务优先级</label><select id="taskPriority"><option value="medium">中优先级</option><option value="high">高优先级</option><option value="low">低优先级</option></select>
+ <label for="taskDependency">前置任务（可选）</label><select id="taskDependency"><option value="">无前置任务</option></select>
  <button onclick="addTask()">创建任务</button>
  <div class="row" style="margin-top:12px"><select id="taskFilter" aria-label="任务筛选" onchange="renderTasks()"><option value="all">全部任务</option><option value="open">未完成</option><option value="done">已完成</option></select><span class="pill" id="taskCount">0 项</span></div>
  <div id="taskList"></div>
 </section>
 <section id="tab-planner" class="panel hidden">
  <h3>自主规划与授权中心</h3>
- <p class="muted">把目标拆解为可执行步骤。计划先保存为草案，只有你点击“批准并加入任务”后，步骤才会进入任务中心。</p>
+ <p class="muted">输入目标后，可让 AI 生成步骤草案。生成内容需要你检查、修改并保存；只有你明确批准后才会加入任务中心。</p>
+ <button id="aiPlanBtn" onclick="generateAIPlan()">✧ AI 自动拆解目标</button> <span id="planAiStatus" class="muted">等待生成</span>
  <label for="planGoal">目标 / 想完成的事情</label><input id="planGoal" maxlength="180" placeholder="例如：规划下个月的个人学习安排">
  <label for="planSteps">执行步骤（每行一项）</label><textarea id="planSteps" maxlength="5000" placeholder="收集现状与资料&#10;确定阶段目标&#10;安排时间并开始执行"></textarea>
  <label for="planRisk">注意事项 / 风险（可选）</label><textarea id="planRisk" maxlength="1000" placeholder="需要确认的事项、依赖条件或风险"></textarea>
@@ -138,7 +140,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p>云端同步：尚未配置</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 1.1 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 1.2 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -188,6 +190,29 @@ function updateOverview(){
  const tasks=readStore(STORE.tasks,[]).filter(t=>(t.createdAt||"").slice(0,10)===today());
  const done=tasks.filter(t=>t.done).length;document.getElementById("todayTotal").textContent=tasks.length;
  document.getElementById("todayDone").textContent=done;document.getElementById("todayRate").textContent=(tasks.length?Math.round(done/tasks.length*100):0)+"%";
+}
+async function generateAIPlan(){
+ const goal=document.getElementById("planGoal").value.trim();
+ if(!goal){alert("请先填写目标，再让 AI 拆解。");return}
+ const button=document.getElementById("aiPlanBtn"),status=document.getElementById("planAiStatus");
+ button.disabled=true;status.textContent="正在请求 AI 生成计划……";
+ const systemPrompt="你是 JARVIS 私人助理的任务规划引擎。只根据用户目标制定安全、现实、可验证的计划。不得声称已执行任何操作。涉及付款、发送消息、删除数据、账户变更或公开发布的步骤必须标注需用户授权。只返回严格 JSON：{\"goal\":string,\"steps\":[string,...],\"risks\":string}。steps 为 3 到 10 条按顺序排列的具体步骤。信息不足时在 risks 中写明假设，不得编造个人事实。";
+ try{
+  const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"system",content:systemPrompt},{role:"user",content:"请为以下目标制定计划：\n"+goal}]})});
+  const data=await response.json();
+  if(!response.ok||!data.success||!data.reply)throw new Error(data.detail||data.error||"AI 服务未返回有效内容");
+  let raw=String(data.reply).trim();
+  if(raw.startsWith("```"))raw=raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
+  const plan=JSON.parse(raw);
+  if(!plan||!Array.isArray(plan.steps)||plan.steps.length<1||plan.steps.length>30)throw new Error("AI 返回的步骤格式不正确，请重试");
+  const steps=plan.steps.map(x=>String(x).trim()).filter(Boolean);
+  if(!steps.length)throw new Error("AI 没有生成可用步骤");
+  document.getElementById("planGoal").value=String(plan.goal||goal).slice(0,180);
+  document.getElementById("planSteps").value=steps.join("\n").slice(0,5000);
+  document.getElementById("planRisk").value=String(plan.risks||"请检查步骤、前置条件和风险后再保存。").slice(0,1000);
+  status.textContent="已生成，请检查并点击“保存计划草案”。";
+ }catch(error){status.textContent="生成失败："+error.message}
+ finally{button.disabled=false}
 }
 function savePlanDraft(){
  const goal=document.getElementById("planGoal").value.trim();
