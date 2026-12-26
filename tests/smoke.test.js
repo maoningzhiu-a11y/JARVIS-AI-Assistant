@@ -526,3 +526,25 @@ test("holographic command HUD exposes live input, AI core, and output nodes",()=
   assert.ok(html.includes('.core-node[data-state="error"]'));
   assert.ok(html.includes('@media(prefers-reduced-motion:reduce){.core-node:before{animation:none!important}}'));
 });
+
+
+test("neural core energy ring follows live processing states and respects reduced motion",()=>{
+  assert.ok(html.includes('class="reactor-energy" aria-hidden="true"'));
+  assert.ok(html.includes('.reactor[data-state="processing"] .reactor-energy'));
+  assert.ok(html.includes('.reactor[data-state="listening"] .reactor-energy'));
+  assert.ok(html.includes('.reactor[data-state="speaking"] .reactor-energy'));
+  assert.ok(html.includes('.reactor[data-state="error"] .reactor-energy'));
+  assert.ok(html.includes('@keyframes energy-spin'));
+  assert.ok(html.includes('@media(prefers-reduced-motion:reduce){.reactor-energy{animation:none!important}}'));
+});
+
+test("core activity trace records only state transitions and safely renders a bounded recent history",()=>{
+  assert.ok(html.includes('id="coreActivityTrace" aria-label="最近核心状态轨迹" aria-live="polite"'));
+  assert.ok(html.includes('const jarvisCoreActivity=[]'));
+  assert.ok(html.includes('function jarvisRecordCoreActivity(state,label)'));
+  assert.ok(html.includes('if(state!==jarvisCoreStateName){jarvisCoreStateName=state;jarvisCoreStateStartedAt=performance.now();jarvisRecordCoreActivity(state,label);}'));
+  assert.ok(html.includes('if(jarvisCoreActivity.length>8)jarvisCoreActivity.shift()'));
+  assert.ok(html.includes('jarvisCoreActivity.slice(-4).forEach'));
+  assert.ok(html.includes('entry.textContent=item.time+" · "+item.label'));
+  assert.ok(html.includes('host.replaceChildren()'));
+});
