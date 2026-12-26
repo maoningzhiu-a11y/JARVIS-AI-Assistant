@@ -488,6 +488,6 @@ test("voice interaction status is announced accessibly and exposes HUD state att
 test("continuous voice announces recovery errors and resets retry backoff after the browser starts recognition",()=>{
   assert.ok(html.includes("recognition.onstart=()=>{jarvisVoiceRetryAttempts=0"));
   assert.ok(html.includes("连续语音遇到问题，将自动尝试恢复"));
-  assert.ok(html.includes("jarvisSetVoiceState("语音识别异常：""));
+  assert.ok(html.includes('语音识别异常：'));
   assert.ok(html.includes("麦克风权限未允许，连续语音已停止。"));
 });
