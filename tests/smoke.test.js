@@ -625,3 +625,10 @@ test("Question-mark shortcut toggles HUD help outside editable controls without 
   assert.ok(html.includes('event.preventDefault();\n    jarvisToggleShortcutHelp();\n    return;'));
   assert.ok(html.includes('<kbd>?</kbd> 打开/关闭快捷键说明'));
 });
+
+
+test("HUD shortcut help remains usable on short mobile viewports and has visible keyboard focus",()=>{
+  assert.ok(html.includes('max-height:min(70vh,420px);max-height:min(70dvh,420px);overflow-y:auto;overscroll-behavior:contain'));
+  assert.ok(html.includes('.hud-shortcut-help button:focus-visible,.hud-layer-toggle:focus-visible,.hud-immersive-toggle:focus-visible{outline:2px solid #8deaff'));
+  assert.ok(html.includes('.hud-shortcut-help button{min-height:38px}'));
+});
