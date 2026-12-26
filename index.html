@@ -52,7 +52,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.5</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.6</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -104,6 +104,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <button onclick="addTask()">创建任务</button>
  <div class="row" style="margin-top:12px"><select id="taskFilter" aria-label="任务筛选" onchange="renderTasks()"><option value="all">全部任务</option><option value="open">未完成</option><option value="done">已完成</option></select><span class="pill" id="taskCount">0 项</span></div>
  <div class="grid" id="taskMetrics" aria-live="polite"></div>
+ <h3>贾维斯任务建议</h3><div id="taskAdvisor" class="card" aria-live="polite">正在分析任务……</div>
  <h3>任务依赖关系</h3><div id="dependencyMap" class="muted">暂无依赖关系。</div>
  <h3>任务列表</h3><div id="taskList"></div>
 </section>
@@ -147,7 +148,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 1.5 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 1.6 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -200,6 +201,25 @@ function setTaskProgress(id){
  if(saveTasksWithPlanSync(a)){renderTasks();updateOverview()}
 }
 function deleteTask(id){if(!confirm("确定删除这项任务？关联任务的前置条件也将解除。"))return;const a=readStore(STORE.tasks,[]).filter(x=>x.id!==id);a.forEach(x=>{if(x.dependsOn===id)x.dependsOn=null});writeStore(STORE.tasks,a);renderTasks();updateOverview()}
+
+function renderTaskAdvisor(tasks){
+ const host=document.getElementById("taskAdvisor");if(!host)return;host.replaceChildren();
+ const open=tasks.filter(t=>!t.done),todayDate=today();
+ const overdue=open.filter(t=>t.due&&t.due<todayDate);
+ const dueSoon=open.filter(t=>t.due&&t.due>=todayDate&&t.due<=new Date(Date.now()+3*86400000).toISOString().slice(0,10));
+ const blocked=open.filter(t=>{if(!t.dependsOn)return false;const d=tasks.find(x=>x.id===t.dependsOn);return d&&!d.done});
+ const heading=document.createElement("b");heading.textContent="本地任务分析 · 不调用外部 AI";host.append(heading);
+ const summary=document.createElement("p");summary.className="muted";summary.textContent="待办 "+open.length+" 项 · 逾期 "+overdue.length+" 项 · 3天内到期 "+dueSoon.length+" 项 · 等待前置任务 "+blocked.length+" 项";host.append(summary);
+ const ranked=open.slice().sort((a,b)=>{
+  const score=t=>((t.due&&t.due<todayDate)?100:0)+(t.priority==="high"?30:t.priority==="medium"?15:0)+(t.due&&t.due<=new Date(Date.now()+3*86400000).toISOString().slice(0,10)?20:0)+(Number(t.progress)||0)/10);
+  return score(b)-score(a);
+ });
+ const next=ranked.find(t=>!blocked.includes(t));
+ const recommendation=document.createElement("p");recommendation.textContent=next?"建议优先处理："+next.title+"（"+(next.due&&next.due<todayDate?"已逾期":next.priority==="high"?"高优先级":next.due?"有截止日期":"按优先级排序")+"）。":"目前没有可立即推进的未完成任务。";host.append(recommendation);
+ if(overdue.length){const p=document.createElement("p");p.className="muted";p.textContent="需要检查的逾期任务："+overdue.slice(0,3).map(t=>t.title).join("、")+(overdue.length>3?" 等":"");host.append(p)}
+ if(blocked.length){const p=document.createElement("p");p.className="muted";p.textContent="先完成前置任务，再推进："+blocked.slice(0,3).map(t=>t.title).join("、");host.append(p)}
+}
+
 function renderTasks(){
  const filter=document.getElementById("taskFilter").value;const all=readStore(STORE.tasks,[]);
  const dependencySelect=document.getElementById("taskDependency");const previousDependency=dependencySelect.value;dependencySelect.replaceChildren();const noDependency=document.createElement("option");noDependency.value="";noDependency.textContent="无前置任务";dependencySelect.append(noDependency);all.filter(t=>!t.done).forEach(t=>{const option=document.createElement("option");option.value=t.id;option.textContent=t.title;dependencySelect.append(option)});if(all.some(t=>t.id===previousDependency&&!t.done))dependencySelect.value=previousDependency;
@@ -207,7 +227,7 @@ function renderTasks(){
  document.getElementById("taskCount").textContent=list.length+" 项";
  const total=all.length,doneCount=all.filter(x=>x.done).length,overdueCount=all.filter(x=>!x.done&&x.due&&x.due<today()).length,avg=total?Math.round(all.reduce((sum,x)=>sum+(x.done?100:Math.max(0,Math.min(100,Number(x.progress)||0))),0)/total):0;
  const metrics=document.getElementById("taskMetrics");metrics.replaceChildren();[[total,"全部任务"],[doneCount,"已完成"],[overdueCount,"已逾期"],[avg+"%","平均进度"]].forEach(([value,label])=>{const card=document.createElement("div");card.className="card";const number=document.createElement("div");number.className="metric";number.textContent=value;const caption=document.createElement("div");caption.className="muted";caption.textContent=label;card.append(number,caption);metrics.append(card)});
- renderDependencyMap(all);
+ renderDependencyMap(all);renderTaskAdvisor(all);
  const host=document.getElementById("taskList");host.replaceChildren();
  if(!list.length){host.textContent="暂无符合条件的任务。";return}
  list.forEach(t=>{
@@ -274,6 +294,18 @@ function savePlanDraft(){
   renderPlans();
  }
 }
+
+function restorePlanStep(planId,stepId){
+ const plans=readStore(STORE.plans,[]),p=plans.find(x=>x.id===planId);if(!p||p.status!=="approved")return;
+ const step=(p.steps||[]).find(x=>x.id===stepId);if(!step)return;
+ const tasks=readStore(STORE.tasks,[]);
+ if(tasks.some(t=>t.planId===planId&&t.planStepId===stepId)){alert("该步骤已有任务关联。");renderPlans();return}
+ if(!confirm("将为计划步骤重新创建一个未完成任务："+step.title+"。是否继续？"))return;
+ tasks.unshift({id:uid(),title:step.title,note:"重新关联自计划："+p.goal,due:"",priority:"medium",dependsOn:null,progress:0,createdAt:new Date().toISOString(),done:false,completedAt:null,planId:p.id,planStepId:step.id});
+ step.done=false;
+ if(writeStore(STORE.tasks,tasks)&&writeStore(STORE.plans,plans)){renderPlans();renderTasks();updateOverview();alert("已重新加入任务中心。")}
+}
+
 function renderPlans(){
  const host=document.getElementById("planList");host.replaceChildren();
  const plans=readStore("jarvis_plans_v1",[]);
@@ -283,7 +315,12 @@ function renderPlans(){
   const heading=document.createElement("div");heading.style.fontWeight="bold";heading.style.color="var(--cyan)";heading.textContent=p.goal;
   const status=document.createElement("p");status.className="muted";status.textContent=(p.status==="approved"?"已批准并加入任务":p.status==="cancelled"?"已取消":"待你审核 · 尚未执行");
   const list=document.createElement("ol");list.style.paddingLeft="22px";
-  (p.steps||[]).forEach(st=>{const li=document.createElement("li");const linked=readStore(STORE.tasks,[]).find(t=>t.planId===p.id&&t.planStepId===st.id);li.textContent=st.title+" · "+(linked?(linked.done?"已完成":"任务进度 "+(Number(linked.progress)||0)+"%"):(st.done?"已完成":"尚未关联任务"));li.style.margin="6px 0";list.append(li)});
+  (p.steps||[]).forEach(st=>{
+   const li=document.createElement("li"),linked=readStore(STORE.tasks,[]).find(t=>t.planId===p.id&&t.planStepId===st.id);
+   li.style.margin="6px 0";li.textContent=st.title+" · "+(linked?(linked.done?"已完成":"任务进度 "+(Number(linked.progress)||0)+"%"):"任务已删除或未关联");
+   if(!linked&&p.status==="approved"){const restore=document.createElement("button");restore.className="secondary";restore.textContent="重新加入任务";restore.style.marginLeft="8px";restore.onclick=()=>restorePlanStep(p.id,st.id);li.append(restore)}
+   list.append(li);
+  });
   card.append(heading,status,list);
   if(p.risk){const risk=document.createElement("p");risk.className="muted";risk.textContent="注意事项："+p.risk;card.append(risk)}
   const actions=document.createElement("div");actions.className="row";
