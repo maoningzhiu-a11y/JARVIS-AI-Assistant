@@ -867,7 +867,14 @@ function jarvisSetVoiceState(input,output) {
   const inputNode=document.getElementById("voiceInputState");
   const outputNode=document.getElementById("voiceOutputState");
   if(input){jarvisText("voiceInputState",input);if(inputNode){const value=input.toLowerCase();inputNode.dataset.voiceState=/失败|超时|不支持|无法|未听清/.test(input)?"error":/聆听|识别：/.test(input)?"listening":/发送|恢复中/.test(input)?"processing":/完成|停止|待命|未启用/.test(input)?"idle":"ready";}}
-  if(output){jarvisText("voiceOutputState",output);if(outputNode){outputNode.dataset.voiceState=/失败/.test(output)?"error":/播报|准备/.test(output)?"speaking":"idle";}}
+  if(output){jarvisText("voiceOutputState",output);if(outputNode){outputNode.dataset.voiceState=/失败/.test(output)?"error":/正在播报|准备播报/.test(output)?"speaking":/等待贾维斯回复/.test(output)?"processing":"idle";}}
+  const inputState=inputNode?.dataset.voiceState||"idle";
+  const outputState=outputNode?.dataset.voiceState||"idle";
+  const coreState=inputState==="error"||outputState==="error"?"error":inputState==="listening"?"listening":outputState==="speaking"?"speaking":inputState==="processing"||outputState==="processing"?"processing":"idle";
+  const labels={error:"Voice error",listening:"Listening",speaking:"Speaking",processing:"Processing",idle:"Standby"};
+  const core=document.getElementById("neuralReactor");
+  if(core&&["listening","speaking","processing","error"].includes(core.dataset.state)||coreState!=="idle")jarvisSetCoreState(coreState,labels[coreState]);
+  else if(core&&core.dataset.state==="idle")jarvisSetCoreState("idle",labels.idle);
 }
 function jarvisUpdateSpeechButton() {
   const button=document.getElementById("speechToggle");
