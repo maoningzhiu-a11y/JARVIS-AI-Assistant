@@ -73,6 +73,17 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
 #voiceOutputState[data-voice-state="speaking"]{color:var(--cyan);text-shadow:0 0 12px #36cfff;animation:voice-glow .8s ease-in-out infinite}
 @keyframes voice-glow{50%{opacity:.62;text-shadow:0 0 20px currentColor}}
 @media(prefers-reduced-motion:reduce){#voiceInputState,#voiceOutputState{animation:none!important}}
+
+.core-node{position:absolute;z-index:2;display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #3b83a755;border-radius:20px;background:#061a2ddd;color:#85a9c0;font-size:9px;letter-spacing:.8px;box-shadow:0 0 14px #159bdf18;backdrop-filter:blur(6px);transition:border-color .25s,color .25s,box-shadow .25s}
+.core-node:before{content:"";width:6px;height:6px;border-radius:50%;background:#66859a;box-shadow:0 0 5px currentColor}
+.core-node[data-state="active"]{color:#aaf5ff;border-color:#48dcff;box-shadow:0 0 18px #20cfff55}
+.core-node[data-state="active"]:before{background:#54eaff;box-shadow:0 0 10px #54eaff;animation:node-pulse 1.2s ease-in-out infinite}
+.core-node[data-state="warning"]{color:#ffc979;border-color:#d99542}
+.core-node[data-state="error"]{color:#ff9aa8;border-color:#ff657c}
+.node-input{left:12px;top:22%}.node-core{right:12px;top:22%}.node-output{left:50%;bottom:12px;transform:translateX(-50%)}
+@keyframes node-pulse{50%{opacity:.35;transform:scale(.75)}}
+@media(max-width:600px){.core-node{font-size:8px;padding:5px 7px}.node-input{left:7px}.node-core{right:7px}}
+@media(prefers-reduced-motion:reduce){.core-node:before{animation:none!important}}
 </style>
 </head>
 <body>
@@ -89,7 +100,7 @@ footer{text-align:center;color:#547891;font-size:10px;letter-spacing:2px;padding
       <div class="hero-actions"><button onclick="greet()">⌁ 呼叫贾维斯</button><button onclick="document.getElementById('question').focus()">开始对话 ↗</button></div>
       <p id="status">系统核心已启动 · 等待你的指令</p>
     </div>
-    <div class="core-panel"><div class="core-hud" aria-hidden="true"><span class="hud-orbit orbit-a"></span><span class="hud-orbit orbit-b"></span><span class="hud-orbit orbit-c"></span><i class="hud-particle particle-a"></i><i class="hud-particle particle-b"></i><i class="hud-particle particle-c"></i></div><div class="reactor" id="neuralReactor" data-state="idle" aria-label="JARVIS 核心待命"><div class="reactor-core">J</div></div><div class="core-label" id="coreStateLabel">JARVIS NEURAL CORE · STANDBY</div></div>
+    <div class="core-panel"><div class="core-hud" aria-hidden="true"><span class="hud-orbit orbit-a"></span><span class="hud-orbit orbit-b"></span><span class="hud-orbit orbit-c"></span><i class="hud-particle particle-a"></i><i class="hud-particle particle-b"></i><i class="hud-particle particle-c"></i></div><div class="core-node node-input" id="hudVoiceInput" data-state="idle">VOICE INPUT · STANDBY</div><div class="core-node node-core" id="hudAiCore" data-state="idle">AI CORE · STANDBY</div><div class="core-node node-output" id="hudVoiceOutput" data-state="idle">VOICE OUTPUT · OFF</div><div class="reactor" id="neuralReactor" data-state="idle" aria-label="JARVIS 核心待命"><div class="reactor-core">J</div></div><div class="core-label" id="coreStateLabel">JARVIS NEURAL CORE · STANDBY</div></div>
   </section>
   <section class="metrics">
     <div class="metric"><small>AI CORE</small><strong id="aiStatus">待验证</strong></div>
@@ -835,6 +846,7 @@ function jarvisUpdateClock() {
     clock.textContent=new Intl.DateTimeFormat("zh-CN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(now);
   }
   jarvisUpdateRuntimeStatus();
+  jarvisUpdateHudNodes();
 }
 jarvisUpdateClock();
 setInterval(jarvisUpdateClock,1000);
@@ -863,6 +875,18 @@ function jarvisSetCoreState(state,label) {
   jarvisText("neuralCoreStatus",label);
   jarvisUpdateRuntimeStatus();
 }
+function jarvisUpdateHudNodes(){
+  const input=document.getElementById("voiceInputState")?.dataset.voiceState||"idle";
+  const output=document.getElementById("voiceOutputState")?.dataset.voiceState||"idle";
+  const core=document.getElementById("neuralReactor")?.dataset.state||"idle";
+  const set=(id,state,label)=>{const node=document.getElementById(id);if(node){node.dataset.state=state;node.textContent=label;}};
+  const inputLabels={error:"VOICE INPUT · ERROR",listening:"VOICE INPUT · LISTENING",processing:"VOICE INPUT · PROCESSING",idle:"VOICE INPUT · STANDBY",ready:"VOICE INPUT · READY"};
+  const outputLabels={error:"VOICE OUTPUT · ERROR",speaking:"VOICE OUTPUT · SPEAKING",processing:"VOICE OUTPUT · PROCESSING",idle:"VOICE OUTPUT · IDLE"};
+  const coreLabels={error:"AI CORE · ALERT",listening:"AI CORE · LISTENING",speaking:"AI CORE · SPEAKING",processing:"AI CORE · PROCESSING",idle:"AI CORE · STANDBY"};
+  set("hudVoiceInput",input==="error"?"error":input==="listening"?"active":input==="processing"?"warning":"idle",inputLabels[input]||inputLabels.idle);
+  set("hudVoiceOutput",output==="error"?"error":output==="speaking"?"active":output==="processing"?"warning":"idle",outputLabels[output]||outputLabels.idle);
+  set("hudAiCore",core==="error"?"error":["listening","speaking"].includes(core)?"active":core==="processing"?"warning":"idle",coreLabels[core]||coreLabels.idle);
+}
 function jarvisSetVoiceState(input,output) {
   const inputNode=document.getElementById("voiceInputState");
   const outputNode=document.getElementById("voiceOutputState");
@@ -875,6 +899,7 @@ function jarvisSetVoiceState(input,output) {
   const core=document.getElementById("neuralReactor");
   if(core&&["listening","speaking","processing","error"].includes(core.dataset.state)||coreState!=="idle")jarvisSetCoreState(coreState,labels[coreState]);
   else if(core&&core.dataset.state==="idle")jarvisSetCoreState("idle",labels.idle);
+  jarvisUpdateHudNodes();
 }
 function jarvisUpdateSpeechButton() {
   const button=document.getElementById("speechToggle");
