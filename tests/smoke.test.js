@@ -588,3 +588,17 @@ test("F shortcut toggles immersive HUD only outside editable controls and ignore
   assert.ok(html.includes('event.preventDefault();\n    jarvisToggleImmersiveHud();'));
   assert.ok(html.includes('event.key.toLowerCase()==="k"'));
 });
+
+
+test("HUD shortcut help panel is accessible, toggleable and documents supported keyboard controls",()=>{
+  assert.ok(html.includes('id="hudShortcutHelpToggle" type="button" aria-expanded="false" aria-controls="hudShortcutHelp"'));
+  assert.ok(html.includes('id="hudShortcutHelp" class="hud-shortcut-help" hidden role="region" aria-label="HUD 键盘快捷键"'));
+  assert.ok(html.includes('function jarvisToggleShortcutHelp(force)'));
+  assert.ok(html.includes('panel.hidden=!show'));
+  assert.ok(html.includes('button.setAttribute("aria-expanded",String(show))'));
+  assert.ok(html.includes('<kbd>F</kbd> 切换沉浸模式'));
+  assert.ok(html.includes('<kbd>Esc</kbd> 退出沉浸模式'));
+  assert.ok(html.includes('<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> 聚焦聊天输入框'));
+  assert.ok(html.includes('onclick="jarvisToggleShortcutHelp(false)"'));
+  assert.ok(html.includes('.hud-shortcut-help[hidden]{display:none}'));
+});
