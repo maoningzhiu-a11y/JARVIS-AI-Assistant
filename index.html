@@ -892,7 +892,17 @@ function jarvisSetCoreState(state,label) {
   jarvisUpdateRuntimeStatus();
   jarvisUpdateHudNodes();
 }
-let jarvisImmersivePreviousFocus=null;\nfunction jarvisToggleImmersiveHud(force){\n  const panel=document.getElementById("corePanel");\n  const button=document.getElementById("hudImmersiveToggle");\n  if(!panel||!button)return;\n  const enter=typeof force==="boolean"?force:!panel.classList.contains("hud-immersive");\n  if(enter){if(panel.classList.contains("hud-immersive"))return;jarvisImmersivePreviousFocus=document.activeElement;panel.classList.add("hud-immersive");document.body.classList.add("hud-immersive-open");button.setAttribute("aria-pressed","true");button.textContent="✕ 退出沉浸模式";button.focus();}\n  else{if(!panel.classList.contains("hud-immersive"))return;panel.classList.remove("hud-immersive");document.body.classList.remove("hud-immersive-open");button.setAttribute("aria-pressed","false");button.textContent="⛶ 沉浸模式";if(jarvisImmersivePreviousFocus&&typeof jarvisImmersivePreviousFocus.focus==="function")jarvisImmersivePreviousFocus.focus();else button.focus();jarvisImmersivePreviousFocus=null;}\n}\ndocument.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.getElementById("corePanel")?.classList.contains("hud-immersive")){event.preventDefault();jarvisToggleImmersiveHud(false);}});\nfunction jarvisUpdateHudNodes(){
+let jarvisImmersivePreviousFocus=null;
+function jarvisToggleImmersiveHud(force){
+  const panel=document.getElementById("corePanel");
+  const button=document.getElementById("hudImmersiveToggle");
+  if(!panel||!button)return;
+  const enter=typeof force==="boolean"?force:!panel.classList.contains("hud-immersive");
+  if(enter){if(panel.classList.contains("hud-immersive"))return;jarvisImmersivePreviousFocus=document.activeElement;panel.classList.add("hud-immersive");document.body.classList.add("hud-immersive-open");button.setAttribute("aria-pressed","true");button.textContent="✕ 退出沉浸模式";button.focus();}
+  else{if(!panel.classList.contains("hud-immersive"))return;panel.classList.remove("hud-immersive");document.body.classList.remove("hud-immersive-open");button.setAttribute("aria-pressed","false");button.textContent="⛶ 沉浸模式";if(jarvisImmersivePreviousFocus&&typeof jarvisImmersivePreviousFocus.focus==="function")jarvisImmersivePreviousFocus.focus();else button.focus();jarvisImmersivePreviousFocus=null;}
+}
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.getElementById("corePanel")?.classList.contains("hud-immersive")){event.preventDefault();jarvisToggleImmersiveHud(false);}});
+function jarvisUpdateHudNodes(){
   const input=document.getElementById("voiceInputState")?.dataset.voiceState||"idle";
   const output=document.getElementById("voiceOutputState")?.dataset.voiceState||"idle";
   const core=document.getElementById("neuralReactor")?.dataset.state||"idle";
