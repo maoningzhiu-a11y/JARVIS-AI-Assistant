@@ -52,7 +52,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.4</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.5</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -140,13 +140,18 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p>任务 / 日报 / 记忆：本机浏览器存储</p>
  <p>电脑控制：未连接（不会擅自执行电脑操作）</p>
  <p>云端同步：尚未配置</p>
+ <h3>本地数据安全</h3>
+ <p class="muted">备份包含任务、日报、个人记忆和计划。文件只保存在你选择的位置；恢复前会要求确认覆盖当前浏览器数据。</p>
+ <div class="row"><button onclick="exportBackup()">导出完整备份</button><button class="secondary" onclick="document.getElementById('backupFile').click()">从备份恢复</button></div>
+ <input id="backupFile" type="file" accept="application/json,.json" class="hidden" onchange="importBackupFile(event)">
+ <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 1.4 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 1.5 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
-const STORE = {tasks:"jarvis_tasks_v1",reports:"jarvis_reports_v1",memories:"jarvis_memories_v1"};
+const STORE = {tasks:"jarvis_tasks_v1",reports:"jarvis_reports_v1",memories:"jarvis_memories_v1",plans:"jarvis_plans_v1"};
 let jarvisMessages = [];
 let jarvisSending = false;
 let latestReportText = "";
@@ -168,7 +173,14 @@ function addTask(){
  document.getElementById("taskTitle").value="";document.getElementById("taskNote").value="";document.getElementById("taskDue").value="";document.getElementById("taskPriority").value="medium";document.getElementById("taskDependency").value="";
  renderTasks();updateOverview();
 }
-function toggleTask(id){const a=readStore(STORE.tasks,[]);const t=a.find(x=>x.id===id);if(!t)return;if(!t.done&&t.dependsOn){const dependency=a.find(x=>x.id===t.dependsOn);if(dependency&&!dependency.done){alert("该任务尚不能完成：请先完成前置任务「"+dependency.title+"」。");renderTasks();return}}t.done=!t.done;t.progress=t.done?100:0;t.completedAt=t.done?new Date().toISOString():null;writeStore(STORE.tasks,a);renderTasks();updateOverview()}
+function saveTasksWithPlanSync(tasks){
+ const oldTasks=localStorage.getItem(STORE.tasks),plans=readStore(STORE.plans,[]);
+ plans.forEach(p=>(p.steps||[]).forEach(step=>{const linked=tasks.find(t=>t.planId===p.id&&t.planStepId===step.id);if(linked)step.done=!!linked.done}));
+ if(!writeStore(STORE.tasks,tasks))return false;
+ if(!writeStore(STORE.plans,plans)){try{if(oldTasks===null)localStorage.removeItem(STORE.tasks);else localStorage.setItem(STORE.tasks,oldTasks)}catch(e){}return false}
+ return true;
+}
+function toggleTask(id){const a=readStore(STORE.tasks,[]);const t=a.find(x=>x.id===id);if(!t)return;if(!t.done&&t.dependsOn){const dependency=a.find(x=>x.id===t.dependsOn);if(dependency&&!dependency.done){alert("该任务尚不能完成：请先完成前置任务「"+dependency.title+"」。");renderTasks();return}}t.done=!t.done;t.progress=t.done?100:0;t.completedAt=t.done?new Date().toISOString():null;if(saveTasksWithPlanSync(a)){renderTasks();updateOverview()}}
 function editTask(id){
  const a=readStore(STORE.tasks,[]),t=a.find(x=>x.id===id);if(!t)return;
  const title=prompt("修改任务名称：",t.title);if(title===null)return;if(!title.trim()){alert("任务名称不能为空。");return}
@@ -185,7 +197,7 @@ function setTaskProgress(id){
  const progress=Number(raw);
  if(progress===100&&t.dependsOn){const dep=a.find(x=>x.id===t.dependsOn);if(dep&&!dep.done){alert("请先完成前置任务："+dep.title);return}}
  t.progress=progress;t.done=progress===100;t.completedAt=t.done?(t.completedAt||new Date().toISOString()):null;
- if(writeStore(STORE.tasks,a)){renderTasks();updateOverview()}
+ if(saveTasksWithPlanSync(a)){renderTasks();updateOverview()}
 }
 function deleteTask(id){if(!confirm("确定删除这项任务？关联任务的前置条件也将解除。"))return;const a=readStore(STORE.tasks,[]).filter(x=>x.id!==id);a.forEach(x=>{if(x.dependsOn===id)x.dependsOn=null});writeStore(STORE.tasks,a);renderTasks();updateOverview()}
 function renderTasks(){
@@ -271,7 +283,7 @@ function renderPlans(){
   const heading=document.createElement("div");heading.style.fontWeight="bold";heading.style.color="var(--cyan)";heading.textContent=p.goal;
   const status=document.createElement("p");status.className="muted";status.textContent=(p.status==="approved"?"已批准并加入任务":p.status==="cancelled"?"已取消":"待你审核 · 尚未执行");
   const list=document.createElement("ol");list.style.paddingLeft="22px";
-  (p.steps||[]).forEach(st=>{const li=document.createElement("li");li.textContent=st.title;li.style.margin="6px 0";list.append(li)});
+  (p.steps||[]).forEach(st=>{const li=document.createElement("li");const linked=readStore(STORE.tasks,[]).find(t=>t.planId===p.id&&t.planStepId===st.id);li.textContent=st.title+" · "+(linked?(linked.done?"已完成":"任务进度 "+(Number(linked.progress)||0)+"%"):(st.done?"已完成":"尚未关联任务"));li.style.margin="6px 0";list.append(li)});
   card.append(heading,status,list);
   if(p.risk){const risk=document.createElement("p");risk.className="muted";risk.textContent="注意事项："+p.risk;card.append(risk)}
   const actions=document.createElement("div");actions.className="row";
@@ -288,7 +300,7 @@ function approvePlan(id){
  if(!p||p.status!=="pending")return;
  if(!confirm("批准后将把该计划的所有步骤加入任务中心。是否继续？"))return;
  const tasks=readStore(STORE.tasks,[]);
- (p.steps||[]).forEach((step,index)=>tasks.unshift({id:uid(),title:step.title,note:"来自计划："+p.goal+"（步骤 "+(index+1)+"）",due:"",createdAt:new Date().toISOString(),done:false,completedAt:null,planId:p.id}));
+ (p.steps||[]).forEach((step,index)=>tasks.unshift({id:uid(),title:step.title,note:"来自计划："+p.goal+"（步骤 "+(index+1)+"）",due:"",createdAt:new Date().toISOString(),done:false,completedAt:null,planId:p.id,planStepId:step.id}));
  p.status="approved";p.approvedAt=new Date().toISOString();
  if(writeStore(STORE.tasks,tasks)&&writeStore("jarvis_plans_v1",plans)){renderPlans();updateOverview();alert("计划已批准，步骤已加入任务中心。")}
 }
@@ -314,6 +326,40 @@ function generateReport(){
  document.getElementById("reportPreview").textContent=latestReportText;
 }
 async function copyReport(){generateReport();try{await navigator.clipboard.writeText(latestReportText);alert("日报已复制。")}catch(e){alert("当前浏览器不允许自动复制，请长按日报内容手动复制。")}}
+
+function exportBackup(){
+ const payload={format:"JARVIS_LOCAL_BACKUP",version:1,exportedAt:new Date().toISOString(),data:{tasks:readStore(STORE.tasks,[]),reports:readStore(STORE.reports,{}),memories:readStore(STORE.memories,[]),plans:readStore(STORE.plans,[])}};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="jarvis-backup-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ document.getElementById("backupStatus").textContent="已生成备份文件："+payload.exportedAt+"。请妥善保存文件。";
+}
+function validateBackup(x){
+ if(!x||x.format!=="JARVIS_LOCAL_BACKUP"||x.version!==1||!x.data)return "备份格式或版本不受支持。";
+ const d=x.data;
+ if(!Array.isArray(d.tasks)||!Array.isArray(d.memories)||!Array.isArray(d.plans)||!d.reports||typeof d.reports!=="object"||Array.isArray(d.reports))return "备份数据结构不完整。";
+ if(!d.tasks.every(t=>t&&typeof t.id==="string"&&typeof t.title==="string")||!d.memories.every(m=>m&&typeof m.id==="string"&&typeof m.title==="string"&&typeof m.content==="string")||!d.plans.every(p=>p&&typeof p.id==="string"&&typeof p.goal==="string"&&Array.isArray(p.steps)))return "备份中存在无效记录。";
+ if(!d.plans.every(p=>p.steps.every(st=>st&&typeof st.id==="string"&&typeof st.title==="string")))return "计划步骤数据无效。";
+ return "";
+}
+function importBackupFile(event){
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ const status=document.getElementById("backupStatus");if(file.size>10*1024*1024){status.textContent="恢复失败：备份文件不能超过10MB。";event.target.value="";return}
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const backup=JSON.parse(String(reader.result||"")),error=validateBackup(backup);if(error)throw new Error(error);
+   if(!confirm("即将用备份中的任务、日报、记忆和计划覆盖当前浏览器数据。建议先导出当前数据。确认恢复吗？")){status.textContent="已取消恢复，当前数据未更改。";return}
+   const keys=[STORE.tasks,STORE.reports,STORE.memories,STORE.plans],old=keys.map(k=>localStorage.getItem(k)),values=[backup.data.tasks,backup.data.reports,backup.data.memories,backup.data.plans];
+   try{keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(values[i])))}catch(writeError){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i])}catch(e){}});throw new Error("写入失败，已尝试恢复原数据。请检查浏览器存储空间。")}
+   renderTasks();renderPlans();renderMemories();updateOverview();generateReport();
+   status.textContent="恢复成功。备份导出时间："+(backup.exportedAt||"未知")+"。";
+  }catch(err){status.textContent="恢复失败："+err.message}
+  finally{event.target.value=""}
+ };
+ reader.onerror=()=>{status.textContent="无法读取所选文件。";event.target.value=""};
+ reader.readAsText(file);
+}
+
 function addMemory(){
  const title=document.getElementById("memoryTitle").value.trim(),content=document.getElementById("memoryContent").value.trim();
  if(!title||!content){alert("请填写标题和内容。");return}
