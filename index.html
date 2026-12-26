@@ -917,6 +917,13 @@ function jarvisToggleShortcutHelp(force){
   button.setAttribute("aria-expanded",String(show));
   if(show)button.focus();
 }
+document.addEventListener("pointerdown",event=>{
+  const panel=document.getElementById("hudShortcutHelp");
+  const button=document.getElementById("hudShortcutHelpToggle");
+  if(!panel||panel.hidden||!(event.target instanceof Node))return;
+  if(panel.contains(event.target)||button?.contains(event.target))return;
+  jarvisToggleShortcutHelp(false);
+});
 let jarvisImmersivePreviousFocus=null;
 function jarvisToggleImmersiveHud(force){
   const panel=document.getElementById("corePanel");
