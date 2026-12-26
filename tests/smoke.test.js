@@ -474,3 +474,20 @@ test("continuous voice retries use capped exponential backoff and reset after a 
   assert.ok(html.includes("jarvisContinuousPending=true;jarvisVoiceRetryAttempts=0"));
   assert.ok(html.includes("jarvisVoiceRetryAttempts=0;clearTimeout(jarvisVoiceRestartTimer)"));
 });
+
+
+test("voice interaction status is announced accessibly and exposes HUD state attributes",()=>{
+  assert.ok(html.includes('id="voiceInputState" aria-live="polite" aria-atomic="true"'));
+  assert.ok(html.includes('id="voiceOutputState" aria-live="polite" aria-atomic="true"'));
+  assert.ok(html.includes('inputNode.dataset.voiceState='));
+  assert.ok(html.includes('outputNode.dataset.voiceState='));
+  assert.ok(html.includes('/失败|超时|不支持|无法/'));
+  assert.ok(html.includes('/聆听|识别：/'));
+});
+
+test("continuous voice announces recovery errors and resets retry backoff after the browser starts recognition",()=>{
+  assert.ok(html.includes("recognition.onstart=()=>{jarvisVoiceRetryAttempts=0"));
+  assert.ok(html.includes("连续语音遇到问题，将自动尝试恢复"));
+  assert.ok(html.includes("jarvisSetVoiceState("语音识别异常：""));
+  assert.ok(html.includes("麦克风权限未允许，连续语音已停止。"));
+});
