@@ -518,6 +518,13 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <button class="secondary" type="button" onclick="runStartupHealthCheck()">运行系统自检</button>
   <div id="startupHealthSummary" class="card muted" aria-live="polite">尚未执行系统自检。</div>
   <div id="startupHealthDetails" class="card muted" aria-live="polite"></div>
+  <h3>数据安全迁移准备中心 · JARVIS 9.1</h3>
+  <p class="muted">选择一份已导出的 JARVIS 备份文件，先检查格式、SHA-256、记录 ID 和跨记录关联。支持普通 JSON 与现有 AES-GCM 加密备份。仅在本机浏览器内读取；不上传、不恢复、不改写数据。</p>
+  <input id="migrationBackupFile91" type="file" accept=".json,application/json" aria-label="选择 JARVIS 备份文件">
+  <button class="secondary" type="button" onclick="reviewMigrationBackup91()">检查备份文件</button>
+  <div id="migrationBackup91Summary" class="card muted" aria-live="polite">尚未选择或检查备份文件。</div>
+  <div id="migrationBackup91Details" class="card muted" aria-live="polite"></div>
+  <div class="card muted"><strong>迁移门槛：</strong>本工具只生成当前页面的检查结果，不保存“已验证”凭证。正式加密迁移仍需独立恢复密钥设计、离线恢复演练、设备丢失方案、数据迁移回滚演练及用户明确批准。</div>
   <h3>备份安全测试台 · 7.7（仅虚拟数据）</h3>
   <p class="muted">使用内存中的虚拟备份样本，测试 JSON 损坏识别、结构校验、SHA-256 篡改检测、AES-GCM 错误密钥拒绝和模拟回滚。不会读取真实备份文件，不访问 localStorage，不恢复或修改任何业务数据。</p>
   <button class="secondary" type="button" onclick="runBackupSafetyLab()">运行 7.7 安全测试</button>
@@ -3124,6 +3131,53 @@ async function runLaunchReadinessAudit90(){
   const tag=row.status==="通过"?"✓":row.status==="关注"?"⚠":"○";
   p.textContent=tag+" ["+row.status+"] "+row.label+"： "+row.detail;details.append(p);
  });
+}
+
+
+async function reviewMigrationBackup91(){
+ const input=document.getElementById("migrationBackupFile91"),summary=document.getElementById("migrationBackup91Summary"),details=document.getElementById("migrationBackup91Details");
+ if(!input||!summary||!details)return;
+ details.replaceChildren();
+ const file=input.files&&input.files[0];
+ if(!file){summary.textContent="请先选择一份备份 JSON 文件。";return}
+ if(file.size>10*1024*1024){summary.textContent="文件超过 10 MB 限制，未读取。";return}
+ summary.textContent="正在本机读取并检查备份文件……";
+ try{
+  const raw=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("文件读取失败"));reader.readAsText(file);
+  });
+  let backup=JSON.parse(raw),encrypted=backup&&backup.format==="JARVIS_ENCRYPTED_BACKUP";
+  if(encrypted)backup=await decryptEncryptedBackup(backup);
+  const schemaError=validateBackup(backup);
+  if(schemaError)throw new Error(schemaError);
+  const integrity=await verifyBackupIntegrity(backup);
+  const checks=compareBackupDataset(backup.data);
+  const counts=[
+   ["任务",backup.data.tasks.length],
+   ["日报",Object.keys(backup.data.reports||{}).length],
+   ["个人记忆",backup.data.memories.length],
+   ["计划",backup.data.plans.length]
+  ];
+  const failed=checks.filter(x=>!x.ok);
+  const lines=[
+   "文件名："+file.name,
+   "文件大小："+(file.size/1024).toFixed(1)+" KB",
+   "备份格式："+(encrypted?"AES-256-GCM 加密备份（已在本机解密认证）":"JARVIS 普通 JSON 备份"),
+   "导出时间："+(backup.exportedAt||"未知"),
+   "SHA-256："+(integrity.verified?"校验通过":integrity.legacy?"旧版/未附校验，无法证明文件完整性":"未验证"),
+   "记录数量："+counts.map(x=>x[0]+" "+x[1]).join("；"),
+   "关联与 ID 检查："+checks.length+" 项，其中需关注 "+failed.length+" 项"
+  ];
+  lines.forEach(line=>{const p=document.createElement("p");p.className="muted";p.textContent=line;details.append(p)});
+  checks.forEach(row=>{const p=document.createElement("p");p.className="muted";p.textContent=(row.ok?"✓ ":"⚠ ")+row.label+"："+row.detail;details.append(p)});
+  const ready=integrity.verified&&failed.length===0;
+  summary.textContent=(ready?"备份文件基础检查通过":"备份文件存在待处理事项")+"。这不代表已完成恢复演练或可以开始正式迁移；本次没有写入或恢复任何数据。";
+  audit("migration.preflight91","本机检查备份文件；SHA-256："+(integrity.verified?"通过":"未验证")+"；关联问题："+failed.length);
+ }catch(error){
+  summary.textContent="备份检查未通过或已取消："+String(error&&error.message||error)+"。未恢复、上传或修改任何数据。";
+ }finally{
+  input.value="";
+ }
 }
 
 function runStartupStep(name,callback){
