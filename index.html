@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.9</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 8.0</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -477,6 +477,10 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <input id="backupDrillFile" type="file" accept="application/json,.json" class="hidden" onchange="runBackupRecoveryDrill(event)">
  <div id="backupRecoveryDrillSummary" class="card muted" aria-live="polite">尚未执行。验证结果只显示在当前页面，不保存备份内容。</div>
  <div id="backupRecoveryDrillDetails" class="card muted" aria-live="polite"></div>
+ <h3>模块化运行控制台 · 8.0</h3>
+ <p class="muted">将常用页面刷新动作纳入独立模块边界。模块失败会单独记录，不阻断其他模块；可按需手动重试。状态只保存在当前页面内存中，刷新页面后重新检测。</p>
+ <button class="secondary" type="button" onclick="renderModuleControlCenter80()">刷新模块状态</button>
+ <div id="moduleControlCenter80" class="card muted" aria-live="polite">模块状态尚未检测。</div>
  <h3>运行异常分级与诊断报告 · 7.9</h3>
  <p class="muted">按本机已记录的运行错误摘要统计异常等级、类型分布和最近 7 天趋势。可导出脱敏诊断报告；不会导出错误正文、聊天内容、任务、记忆或计划。</p>
  <button class="secondary" type="button" onclick="runDiagnosticReport79()">生成诊断报告</button>
@@ -1157,10 +1161,51 @@ function searchJarvisGlobal(raw,forceOpen){
  if(!results.length){host.textContent="没有找到匹配记录。"}else results.forEach(item=>{const row=document.createElement("div");row.className="global-search-result";const type=document.createElement("span");type.className="global-search-type";type.textContent=item.type;const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=item.title;const snippet=document.createElement("p");snippet.className="muted";snippet.textContent=item.body.slice(0,220)+(item.body.length>220?"…":"");const meta=document.createElement("small");meta.className="muted";meta.textContent=item.date;body.append(title,snippet,meta);const button=document.createElement("button");button.className="secondary";button.textContent="打开";button.onclick=()=>{closeJarvisGlobalSearch();item.open()};row.append(type,body,button);host.append(row)});
  if(forceOpen||q)panel.classList.remove("hidden");
 }
+const JARVIS_MODULES_80={
+ home:{label:"首页",run:()=>{updateOverview();renderSystemPulse()}},
+ tasks:{label:"任务中心",run:()=>renderTasks()},
+ planner:{label:"计划中心",run:()=>renderPlans()},
+ report:{label:"工作日报",run:()=>generateReport()},
+ memory:{label:"个人记忆",run:()=>renderMemories()},
+ audit:{label:"操作审计",run:()=>renderAudit()},
+ security:{label:"安全中心",run:()=>{renderPermissionCenter();runFullHealthCheck()}},
+ settings:{label:"设置中心",run:()=>renderJarvisSettings()}
+};
+const jarvisModuleStates80={};
+function runJarvisModule80(name){
+ const module=JARVIS_MODULES_80[name];if(!module)return false;
+ const state=jarvisModuleStates80[name]||(jarvisModuleStates80[name]={status:"未运行",at:null,error:""});
+ try{
+  module.run();state.status="正常";state.at=new Date().toISOString();state.error="";
+  renderModuleControlCenter80();return true;
+ }catch(error){
+  state.status="异常";state.at=new Date().toISOString();state.error=String(error&&error.message||error).slice(0,180);
+  try{recordRuntimeError("module:"+name,state.error,"module boundary 8.0")}catch(logError){}
+  renderModuleControlCenter80();return false;
+ }
+}
+function retryJarvisModule80(name){
+ if(!Object.prototype.hasOwnProperty.call(JARVIS_MODULES_80,name))return;
+ const ok=runJarvisModule80(name);
+ const host=document.getElementById("moduleControlCenter80");
+ if(host){const note=document.createElement("p");note.textContent=JARVIS_MODULES_80[name].label+"："+(ok?"重试完成。":"重试失败；其他模块不受本次调用影响。");host.append(note)}
+}
+function renderModuleControlCenter80(){
+ const host=document.getElementById("moduleControlCenter80");if(!host)return;
+ host.replaceChildren();
+ Object.keys(JARVIS_MODULES_80).forEach(name=>{
+  const module=JARVIS_MODULES_80[name],state=jarvisModuleStates80[name]||{status:"待检测",at:null,error:""};
+  const row=document.createElement("div");row.className="row";row.style.alignItems="center";
+  const info=document.createElement("span");info.className="muted";info.style.flex="1";info.textContent=module.label+" · "+state.status+(state.at?" · "+new Date(state.at).toLocaleTimeString():"")+(state.error?" · "+state.error:"");
+  const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="重试";button.onclick=()=>retryJarvisModule80(name);
+  row.append(info,button);host.append(row);
+ });
+ const note=document.createElement("p");note.className="muted";note.textContent="说明：此处的“正常”仅表示该模块渲染函数本次未抛出同步异常，不代表其所有功能、数据或外部服务均已验证。";host.append(note);
+}
 function showTab(name){
  ["home","chat","tasks","planner","report","memory","audit","security","settings"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
  document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#70401f":"#242126");
- if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();if(name==="audit")renderAudit();if(name==="security"){renderPermissionCenter();runFullHealthCheck();}if(name==="settings")renderJarvisSettings();
+ if(["home","tasks","planner","report","memory","audit","security","settings"].includes(name))runJarvisModule80(name);
 }
 function readDeviceProfile(){try{return JSON.parse(localStorage.getItem("jarvis_device_profile_v1")||"null")}catch(e){return null}}
 function renderDeviceProfile(){
