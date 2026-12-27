@@ -195,6 +195,10 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
   <label for="deviceAlias">设备名称</label><input id="deviceAlias" maxlength="40" placeholder="例如：我的安卓手机">
   <div class="row"><button class="secondary" onclick="saveDeviceProfile()">保存设备名称</button><button class="secondary" onclick="createDeviceProfile()">创建本机设备编号</button></div>
   <p id="deviceProfileStatus" class="muted" aria-live="polite">尚未创建本机设备档案。</p>
+  <h4>本机变更队列</h4>
+  <p id="syncChangeStatus" class="muted" aria-live="polite">正在读取本机变更记录…</p>
+  <button class="secondary" onclick="exportSyncChangeLog()">导出变更记录（不含正文）</button>
+  <p class="muted">变更队列只保存记录编号和操作元数据，不包含任务、日报或记忆正文；尚未连接云端，也不会自动上传。</p>
  </div>
  <h3>未来同步规则</h3>
  <div class="card">
@@ -232,7 +236,66 @@ let latestReportText = "";
 const STORE_SCHEMA_VERSION=1;
 const storageAdapter={mode:"localStorage",lastWriteAt:null,lastError:null,get(key){return localStorage.getItem(key)},set(key,value){localStorage.setItem(key,value);this.lastWriteAt=new Date().toISOString();this.lastError=null},remove(key){localStorage.removeItem(key)},estimate(keys){return keys.reduce((n,k)=>n+(this.get(k)||"").length,0)}};
 function readStore(key,fallback){try{const raw=storageAdapter.get(key);if(raw===null)return fallback;const value=JSON.parse(raw);return value??fallback}catch(e){storageAdapter.lastError="读取失败："+e.message;return fallback}}
-function writeStore(key,value){try{storageAdapter.set(key,JSON.stringify(value));return true}catch(e){storageAdapter.lastError="写入失败："+e.message;alert("本机存储失败，可能是浏览器空间不足或权限受限。原数据未主动清除。");return false}}
+function syncTrackedType(key){
+ return key===STORE.tasks?"task":key===STORE.reports?"report":key===STORE.memories?"memory":key===STORE.plans?"plan":null;
+}
+function syncRecordMap(value,type){
+ const map=new Map();
+ if(type==="report"&&value&&typeof value==="object"&&!Array.isArray(value)){
+  Object.keys(value).forEach(id=>map.set(id,value[id]));
+ }else if(Array.isArray(value)){
+  value.forEach((row,index)=>{if(row&&typeof row==="object"){const id=row.id||row.date||("legacy-"+index);map.set(String(id),row)}});
+ }
+ return map;
+}
+function recordSyncChanges(key,previous,next){
+ const type=syncTrackedType(key);if(!type)return;
+ try{
+  const before=syncRecordMap(previous,type),after=syncRecordMap(next,type),now=new Date().toISOString();
+  const meta=JSON.parse(localStorage.getItem("jarvis_sync_meta_v1")||'{"revision":0}');
+  const journal=JSON.parse(localStorage.getItem("jarvis_sync_changes_v1")||"[]");
+  const device=readDeviceProfile();
+  const ids=new Set([...before.keys(),...after.keys()]);
+  ids.forEach(recordId=>{
+   const had=before.has(recordId),has=after.has(recordId);
+   if(had&&has&&JSON.stringify(before.get(recordId))===JSON.stringify(after.get(recordId)))return;
+   meta.revision=(Number(meta.revision)||0)+1;
+   journal.unshift({changeId:uid(),revision:meta.revision,recordType:type,recordId,operation:!had?"create":!has?"delete":"update",updatedAt:now,deviceId:device?device.deviceId:null});
+  });
+  meta.updatedAt=now;meta.schemaVersion=1;
+  localStorage.setItem("jarvis_sync_meta_v1",JSON.stringify(meta));
+  localStorage.setItem("jarvis_sync_changes_v1",JSON.stringify(journal.slice(0,1000)));
+ }catch(e){storageAdapter.lastError="同步变更记录失败："+e.message}
+}
+function getSyncChangeSummary(){
+ try{
+  const meta=JSON.parse(localStorage.getItem("jarvis_sync_meta_v1")||'{"revision":0}');
+  const journal=JSON.parse(localStorage.getItem("jarvis_sync_changes_v1")||"[]");
+  return {revision:Number(meta.revision)||0,pending:journal.length,lastChangedAt:meta.updatedAt||null,deviceReady:!!readDeviceProfile()};
+ }catch(e){return {revision:0,pending:0,lastChangedAt:null,deviceReady:!!readDeviceProfile(),error:true}}
+}
+function exportSyncChangeLog(){
+ const summary=getSyncChangeSummary();
+ if(!summary.pending){alert("当前没有可导出的变更记录。");return}
+ if(!confirm("导出仅包含记录类型、记录编号、变更类型和时间，不包含任务正文、日报正文或记忆内容。是否继续？"))return;
+ const payload={format:"JARVIS_SYNC_CHANGE_LOG",schemaVersion:1,exportedAt:new Date().toISOString(),summary,changes:JSON.parse(localStorage.getItem("jarvis_sync_changes_v1")||"[]")};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="jarvis-sync-changes-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ audit("sync.changelog.export","导出不含正文的同步变更记录");
+}
+function renderSyncChangeStatus(){
+ const host=document.getElementById("syncChangeStatus");if(!host)return;
+ const s=getSyncChangeSummary();host.textContent="本机变更版本："+s.revision+" · 待同步变更："+s.pending+" 条 · "+(s.deviceReady?"设备已登记":"设备尚未登记")+" · "+(s.lastChangedAt?"最近变更："+s.lastChangedAt:"尚无变更");
+}
+function writeStore(key,value){
+ try{
+  const previousRaw=storageAdapter.get(key),previous=previousRaw===null?null:JSON.parse(previousRaw);
+  storageAdapter.set(key,JSON.stringify(value));
+  if(previous!==null)recordSyncChanges(key,previous,value);
+  else if(syncTrackedType(key))recordSyncChanges(key,Array.isArray(value)?[]:{},value);
+  return true
+ }catch(e){storageAdapter.lastError="写入失败："+e.message;alert("本机存储失败，可能是浏览器空间不足或权限受限。原数据未主动清除。");return false}
+}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function audit(action,description,entityId){const rows=readStore(STORE.audit,[]);rows.unshift({id:uid(),at:new Date().toISOString(),action,description:String(description||"").slice(0,160),entityId:entityId||null});writeStore(STORE.audit,rows.slice(0,300))}
 function exportAudit(){const payload={format:"JARVIS_AUDIT_LOG",schemaVersion:1,exportedAt:new Date().toISOString(),entries:readStore(STORE.audit,[])};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-audit-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);audit("audit.export","导出操作记录");}
@@ -269,6 +332,7 @@ function saveDeviceProfile(){
  catch(e){alert("设备名称保存失败："+e.message)}
 }
 function renderPermissionCenter(){
+ renderSyncChangeStatus();
  const host=document.getElementById("permissionStatus");if(!host)return;host.replaceChildren();
  const rows=[["本机读取","仅当前页面调用"],["本机写入","需用户点击触发"],["AI 自动创建 / 执行任务","关闭 · 当前版本不支持"],["外部消息发送 / 付款 / 发布","未连接 · 不可执行"],["备份恢复 / 删除 / 导出","操作前确认"],["云端账户与跨设备同步","未配置"]];
  rows.forEach(([name,state])=>{const p=document.createElement("p");p.textContent=name+"："+state;host.append(p)});
