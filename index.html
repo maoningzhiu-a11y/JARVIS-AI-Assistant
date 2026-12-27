@@ -2020,6 +2020,8 @@ async function parseJarvisApiResponse(response){
  return data;
 }
 
+// JARVIS 10.4：只允许用户点击并确认后重试，不执行自动重试。
+function addAIPlanRetry104(status,goal){if(!status||!goal)return;const old=status.querySelector("#aiPlanRetry104");if(old)old.remove();const btn=document.createElement("button");btn.id="aiPlanRetry104";btn.type="button";btn.className="message-action";btn.textContent="确认后重试计划";btn.setAttribute("aria-label","确认后重新请求 AI 生成计划");btn.addEventListener("click",()=>{if(btn.disabled)return;if(!confirm("无法确认服务端是否已处理上一次计划请求。重试可能再次产生模型调用或费用。将重新发送当前保存的目标文本，不会自动附加聊天、记忆或任务上下文。是否继续？"))return;btn.disabled=true;document.getElementById("planGoal").value=goal;generateAIPlan()},{once:true});status.appendChild(btn)}
 async function generateAIPlan(){
  const goal=document.getElementById("planGoal").value.trim();
  if(!goal){alert("请先填写目标，再让 AI 拆解。");return}
@@ -2044,9 +2046,9 @@ async function generateAIPlan(){
   document.getElementById("planGoal").value=String(plan.goal||goal).slice(0,180);
   document.getElementById("planSteps").value=steps.join("\n");
   document.getElementById("planRisk").value=String(plan.risks||"请检查步骤、前置条件和风险后再保存。").slice(0,1000);
-  status.textContent="计划已生成并通过格式检查。请人工核对目标、步骤和风险，再点击“保存计划草案”。";
+  const priorRetry=status.querySelector("#aiPlanRetry104");if(priorRetry)priorRetry.remove();status.textContent="计划已生成并通过格式检查。请人工核对目标、步骤和风险，再点击“保存计划草案”。";
   recordApiSample102({type:"AI 计划生成",elapsedMs:performance.now()-requestStarted103,httpStatus:responseStatus103,success:true});
- }catch(error){recordApiSample102({type:"AI 计划生成",elapsedMs:performance.now()-requestStarted103,httpStatus:responseStatus103,success:false,failure:classifyApiFailure102(error)});status.textContent=error&&error.name==="AbortError"?"生成超时：AI 服务在 30 秒内未响应，请稍后重试。":"生成失败："+(error&&error.message?error.message:"未知错误")}
+ }catch(error){recordApiSample102({type:"AI 计划生成",elapsedMs:performance.now()-requestStarted103,httpStatus:responseStatus103,success:false,failure:classifyApiFailure102(error)});status.textContent=error&&error.name==="AbortError"?"生成超时：AI 服务在 30 秒内未响应。":"生成失败："+(error&&error.message?error.message:"未知错误");addAIPlanRetry104(status,goal)}
  finally{if(timeout)clearTimeout(timeout);button.disabled=false}
 }
 function savePlanDraft(){
@@ -3235,7 +3237,7 @@ async function checkBackendHealth(){
  }finally{clearTimeout(timer);btn.disabled=false}
 }
 function stopGeneration(){if(!jarvisSending||!jarvisChatAbortController)return;jarvisChatAbortReason="user";jarvisChatAbortController.abort();const b=document.getElementById("stopGenerationBtn");if(b)b.disabled=true;document.getElementById("status").textContent="贾维斯：已请求停止本次 AI 生成。"}
-function retryChatRequest(value,userNode,loading){const input=document.getElementById("question");if(userNode&&userNode.parentElement)userNode.parentElement.remove();if(loading&&loading.parentElement)loading.parentElement.remove();const last=jarvisMessages[jarvisMessages.length-1];if(last&&last.role==="user"&&last.content===value){jarvisMessages.pop();persistActiveSession();updateConversationState()}input.value=value;input.focus();send()}
+function retryChatRequest(value,userNode,loading){if(jarvisSending)return;const last=jarvisMessages[jarvisMessages.length-1];if(!last||last.role!=="user"||last.content!==value){alert("当前会话已变化，无法安全重试。请复制原问题后手动发送。");return}if(!confirm("无法确认服务端是否已处理上一次请求。重试可能再次产生模型调用或费用，且会重新使用当前已授权的上下文。是否继续？"))return;const input=document.getElementById("question");if(userNode&&userNode.parentElement)userNode.parentElement.remove();if(loading&&loading.parentElement)loading.parentElement.remove();jarvisMessages.pop();persistActiveSession();updateConversationState();input.value=value;input.focus();send()}
 function addRetryAction(loading,value,userNode){const btn=document.createElement("button");btn.type="button";btn.className="message-action";btn.textContent="重试本次请求";btn.setAttribute("aria-label","重试刚才失败的 AI 请求");btn.addEventListener("click",()=>retryChatRequest(value,userNode,loading),{once:true});if(loading&&loading.parentElement)loading.parentElement.appendChild(btn)}
 async function send(){
  const input=document.getElementById("question"),value=input.value.trim();if(!value||jarvisSending)return;
