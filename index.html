@@ -172,7 +172,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 4.8</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 4.9</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -192,7 +192,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </nav>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 4.8</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 4.9</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -334,7 +334,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div class="row"><button class="secondary" onclick="runFullHealthCheck()">立即执行完整检查</button><span id="healthLastRun" class="muted">尚未执行</span></div>
  <div id="healthSummary" class="card" aria-live="polite">等待手动检查。</div>
  <div id="healthDetails" class="card" aria-live="polite"></div>
- <h3>自动诊断中心 · 4.8</h3>
+ <h3>自动诊断中心 · 4.9</h3>
  <p class="muted">执行只读检查，不写入、不删除、不上传任何个人数据。</p>
  <button class="secondary" id="runDiagnosticsBtn" onclick="runAutomatedDiagnostics()">运行自动诊断</button>
  <div id="diagnosticsSummary" class="card" aria-live="polite">尚未运行自动诊断。</div>
@@ -420,7 +420,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 4.8 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 4.9 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
