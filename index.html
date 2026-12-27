@@ -434,6 +434,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div id="backendProbeResult" class="card" aria-live="polite">仅在点击后向 /health 发送一次不含个人数据的 GET 请求。</div>
  <div class="row wrap"><button class="secondary" id="probeChatApi101Btn" type="button" onclick="probeChatApi101()">测试 AI 聊天接口 /chat</button></div>
  <div id="probeChatApi101Result" class="card muted" aria-live="polite">尚未测试。点击后仅发送固定的无个人信息测试语句，不发送聊天历史、任务或记忆。</div>
+ <h3>AI 接口性能与稳定性 · 10.2</h3>
+ <p class="muted">仅统计本页面打开后手动触发的 /health 与固定 /chat 探测；不采集聊天正文，不代表全部 AI 对话的整体稳定性。记录仅保存在内存，刷新后清空。</p>
+ <div id="apiMonitor102Summary" class="card muted" aria-live="polite">暂无请求样本。</div>
+ <div class="row wrap"><button class="secondary" type="button" onclick="renderApiMonitor102()">刷新统计</button><button class="secondary" type="button" onclick="exportApiMonitor102()">导出脱敏 JSON 报告</button></div>
+ <div id="apiMonitor102History" class="card muted" aria-live="polite">暂无历史记录。</div>
  <div id="healthRecommendations" class="card" aria-live="polite"></div>
  <h3>本机数据修复向导</h3>
  <p class="muted">先将原始数据原样隔离保存，再允许重置为该类别空结构。不会尝试猜测或拼接损坏内容。</p>
@@ -1148,6 +1153,41 @@ async function readBackendHealthResponse(response){
  return {ok:response.ok,status:response.status,data};
 }
 
+const apiMonitor102Samples=[];
+function classifyApiFailure102(error){
+ const message=String(error&&error.message||"");
+ if(error&&error.name==="AbortError")return "请求超时";
+ if(!navigator.onLine||/设备当前离线/.test(message))return "设备离线";
+ if(/JSON|不是有效 JSON|解析/.test(message))return "JSON解析错误";
+ if(/格式|reply|响应结构|缺少.*回复/.test(message))return "API响应格式错误";
+ if(/HTTP|状态码/.test(message))return "HTTP错误";
+ if(error&&error.name==="TypeError")return "网络或CORS错误";
+ return "未知错误";
+}
+function recordApiSample102(item){
+ apiMonitor102Samples.unshift({at:new Date().toISOString(),type:item.type,elapsedMs:Math.max(0,Math.round(item.elapsedMs||0)),success:!!item.success,httpStatus:Number.isFinite(item.httpStatus)?item.httpStatus:null,failure:item.failure||"",note:item.note||""});
+ if(apiMonitor102Samples.length>20)apiMonitor102Samples.length=20;
+ renderApiMonitor102();
+}
+function buildApiMonitorReport102(){
+ const rows=apiMonitor102Samples.slice(),success=rows.filter(x=>x.success).length,failed=rows.length-success,durations=rows.map(x=>x.elapsedMs);
+ const categories={};rows.filter(x=>!x.success).forEach(x=>{const key=x.failure||"未知错误";categories[key]=(categories[key]||0)+1});
+ return {version:"10.2",generatedAt:new Date().toISOString(),scope:"仅统计本页面本次打开后手动触发并记录的 /health 与固定合成 /chat 探测；不代表全部 AI 对话或系统整体稳定性。",sampleCount:rows.length,successCount:success,failureCount:failed,successRate:rows.length?Math.round(success/rows.length*100):null,averageElapsedMs:durations.length?Math.round(durations.reduce((a,b)=>a+b,0)/durations.length):null,timeoutCount:categories["请求超时"]||0,failureCategories:categories,recent:rows};
+}
+function renderApiMonitor102(){
+ const host=document.getElementById("apiMonitor102Summary"),list=document.getElementById("apiMonitor102History");if(!host||!list)return;
+ const report=buildApiMonitorReport102();
+ host.textContent=report.sampleCount?"样本 "+report.sampleCount+" 次 · 成功 "+report.successCount+" · 失败 "+report.failureCount+" · 成功率 "+report.successRate+"% · 平均耗时 "+report.averageElapsedMs+" ms · 超时 "+report.timeoutCount:"暂无请求样本。请手动执行上方探测后查看。";
+ list.replaceChildren();
+ if(!report.recent.length){const p=document.createElement("p");p.className="muted";p.textContent="暂无历史记录。";list.append(p);return}
+ report.recent.forEach(x=>{const p=document.createElement("p");p.className="muted";p.textContent=x.at+" · "+x.type+" · "+(x.success?"成功":"失败："+x.failure)+" · "+x.elapsedMs+" ms"+(x.httpStatus?" · HTTP "+x.httpStatus:"");list.append(p)});
+ const cats=Object.entries(report.failureCategories).map(([k,v])=>k+" "+v+" 次").join("；");if(cats){const p=document.createElement("p");p.className="muted";p.textContent="失败分类："+cats;list.append(p)}
+}
+function exportApiMonitor102(){
+ const report=buildApiMonitorReport102(),blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="jarvis-api-performance-102.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+}
+
 let chatApiProbe101Report=null;
 async function probeChatApi101(){
  const button=document.getElementById("probeChatApi101Btn"),host=document.getElementById("probeChatApi101Result");
@@ -1165,11 +1205,13 @@ async function probeChatApi101(){
   const data=await parseJarvisApiResponse(response),elapsed=Math.round(performance.now()-started);
   const matched=data.reply.trim().includes("JARVIS_CHAT_TEST_OK");
   chatApiProbe101Report={version:"10.1",testedAt:new Date().toISOString(),httpStatus:response.status,elapsedMs:elapsed,requestType:"fixed synthetic test only",success:true,expectedPhraseMatched:matched,replyLength:data.reply.length};
+  recordApiSample102({type:"/chat 合成探测",elapsedMs:elapsed,httpStatus:response.status,success:true,note:matched?"短语匹配":"有效回复但短语未匹配"});
   host.textContent="接口请求成功（HTTP "+response.status+"） · "+elapsed+" ms · 回复长度 "+data.reply.length+" 字符 · "+(matched?"测试短语匹配。":"收到有效 AI 回复，但未匹配预期短语。")+" 本次未发送个人聊天内容。";
   audit("backend.chat_probe", "手动执行 /chat 合成测试："+(matched?"短语匹配":"收到回复"));
  }catch(error){
   const elapsed=Math.round(performance.now()-started),message=error&&error.name==="AbortError"?"请求超时（15 秒）。":String(error&&error.message||"网络、跨域或后端错误").slice(0,260);
   chatApiProbe101Report={version:"10.1",testedAt:new Date().toISOString(),elapsedMs:elapsed,requestType:"fixed synthetic test only",success:false,error:message};
+  recordApiSample102({type:"/chat 合成探测",elapsedMs:elapsed,success:false,failure:classifyApiFailure102(error)});
   host.textContent="聊天接口测试失败："+message+" · "+elapsed+" ms。未发送个人聊天内容。请检查 Worker 部署、/chat 路由、模型密钥和 CORS 配置。";
   audit("backend.chat_probe.failure","手动 /chat 合成测试失败");
  }finally{clearTimeout(timer);if(button)button.disabled=false}
@@ -1185,6 +1227,7 @@ async function probeAIBackend(){
   const url=JARVIS_API.replace(/\/chat(?:\?.*)?$/,"/health");
   const response=await fetch(url,{method:"GET",cache:"no-store",signal:controller.signal});
   const result=await readBackendHealthResponse(response),elapsed=Math.round(performance.now()-started);
+  recordApiSample102({type:"/health 健康探测",elapsedMs:elapsed,httpStatus:result.status,success:result.ok,failure:result.ok?"":"HTTP错误"});
   let detail=result.ok?"健康路由已响应（HTTP "+result.status+"）":"健康路由返回 HTTP "+result.status+"（非成功状态）";
   if(result.data&&typeof result.data.status==="string")detail+=" · 状态："+result.data.status.slice(0,80);
   if(result.data&&typeof result.data.version==="string")detail+=" · 版本："+result.data.version.slice(0,40);
@@ -1192,6 +1235,7 @@ async function probeAIBackend(){
   audit("backend.probe","手动执行 AI 后端健康探测："+result.status);
  }catch(error){
   const elapsed=Math.round(performance.now()-started);
+  recordApiSample102({type:"/health 健康探测",elapsedMs:elapsed,success:false,failure:classifyApiFailure102(error)});
   if(host)host.textContent=(error&&error.name==="AbortError"?"探测超时（8 秒）。":"探测失败："+(error&&error.message?error.message:"网络或跨域错误"))+" · "+elapsed+" ms · "+new Date().toLocaleString()+"。未发送聊天内容。";
   audit("backend.probe.failure","AI 后端健康探测失败");
  }finally{clearTimeout(timer);if(button)button.disabled=false}
