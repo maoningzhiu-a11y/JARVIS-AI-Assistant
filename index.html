@@ -148,10 +148,20 @@ body[data-assistant-state="processing"] .iron-live i,body[data-assistant-state="
 #chat{scroll-behavior:smooth;overscroll-behavior:contain}
 @media(max-width:520px){.message-action{min-height:36px;padding:6px 12px}.message-actions{gap:8px}}
 
+
+/* JARVIS 4.0 voice HUD */
+.voice-mode{position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#342316 0%,#111014 38%,#08090d 78%);color:#f0dfc8;padding:clamp(16px,4vw,36px);display:flex;flex-direction:column;overflow:auto}
+.voice-mode.hidden{display:none}.voice-mode-top{display:flex;justify-content:space-between;align-items:center;gap:12px}.voice-mode-kicker{font-size:11px;letter-spacing:2px;color:#c99559}.voice-close{min-height:44px;min-width:72px}
+.voice-mode-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:250px}.voice-mode-center h2{letter-spacing:3px;margin:26px 0 8px}.voice-mode-center p{max-width:560px}
+.voice-reactor{width:min(42vw,220px);height:min(42vw,220px);min-width:150px;min-height:150px;border:1px solid #a66b37;border-radius:50%;display:grid;place-items:center;position:relative;box-shadow:0 0 30px #9b5b2633,inset 0 0 32px #9b5b2622}
+.voice-reactor:before{content:"";position:absolute;inset:12%;border:1px dashed #b7834d;border-radius:50%}.voice-reactor-ring{position:absolute;inset:4%;border:2px solid transparent;border-top-color:#e2ad69;border-bottom-color:#8b4e2c;border-radius:50%}.voice-reactor-ring.inner{inset:22%;border-width:1px;border-top-color:#f0d49a;border-bottom-color:#9e5b31}.voice-reactor b{font-size:clamp(38px,8vw,64px);font-weight:500;color:#f2c982;text-shadow:0 0 22px #e9a75d}
+body[data-assistant-state="listening"] .voice-reactor{box-shadow:0 0 54px #d38a3b77,inset 0 0 45px #d38a3b33}body[data-assistant-state="listening"] .voice-reactor-ring{animation:coreSpin 2.4s linear infinite}
+.voice-mode textarea{width:100%;max-width:760px;align-self:center;background:#151318;color:#f0dfc8;border:1px solid #78502f;border-radius:10px;padding:12px;min-height:90px}.voice-mode-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:16px 0}.voice-mode-controls button{min-height:46px}.voice-mode-foot{text-align:center;font-size:12px}
+@media(max-width:520px){.voice-mode{padding:14px}.voice-mode-controls{display:grid;grid-template-columns:1fr 1fr;width:100%}.voice-mode-controls button{width:100%}}@media(prefers-reduced-motion:reduce){.voice-reactor-ring{animation:none!important}}
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 3.9</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 4.0</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -171,7 +181,7 @@ body[data-assistant-state="processing"] .iron-live i,body[data-assistant-state="
 </nav>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 3.9</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 4.0</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -213,7 +223,7 @@ body[data-assistant-state="processing"] .iron-live i,body[data-assistant-state="
  <div class="chat" id="chat" aria-live="polite"><div class="msg assistant">贾维斯：系统已就绪。你可以输入问题或工作指令。</div></div>
  <label for="question">输入消息</label>
  <div class="row"><input id="question" placeholder="输入你想对贾维斯说的话..." autocomplete="off"><button id="sendBtn" onclick="send()">发送</button></div>
- <div class="row"><button class="secondary" id="voiceBtn" onclick="voice()">语音输入</button><button class="secondary" id="voiceStopBtn" onclick="stopVoice()" disabled>停止识别</button><button class="secondary" id="speakLastBtn" onclick="speakLastReply()">朗读最近回复</button><button class="secondary" id="stopSpeechBtn" onclick="stopSpeech()" disabled>停止播报</button></div><p id="voiceStatus" class="muted" aria-live="polite">语音状态：待命</p>
+ <div class="row"><button class="secondary" onclick="openVoiceMode()">全屏语音模式</button><button class="secondary" id="voiceBtn" onclick="voice()">语音输入</button><button class="secondary" id="voiceStopBtn" onclick="stopVoice()" disabled>停止识别</button><button class="secondary" id="speakLastBtn" onclick="speakLastReply()">朗读最近回复</button><button class="secondary" id="stopSpeechBtn" onclick="stopSpeech()" disabled>停止播报</button></div><p id="voiceStatus" class="muted" aria-live="polite">语音状态：待命</p>
  <label style="display:flex;gap:8px;align-items:center"><input id="attachTaskContext" type="checkbox" style="width:auto;min-height:0;margin:0">发送本次任务摘要给 AI（默认关闭；不包含任务说明、日报或个人记忆）</label>
  <p class="muted">勾选后，仅本次请求附加未完成任务的名称、优先级、截止日期及近期计划目标；内容会发送到已配置的 AI 后端。</p>
  <p class="muted">AI 对话依赖已部署的后端服务；任务与记忆功能可在本机独立使用。</p>
@@ -389,7 +399,14 @@ body[data-assistant-state="processing"] .iron-live i,body[data-assistant-state="
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 3.3 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 4.0 · 本地数据请定期自行备份</footer>
+<div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
+ <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
+ <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
+ <label for="voiceModeText">识别文本（发送前可编辑）</label><textarea id="voiceModeText" rows="3" placeholder="识别内容会显示在这里。"></textarea>
+ <div class="voice-mode-controls"><button id="voiceModeStart" type="button" onclick="startContinuousVoice()">开始聆听</button><button id="voiceModeStop" class="secondary" type="button" onclick="stopContinuousVoice()" disabled>停止聆听</button><button class="secondary" type="button" onclick="sendVoiceModeText()">发送文字</button><button class="secondary" type="button" onclick="speakLastReply()">朗读回复</button><button class="secondary" type="button" onclick="stopSpeech()">停止播报</button></div>
+ <p class="muted voice-mode-foot">语音能力取决于浏览器支持、麦克风权限和网络环境。关闭此窗口会停止聆听。</p>
+</div>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -1287,6 +1304,17 @@ checkTaskReminders();
 window.addEventListener("error",event=>recordRuntimeError("javascript",event.message,event.filename+":"+event.lineno));
 window.addEventListener("unhandledrejection",event=>recordRuntimeError("promise",event.reason&&event.reason.message?event.reason.message:String(event.reason),"unhandledrejection"));
 updateHudClock();updateConversationState();renderLocalSnapshots();setInterval(updateHudClock,1000);
+
+/* JARVIS 4.0 user-controlled continuous voice */
+let jarvisContinuousActive=false,jarvisContinuousRestartTimer=null,jarvisVoiceModeOpen=false;
+function openVoiceMode(){const p=document.getElementById("voiceMode");if(!p)return;jarvisVoiceModeOpen=true;p.classList.remove("hidden");const q=document.getElementById("question"),t=document.getElementById("voiceModeText");if(q&&t)t.value=q.value;document.querySelector(".voice-close").focus();updateVoiceModeState("核心待命 · 等待启动")}
+function closeVoiceMode(){stopContinuousVoice();stopSpeech();document.getElementById("voiceMode").classList.add("hidden");jarvisVoiceModeOpen=false;const b=document.querySelector('button[onclick="openVoiceMode()"]');if(b)b.focus()}
+function updateVoiceModeState(s){const e=document.getElementById("voiceModeState");if(e)e.textContent=s}
+function startContinuousVoice(){const API=window.SpeechRecognition||window.webkitSpeechRecognition;if(!API){updateVoiceModeState("浏览器不支持语音识别，请使用文字输入");return}if(jarvisContinuousActive)return;stopSpeech();if(jarvisRecognition){try{jarvisRecognition.stop()}catch(e){}jarvisRecognition=null}jarvisContinuousActive=true;document.getElementById("voiceModeStart").disabled=true;document.getElementById("voiceModeStop").disabled=false;setAssistantState("listening","连续聆听");updateVoiceModeState("正在启动麦克风 · 请允许浏览器访问");startContinuousRecognition(API)}
+function startContinuousRecognition(API){if(!jarvisContinuousActive)return;const r=new API(),p=readJarvisPreferences();jarvisRecognition=r;r.lang=p.voiceLanguage||"zh-CN";r.continuous=true;r.interimResults=true;r.maxAlternatives=1;const sid=++jarvisVoiceSession;let finalText="";r.onstart=()=>{if(sid===jarvisVoiceSession)updateVoiceModeState("正在聆听 · "+r.lang)};r.onresult=e=>{if(sid!==jarvisVoiceSession)return;let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0]?e.results[i][0].transcript:"";if(e.results[i].isFinal)finalText+=t;else interim+=t}const value=(finalText+interim).trim();document.getElementById("voiceModeText").value=value;document.getElementById("question").value=value;if(value)updateVoiceModeState("已识别文字 · 请检查内容后手动发送")};r.onerror=e=>{if(sid!==jarvisVoiceSession)return;updateVoiceModeState("语音识别异常："+(e.error||"未知错误"));if(e.error==="not-allowed"||e.error==="service-not-allowed")stopContinuousVoice()};r.onend=()=>{if(sid!==jarvisVoiceSession)return;jarvisRecognition=null;if(jarvisContinuousActive){updateVoiceModeState("语音通道中断 · 正在重新连接");jarvisContinuousRestartTimer=setTimeout(()=>{jarvisContinuousRestartTimer=null;if(jarvisContinuousActive)startContinuousRecognition(API)},500)}else{updateVoiceModeState("聆听已停止");setAssistantState("idle","核心待命")}};try{r.start()}catch(e){jarvisRecognition=null;updateVoiceModeState("无法启动："+e.message);stopContinuousVoice()}}
+function stopContinuousVoice(){jarvisContinuousActive=false;if(jarvisContinuousRestartTimer){clearTimeout(jarvisContinuousRestartTimer);jarvisContinuousRestartTimer=null}const r=jarvisRecognition;jarvisRecognition=null;jarvisVoiceSession++;if(r){try{r.onend=null;r.stop()}catch(e){}}const a=document.getElementById("voiceModeStart"),b=document.getElementById("voiceModeStop");if(a)a.disabled=false;if(b)b.disabled=true;updateVoiceModeState("聆听已停止 · 麦克风不再主动识别");setVoiceStatus("连续聆听已停止。",false);if(document.body.dataset.assistantState==="listening")setAssistantState("idle","核心待命")}
+function sendVoiceModeText(){const v=document.getElementById("voiceModeText").value.trim();if(!v){updateVoiceModeState("没有可发送的文字");return}stopContinuousVoice();document.getElementById("question").value=v;closeVoiceMode();showTab("chat");send()}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&jarvisVoiceModeOpen)closeVoiceMode()});
 </script>
 </body>
 </html>
