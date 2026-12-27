@@ -415,6 +415,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div id="diagnosticsResults" class="card" aria-live="polite"></div>
  <div class="row"><button class="secondary" onclick="renderDiagnosticsHistory()">查看诊断历史</button><button class="secondary" onclick="exportDiagnosticsHistory()">导出诊断历史</button></div>
  <div id="diagnosticsHistory" class="card" aria-live="polite">暂无诊断历史。</div>
+ <h3>启动模块隔离与恢复中心 · 9.9</h3>
+ <p class="muted">逐项启动，单个模块失败不会阻止后续模块尝试。此面板仅记录本次页面启动结果，不自动重启模块、不改写业务数据。</p>
+ <div class="row wrap"><button class="secondary" type="button" onclick="renderStartupRecovery99()">刷新启动状态</button><button class="secondary" type="button" onclick="exportStartupRecovery99()">导出模块状态报告</button></div>
+ <div id="startupRecovery99Summary" class="card muted" aria-live="polite">正在收集启动模块状态……</div>
+ <div id="startupRecovery99Details" class="card muted" aria-live="polite"></div>
  <h3>启动完整性巡检 · 9.8</h3>
  <p class="muted">手动触发的只读检查：核对关键界面节点、核心功能入口、本机数据顶层结构和浏览器能力。不读取记录正文、不写入、不修复、不删除、不联网。</p>
  <div class="row wrap"><button class="secondary" type="button" onclick="runStartupIntegrity98()">执行启动完整性巡检</button><button class="secondary" type="button" onclick="exportStartupIntegrity98()">导出巡检报告</button></div>
@@ -3671,12 +3676,46 @@ async function reviewMigrationBackup91(){
  }
 }
 
+const startupStepResults99=[];
 function runStartupStep(name,callback){
- try{callback();return true}catch(error){
-  try{recordRuntimeError("startup:"+name,error&&error.message?error.message:String(error),"startup isolation")}
+ const result={name:String(name),ok:false,at:new Date().toISOString()};
+ try{callback();result.ok=true;result.detail="模块初始化调用完成。";return true}
+ catch(error){
+  result.detail=String(error&&error.message?error.message:error).slice(0,180);
+  try{recordRuntimeError("startup:"+name,result.detail,"startup isolation")}
   catch(logError){}
   return false;
+ }finally{
+  startupStepResults99.push(result);
+  renderStartupRecovery99();
  }
+}
+let startupRecoveryReport99=null;
+function renderStartupRecovery99(){
+ const summary=document.getElementById("startupRecovery99Summary"),host=document.getElementById("startupRecovery99Details");
+ if(!summary||!host)return;
+ host.replaceChildren();
+ const rows=startupStepResults99.slice(),failed=rows.filter(x=>!x.ok);
+ summary.textContent="启动模块："+rows.length+" 项 · 成功 "+(rows.length-failed.length)+" 项 · 失败 "+failed.length+" 项。";
+ if(!rows.length){host.textContent="尚无启动结果记录。";return}
+ rows.forEach(row=>{
+  const p=document.createElement("p");p.className="muted";
+  p.textContent=(row.ok?"✓ 正常 · ":"⚠ 失败 · ")+row.name+(row.ok?"":" — "+row.detail);
+  host.append(p);
+ });
+ const note=document.createElement("p");note.className="muted";
+ note.textContent=failed.length?"失败模块已单独记录，后续模块仍继续初始化。请先查看运行错误记录；修复配置或环境后重新加载页面，不要反复点击可能产生副作用的初始化操作。":"本次已记录的启动模块均完成初始化调用；这不代表所有功能均经过运行验证。";
+ host.append(note);
+ startupRecoveryReport99={version:"9.9",generatedAt:new Date().toISOString(),total:rows.length,passed:rows.length-failed.length,failed:failed.length,modules:rows.map(x=>({name:x.name,ok:x.ok,at:x.at,detail:x.ok?undefined:x.detail})),limitations:["仅记录启动回调是否同步抛错。","异步任务后续失败不一定能归入对应启动模块。","成功表示初始化调用未同步抛错，不等于模块功能已完整验证。","不自动重试、不修改业务数据。"]};
+}
+function exportStartupRecovery99(){
+ const status=document.getElementById("startupRecovery99Summary");
+ if(!startupRecoveryReport99){if(status)status.textContent="尚无启动模块结果可导出。";return}
+ try{
+  const blob=new Blob([JSON.stringify(startupRecoveryReport99,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="jarvis-startup-modules-99.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  if(status)status.textContent="已导出模块状态报告；仅包含启动模块名称、状态、时间和错误摘要。";
+ }catch(error){if(status)status.textContent="导出失败："+String(error&&error.message||error)}
 }
 [
  ["工作空间初始化",initializeWorkspaces],
@@ -3698,6 +3737,7 @@ function runStartupStep(name,callback){
 ].forEach(([name,callback])=>runStartupStep(name,callback));
 runStartupStep("全局错误监听",()=>window.addEventListener("error",event=>recordRuntimeError("javascript",event.message,event.filename+":"+event.lineno)));
 runStartupStep("异步错误监听",()=>window.addEventListener("unhandledrejection",event=>recordRuntimeError("promise",event.reason&&event.reason.message?event.reason.message:String(event.reason),"unhandledrejection")));
+renderStartupRecovery99();
 
 /* JARVIS 4.1 · resilient, user-controlled continuous voice */
 let jarvisContinuousActive=false,jarvisContinuousRestartTimer=null,jarvisVoiceModeOpen=false,jarvisVoiceTranscript="",jarvisVoiceRetryCount=0,jarvisVoiceLastError="";
