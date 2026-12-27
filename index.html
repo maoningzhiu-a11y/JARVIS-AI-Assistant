@@ -63,7 +63,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 1.8</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.3</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -78,6 +78,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <button class="secondary" data-tab="report" onclick="showTab('report')">工作日报</button>
  <button class="secondary" data-tab="memory" onclick="showTab('memory')">个人记忆</button>
  <button class="secondary" data-tab="audit" onclick="showTab('audit')">操作记录</button>
+ <button class="secondary" data-tab="security" onclick="showTab('security')">权限中心</button>
 </nav>
 <section id="tab-home">
  <div class="panel hud-shell">
@@ -177,6 +178,19 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div class="row"><button class="secondary" onclick="renderAudit()">刷新记录</button><button onclick="exportAudit()">导出记录</button><button class="danger" onclick="clearAudit()">清空记录</button></div>
  <div id="auditList" aria-live="polite"></div>
 </section>
+<section id="tab-security" class="panel hidden">
+ <h3>系统权限中心 · JARVIS 2.3</h3>
+ <p class="muted">权限遵循最小授权原则。当前版本只提供本机数据管理与 AI 建议，不具备后台自主执行外部操作的能力。</p>
+ <div class="grid">
+  <div class="card"><b>低风险 · 读取与建议</b><p>读取当前页面内本机任务数据用于统计；生成 AI 对话和计划建议。AI 请求会发送用户输入到已配置的后端。</p><span class="pill">按用户主动操作触发</span></div>
+  <div class="card"><b>中风险 · 本机写入</b><p>创建、编辑任务，保存日报与记忆，保存计划草案。只在用户点击对应按钮后写入当前浏览器。</p><span class="pill">用户主动操作</span></div>
+  <div class="card"><b>高风险 · 导出、覆盖与删除</b><p>删除记录、清空日志、导出个人数据、恢复备份覆盖本机数据。操作前显示确认提示。</p><span class="pill">二次确认</span></div>
+ </div>
+ <h3>当前授权状态</h3><div id="permissionStatus" class="card" aria-live="polite"></div>
+ <h3>AI 任务风险评估</h3><p class="muted">计划批准前会检查涉及付款、账户、发送、公开发布、删除或凭据等敏感动作的步骤。命中时会提示你逐项确认；JARVIS 不会替你执行这些动作。</p><div id="riskPolicyList" class="card" aria-live="polite"></div>
+ <h3>云端与设备权限</h3><div class="card"><p>云端账户：未配置</p><p>多设备同步：未实现</p><p>电脑 / 手机远程控制：未连接</p><p>后台常驻与定时自主执行：未实现</p></div>
+ <p class="muted">不要把 AI 生成的计划视为已执行结果。涉及资金、账号、安全设置或对外发送的操作，必须由你自行核实并在对应服务中完成。</p>
+</section>
 <section class="panel" style="margin-top:14px">
  <h3>系统运行状态</h3>
  <p>界面：<span style="color:var(--green)">正常</span></p>
@@ -191,7 +205,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 2.0 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 2.3 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -214,9 +228,19 @@ function renderSystemPulse(){const tasks=readStore(STORE.tasks,[]),plans=readSto
 function updateHudClock(){const el=document.getElementById("hudClock");if(el)el.textContent=new Date().toLocaleTimeString("zh-CN",{hour12:false})}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function showTab(name){
- ["home","chat","tasks","planner","report","memory","audit"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
+ ["home","chat","tasks","planner","report","memory","audit","security"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
  document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#087ca9":"#10263c");
- if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();if(name==="audit")renderAudit();
+ if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();if(name==="audit")renderAudit();if(name==="security")renderPermissionCenter();
+}
+function renderPermissionCenter(){
+ const host=document.getElementById("permissionStatus");if(!host)return;host.replaceChildren();
+ const rows=[["本机读取","仅当前页面调用"],["本机写入","需用户点击触发"],["AI 自动创建 / 执行任务","关闭 · 当前版本不支持"],["外部消息发送 / 付款 / 发布","未连接 · 不可执行"],["备份恢复 / 删除 / 导出","操作前确认"],["云端账户与跨设备同步","未配置"]];
+ rows.forEach(([name,state])=>{const p=document.createElement("p");p.textContent=name+"："+state;host.append(p)});
+ const risk=document.getElementById("riskPolicyList");if(risk)risk.textContent="敏感步骤关键词检查已启用：付款、转账、发送消息、发布、公开、删除、账户、密码、payment、transfer、send、message、email、publish、delete、account、password。该检查仅作提醒，不能代替人工审核。";
+}
+function classifyPlanRisks(steps){
+ const patterns=[["资金操作",/付款|支付|转账|汇款|payment|transfer|pay\b/i],["对外发送或发布",/发送|发消息|邮件|发布|公开|send|message|email|publish|post\b/i],["删除或覆盖",/删除|清空|覆盖|销毁|delete|clear|overwrite|destroy/i],["账户与凭据",/账户|账号|密码|密钥|登录|account|password|credential|secret|token/i]];
+ const hits=[];(steps||[]).forEach((step,index)=>patterns.forEach(([label,re])=>{if(re.test(String(step))&&!hits.some(x=>x.label===label&&x.index===index))hits.push({label,index:index+1,step:String(step)});}));return hits;
 }
 function greet(){document.getElementById("status").textContent="贾维斯：我在这里，随时为你服务。"}
 function addTask(){
@@ -368,6 +392,7 @@ function renderPlans(){
   const card=document.createElement("div");card.className="task";card.style.display="block";
   const heading=document.createElement("div");heading.style.fontWeight="bold";heading.style.color="var(--cyan)";heading.textContent=p.goal;
   const status=document.createElement("p");status.className="muted";status.textContent=(p.status==="approved"?"已批准并加入任务":p.status==="cancelled"?"已取消":"待你审核 · 尚未执行");
+  const riskHits=classifyPlanRisks((p.steps||[]).map(x=>x.title));if(riskHits.length){const warning=document.createElement("p");warning.className="muted";warning.style.color="var(--amber)";warning.textContent="风险提示："+riskHits.map(x=>"第"+x.index+"步 · "+x.label).join("；")+"。请人工核实后再决定是否批准。";card.append(warning)}
   const list=document.createElement("ol");list.style.paddingLeft="22px";
   (p.steps||[]).forEach(st=>{
    const li=document.createElement("li"),linked=readStore(STORE.tasks,[]).find(t=>t.planId===p.id&&t.planStepId===st.id);
@@ -389,7 +414,9 @@ function renderPlans(){
 function approvePlan(id){
  const plans=readStore("jarvis_plans_v1",[]);const p=plans.find(x=>x.id===id);
  if(!p||p.status!=="pending")return;
- if(!confirm("批准后将把该计划的所有步骤加入任务中心。是否继续？"))return;
+ const hits=classifyPlanRisks((p.steps||[]).map(x=>x.title));
+ const warning=hits.length?"\n\n风险检查发现："+hits.map(x=>"第"+x.index+"步（"+x.label+"）").join("；")+"。这些步骤不会由 JARVIS 执行，请确认你已理解并愿意将其作为待办任务保存。":"";
+ if(!confirm("批准后将把该计划的所有步骤加入本机任务中心。"+warning+"\n\n确认批准？"))return;
  const tasks=readStore(STORE.tasks,[]);
  (p.steps||[]).forEach((step,index)=>tasks.unshift({id:uid(),title:step.title,note:"来自计划："+p.goal+"（步骤 "+(index+1)+"）",due:"",createdAt:new Date().toISOString(),done:false,completedAt:null,planId:p.id,planStepId:step.id}));
  p.status="approved";p.approvedAt=new Date().toISOString();
@@ -502,7 +529,7 @@ function voice(){
  try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false)}
 }
 function stopVoice(){if(!jarvisRecognition)return;setVoiceStatus("正在停止……",false);try{jarvisRecognition.stop()}catch(e){jarvisRecognition=null;setVoiceStatus("已停止。",false)}}
-showTab("home");updateOverview();renderSystemPulse();renderTasks();updateHudClock();updateConversationState();setInterval(updateHudClock,1000);
+showTab("home");renderPermissionCenter();updateOverview();renderSystemPulse();renderTasks();updateHudClock();updateConversationState();setInterval(updateHudClock,1000);
 </script>
 </body>
 </html>
