@@ -457,6 +457,10 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p class="muted">此功能只在独立测试键中保存一段虚拟样本的 AES-GCM 密文，不读取或加密任务、日报、记忆、计划及其他真实数据。密码不会保存。它不是正式登录锁，也不是全盘加密。</p>
  <div class="row"><button type="button" onclick="createEncryptionPoc()">创建隔离加密样本</button><button type="button" class="secondary" onclick="verifyEncryptionPoc()">验证解密</button><button type="button" class="danger" onclick="clearEncryptionPoc()">清理测试样本</button></div>
  <div id="encryptionPocStatus" class="card muted" aria-live="polite">尚未创建隔离测试样本。此操作不会触碰现有业务数据。</div>
+ <h3>主密码生命周期实验台 · 内存会话</h3>
+ <p class="muted">仅对虚拟样本演练“初始化 → 解锁 → 自动/手动锁定 → 重新解锁”。密钥与密文只存在当前页面内存，不保存、不迁移任何真实数据；刷新页面即丢失实验会话。5 分钟无操作或切换离开页面会自动锁定。</p>
+ <div class="row"><button type="button" onclick="startMasterKeyLifecycleLab()">初始化实验会话</button><button type="button" class="secondary" onclick="unlockMasterKeyLifecycleLab()">重新解锁</button><button type="button" class="danger" onclick="lockMasterKeyLifecycleLab('手动锁定')">立即锁定</button></div>
+ <div id="masterKeyLifecycleStatus" class="card muted" aria-live="polite">实验台锁定 · 尚未创建内存会话。</div>
  <h3>本机版本快照 · 自动恢复保护</h3>
  <p class="muted">每次任务、日报、计划或记忆发生变更前，系统会尝试保存该类别的上一版本。快照只在当前浏览器保存，最多保留 30 个；不包含权限授权设置，不会上传。</p>
  <div class="row"><select id="snapshotSelect" aria-label="选择本机版本快照"><option value="">暂无可用快照</option></select><button class="secondary" onclick="renderLocalSnapshots()">刷新快照</button></div>
@@ -475,7 +479,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 6.7 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 6.8 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1438,6 +1442,64 @@ function clearEncryptionPoc(){
   audit("security.encryption_poc.clear","清理隔离加密演练样本");
   encryptionPocStatus("隔离测试样本已清理并回读确认。其他 JARVIS 数据未触碰。");
  }catch(error){encryptionPocStatus("清理失败："+error.message)}
+}
+
+
+const JARVIS_MASTER_LAB_AAD="JARVIS_MASTER_KEY_LAB_V1";
+const JARVIS_MASTER_LAB_SAMPLE={purpose:"JARVIS master key lifecycle lab",sample:"Synthetic in-memory data only.",schemaVersion:1};
+let jarvisMasterLabSession=null;
+let jarvisMasterLabTimer=null;
+let jarvisMasterLabListenersAttached=false;
+const JARVIS_MASTER_LAB_IDLE_MS=5*60*1000;
+function masterLabStatus(message){const host=document.getElementById("masterKeyLifecycleStatus");if(host)host.textContent=message}
+function clearMasterLabTimer(){if(jarvisMasterLabTimer){clearTimeout(jarvisMasterLabTimer);jarvisMasterLabTimer=null}}
+function lockMasterKeyLifecycleLab(reason="手动锁定"){
+ clearMasterLabTimer();
+ if(jarvisMasterLabSession){jarvisMasterLabSession.key=null;jarvisMasterLabSession=null}
+ masterLabStatus("实验台已锁定（"+reason+"）。内存中的 CryptoKey 引用已释放；浏览器无法保证对运行时内存进行物理清零。重新解锁需再次输入主密码。");
+}
+function refreshMasterLabIdleTimer(){
+ if(!jarvisMasterLabSession)return;
+ clearMasterLabTimer();
+ jarvisMasterLabTimer=setTimeout(()=>lockMasterKeyLifecycleLab("连续 5 分钟无操作，自动锁定"),JARVIS_MASTER_LAB_IDLE_MS);
+}
+function attachMasterLabActivityListeners(){
+ if(jarvisMasterLabListenersAttached)return;
+ jarvisMasterLabListenersAttached=true;
+ ["pointerdown","keydown","touchstart"].forEach(eventName=>document.addEventListener(eventName,()=>refreshMasterLabIdleTimer(),{passive:true}));
+ document.addEventListener("visibilitychange",()=>{if(document.hidden&&jarvisMasterLabSession)lockMasterKeyLifecycleLab("页面进入后台/隐藏状态")});
+}
+async function startMasterKeyLifecycleLab(){
+ try{
+  requirePocCrypto();
+  if(jarvisMasterLabSession)throw new Error("当前已有内存实验会话，请先锁定后再初始化。");
+  const password=prompt("设置实验主密码（至少 12 个字符）。只用于虚拟样本，不会保存：");if(password===null)return;
+  if(password.length<12)throw new Error("密码至少需要 12 个字符。");
+  const confirmation=prompt("请再次输入实验主密码：");if(confirmation===null)return;if(password!==confirmation)throw new Error("两次密码不一致。");
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await deriveBackupKey(password,salt);
+  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_MASTER_LAB_AAD)},key,new TextEncoder().encode(JSON.stringify(JARVIS_MASTER_LAB_SAMPLE)));
+  const restored=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_MASTER_LAB_AAD)},key,cipher);
+  if(new TextDecoder().decode(restored)!==JSON.stringify(JARVIS_MASTER_LAB_SAMPLE))throw new Error("初始化后自检失败。");
+  jarvisMasterLabSession={key,salt,iv,cipher};
+  attachMasterLabActivityListeners();refreshMasterLabIdleTimer();
+  masterLabStatus("实验会话已解锁：虚拟样本加密与解密自检通过。密钥仅保存在当前页面内存；5 分钟无操作或页面隐藏时自动锁定。真实数据未读取或修改。");
+ }catch(error){masterLabStatus("实验会话初始化失败："+error.message)}
+}
+async function unlockMasterKeyLifecycleLab(){
+ try{
+  requirePocCrypto();
+  if(jarvisMasterLabSession)throw new Error("实验会话已经解锁。");
+  const password=prompt("输入实验主密码以重新解锁：");if(password===null)return;if(!password)throw new Error("密码不能为空。");
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await deriveBackupKey(password,salt);
+  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_MASTER_LAB_AAD)},key,new TextEncoder().encode(JSON.stringify(JARVIS_MASTER_LAB_SAMPLE)));
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_MASTER_LAB_AAD)},key,cipher);
+  if(new TextDecoder().decode(plain)!==JSON.stringify(JARVIS_MASTER_LAB_SAMPLE))throw new Error("解锁自检失败。");
+  jarvisMasterLabSession={key,salt,iv,cipher};
+  attachMasterLabActivityListeners();refreshMasterLabIdleTimer();
+  masterLabStatus("实验会话重新解锁成功：本次输入的密码可派生密钥并完成虚拟样本认证。注意：由于本实验不持久化密文，重新解锁是密钥派生流程演示，不是从磁盘恢复真实密文。");
+ }catch(error){masterLabStatus("重新解锁失败："+error.message)}
 }
 
 async function runEncryptionMigrationPreflight(){
