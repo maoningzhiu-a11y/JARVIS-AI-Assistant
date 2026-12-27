@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 8.2</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 8.3</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -477,8 +477,8 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <input id="backupDrillFile" type="file" accept="application/json,.json" class="hidden" onchange="runBackupRecoveryDrill(event)">
  <div id="backupRecoveryDrillSummary" class="card muted" aria-live="polite">尚未执行。验证结果只显示在当前页面，不保存备份内容。</div>
  <div id="backupRecoveryDrillDetails" class="card muted" aria-live="polite"></div>
- <h3>插件管理中心 · 8.2</h3>
- <p class="muted">当前提供受限的内置只读插件示例。插件能力由系统内固定函数提供，不支持上传脚本、远程代码或任意 JavaScript。首次运行前必须明确批准所需权限。</p>
+ <h3>插件生命周期管理 · 8.3</h3>
+ <p class="muted">提供内置只读插件的安装、权限批准、启用、停用、运行和卸载流程。插件能力由系统内固定函数提供，不支持上传脚本、远程代码或任意 JavaScript。</p>
  <div id="pluginManager82" class="card muted" aria-live="polite">插件列表尚未加载。</div>
  <button class="secondary" type="button" onclick="renderPluginManager82()">刷新插件列表</button>
  <h3>模块事件与运行指标 · 8.1</h3>
@@ -1198,7 +1198,7 @@ function approvePlugin82(id){
  if(!confirm("批准插件："+plugin.name+"\n版本："+plugin.version+"\n申请权限："+permissions+"\n\n权限仅限当前浏览器内的固定只读能力。是否批准？"))return;
  const states=readPluginStates82(),check=pluginDependencyCheck82(id,states);
  if(!check.ok){alert("无法批准："+check.reason+"。请先处理依赖。");return}
- states[id]={approved:true,version:plugin.version,approvedAt:new Date().toISOString(),permissions:plugin.permissions.slice()};
+ states[id]={...states[id],installed:true,enabled:false,approved:true,version:plugin.version,installedAt:new Date().toISOString(),approvedAt:new Date().toISOString(),permissions:plugin.permissions.slice()};
  if(savePluginStates82(states)){audit("plugin.approve","批准内置插件："+id);renderPluginManager82()}
 }
 function revokePlugin82(id){
@@ -1207,30 +1207,78 @@ function revokePlugin82(id){
  states[id].approved=false;states[id].revokedAt=new Date().toISOString();
  if(savePluginStates82(states)){audit("plugin.revoke","撤销插件批准："+id);renderPluginManager82()}
 }
+const jarvisPluginRuntime83={};
+function installPlugin83(id){
+ const plugin=JARVIS_PLUGIN_CATALOG_82[id];if(!plugin)return;
+ const states=readPluginStates82(),check=pluginDependencyCheck82(id,states);
+ if(!check.ok){alert("安装前检查未通过："+check.reason);return}
+ if(!confirm("安装内置插件："+plugin.name+"？安装只登记本机内置功能，不下载代码。"))return;
+ states[id]={...states[id],installed:true,enabled:false,approved:false,version:plugin.version,installedAt:new Date().toISOString(),permissions:plugin.permissions.slice()};
+ if(savePluginStates82(states)){audit("plugin.install","安装内置插件："+id);renderPluginManager82()}
+}
+function uninstallPlugin83(id){
+ const states=readPluginStates82();if(!states[id])return;
+ if(!confirm("卸载插件 "+id+"？将删除此插件的本机安装与授权状态，不会删除审计日志。"))return;
+ delete states[id];delete jarvisPluginRuntime83[id];
+ if(savePluginStates82(states)){audit("plugin.uninstall","卸载内置插件："+id);renderPluginManager82()}
+}
+function setPluginEnabled83(id,enabled){
+ const states=readPluginStates82(),state=states[id],plugin=JARVIS_PLUGIN_CATALOG_82[id];
+ if(!plugin||!state||state.installed!==true||state.approved!==true){alert("插件必须先安装并批准权限。");return}
+ if(enabled){
+  const check=pluginDependencyCheck82(id,states);if(!check.ok){alert("无法启用："+check.reason);return}
+  if(state.version!==plugin.version){alert("插件版本已变化，请重新审核。");return}
+ }
+ if(!confirm((enabled?"启用":"停用")+"插件 "+plugin.name+"？"))return;
+ state.enabled=enabled;state.enabledAt=enabled?new Date().toISOString():null;
+ if(!enabled)delete jarvisPluginRuntime83[id];
+ if(savePluginStates82(states)){audit(enabled?"plugin.enable":"plugin.disable",(enabled?"启用":"停用")+"插件："+id);renderPluginManager82()}
+}
 function runPlugin82(id){
  const plugin=JARVIS_PLUGIN_CATALOG_82[id],states=readPluginStates82(),state=states[id];
- if(!plugin||!state||state.approved!==true){alert("插件尚未获批准。");return}
+ if(!plugin||!state||state.installed!==true||state.approved!==true||state.enabled!==true){alert("插件未安装、未获批准或已停用。");return}
  const check=pluginDependencyCheck82(id,states);if(!check.ok){alert("插件依赖检查失败："+check.reason);return}
  if(state.version!==plugin.version){alert("插件版本已变化，请重新审核并批准。");return}
- try{plugin.run();audit("plugin.run","运行内置插件："+id)}
- catch(error){recordRuntimeError("plugin:"+id,error&&error.message?error.message:String(error),"plugin runtime 8.2");alert("插件运行失败："+String(error&&error.message||error))}
+ if(jarvisPluginRuntime83[id]?.running){alert("该插件正在运行，请勿重复启动。");return}
+ const runtime=jarvisPluginRuntime83[id]||(jarvisPluginRuntime83[id]={running:false,runCount:0,lastRunAt:null,lastDurationMs:null,lastError:""});
+ runtime.running=true;runtime.runCount++;const started=Date.now();
+ try{
+  if(typeof plugin.run!=="function")throw new Error("插件入口不可用");
+  plugin.run();runtime.lastError="";runtime.lastRunAt=new Date().toISOString();runtime.lastDurationMs=Date.now()-started;
+  audit("plugin.run","运行内置插件："+id);
+ }catch(error){
+  runtime.lastError=String(error&&error.message||error).slice(0,160);
+  try{recordRuntimeError("plugin:"+id,runtime.lastError,"plugin runtime 8.3")}catch(logError){}
+  alert("插件运行失败，已隔离本次调用："+runtime.lastError);
+ }finally{
+  runtime.running=false;
+  renderPluginManager82();
+ }
 }
 function renderPluginManager82(){
  const host=document.getElementById("pluginManager82");if(!host)return;host.replaceChildren();
  const states=readPluginStates82();
  Object.entries(JARVIS_PLUGIN_CATALOG_82).forEach(([id,plugin])=>{
-  const state=states[id]||{},check=pluginDependencyCheck82(id,states);
+  const state=states[id]||{},check=pluginDependencyCheck82(id,states),runtime=jarvisPluginRuntime83[id]||{};
+  const installed=state.installed===true||state.approved===true,approved=state.approved===true,enabled=state.enabled===true;
   const card=document.createElement("div");card.className="task";card.style.display="block";
   const title=document.createElement("b");title.textContent=plugin.name+" · v"+plugin.version;
   const detail=document.createElement("p");detail.className="muted";detail.textContent=plugin.description+" 权限："+plugin.permissions.join("、")+"；依赖："+(plugin.dependencies.join("、")||"无")+"；"+check.reason;
-  const status=document.createElement("p");status.className="muted";status.textContent=state.approved===true?"已批准":state.revokedAt?"已撤销":"待审核";
-  const actions=document.createElement("div");actions.className="row";
-  const approve=document.createElement("button");approve.type="button";approve.className="secondary";approve.textContent="批准权限";approve.disabled=state.approved===true||!check.ok;approve.onclick=()=>approvePlugin82(id);
-  const revoke=document.createElement("button");revoke.type="button";revoke.className="secondary";revoke.textContent="撤销";revoke.disabled=state.approved!==true;revoke.onclick=()=>revokePlugin82(id);
-  const run=document.createElement("button");run.type="button";run.className="secondary";run.textContent="运行插件";run.disabled=state.approved!==true||!check.ok;run.onclick=()=>runPlugin82(id);
-  actions.append(approve,revoke,run);card.append(title,detail,status,actions);host.append(card);
+  const status=document.createElement("p");status.className="muted";status.textContent=(installed?"已安装":"未安装")+" · "+(approved?"已批准":"未批准")+" · "+(enabled?"已启用":"已停用")+" · "+(runtime.running?"运行中":runtime.lastError?"上次运行异常":"空闲")+(runtime.lastDurationMs!=null?" · "+runtime.lastDurationMs+" ms":"");
+  const actions=document.createElement("div");actions.className="row";actions.style.flexWrap="wrap";
+  const add=(label,disabled,handler)=>{const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;button.disabled=disabled;button.onclick=handler;actions.append(button)};
+  add("安装",installed,()=>installPlugin83(id));
+  add("卸载",!installed,()=>uninstallPlugin83(id));
+  add("批准权限",!installed||approved||!check.ok,()=>approvePlugin82(id));
+  add("撤销权限",!approved,()=>revokePlugin82(id));
+  add("启用",!installed||!approved||enabled||!check.ok,()=>setPluginEnabled83(id,true));
+  add("停用",!enabled,()=>setPluginEnabled83(id,false));
+  add("运行",!enabled||!approved||!installed||!!runtime.running,()=>runPlugin82(id));
+  card.append(title,detail,status,actions);
+  if(runtime.lastError){const error=document.createElement("p");error.className="muted";error.textContent="最近错误："+runtime.lastError;card.append(error)}
+  host.append(card);
  });
- const note=document.createElement("p");note.className="muted";note.textContent="安全限制：仅展示系统内置插件；不加载外部代码。批准状态保存在本机独立键 jarvis_plugins_v1。撤销后插件不能再运行；已写入的审计记录和运行日志不会自动删除。";host.append(note);
+ const note=document.createElement("p");note.className="muted";note.textContent="8.3 生命周期：安装、授权、启用、运行、停用、卸载彼此独立。运行入口仍是系统内置固定函数；这里的隔离是调用级状态与异常隔离，不是浏览器级安全沙盒，也不能中断已启动的异步任务。插件状态保存在本机独立键 jarvis_plugins_v1。";host.append(note);
 }
 const JARVIS_MODULES_80={
  home:{label:"首页",run:()=>{updateOverview();renderSystemPulse()}},
