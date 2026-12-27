@@ -453,6 +453,18 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p class="muted">评估浏览器加密能力、核心数据可读性、JARVIS 存储完整性及可用空间信息。检查不会写入测试数据，不会启动加密或改变现有存储。</p>
  <button class="secondary" type="button" onclick="runEncryptionMigrationPreflight()">运行迁移预检查</button>
  <div id="encryptionMigrationPreflight" class="card muted" aria-live="polite">尚未执行。此检查仅用于判断是否具备进入后续设计/测试阶段的条件。</div>
+ <h3>加密存储格式检查器 · 只读</h3>
+ <p class="muted">只检查独立隔离样本 jarvis_secure_poc_v1 的加密信封结构、版本、算法参数和编码长度；不解密、不读取任务/日报/记忆/计划，不写入或修改任何数据。</p>
+ <button class="secondary" type="button" onclick="inspectEncryptionEnvelope()">执行隔离格式检查</button>
+ <div id="encryptionEnvelopeInspector" class="card muted" aria-live="polite">尚未检查。检查范围仅限隔离测试键。</div>
+ <h3>正式加密存储格式 · 设计规范（未启用）</h3>
+ <div class="card muted">
+  <p><strong>容器：</strong>JARVIS_SECURE_STORE · schemaVersion 1 · 每条记录独立密文。</p>
+  <p><strong>算法：</strong>AES-256-GCM；PBKDF2-SHA256，310,000 次迭代；随机 salt 16 字节、每条记录 IV 12 字节。</p>
+  <p><strong>认证：</strong>每条记录使用绑定容器版本、记录类别与记录 ID 的 AAD；密钥验证器使用独立用途标识，不复用业务记录 AAD。</p>
+  <p><strong>迁移保护：</strong>先导出并验证离线加密备份；旧数据只读保留；分批加密、逐批回读校验；全部验证后才考虑切换；失败时保留旧数据并按预案回滚。</p>
+  <p><strong>恢复边界：</strong>忘记主密码且没有可用恢复密钥时，密文不可恢复；不设置万能后门。以上是设计规范，不代表正式加密存储、登录锁屏或迁移已经实现。</p>
+ </div>
  <h3>隔离加密演练 · 仅虚拟样本</h3>
  <p class="muted">此功能只在独立测试键中保存一段虚拟样本的 AES-GCM 密文，不读取或加密任务、日报、记忆、计划及其他真实数据。密码不会保存。它不是正式登录锁，也不是全盘加密。</p>
  <div class="row"><button type="button" onclick="createEncryptionPoc()">创建隔离加密样本</button><button type="button" class="secondary" onclick="verifyEncryptionPoc()">验证解密</button><button type="button" class="danger" onclick="clearEncryptionPoc()">清理测试样本</button></div>
@@ -479,7 +491,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 6.8 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 6.9 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1445,6 +1457,32 @@ function clearEncryptionPoc(){
 }
 
 
+function inspectEncryptionEnvelope(){
+ const host=document.getElementById("encryptionEnvelopeInspector");if(!host)return;
+ const lines=[];const add=(name,ok,detail)=>lines.push({name,ok:!!ok,detail});
+ try{
+  const raw=localStorage.getItem(JARVIS_ENCRYPTION_POC_KEY);
+  if(raw===null){add("隔离样本存在",false,"未找到独立测试键；请先创建虚拟样本。");}
+  else{
+   let envelope=null;
+   try{envelope=JSON.parse(raw);add("信封 JSON",!!envelope&&typeof envelope==="object"&&!Array.isArray(envelope),"只解析隔离测试信封，不显示密文或样本正文。")}
+   catch(e){add("信封 JSON",false,"隔离测试信封不是有效 JSON。")}
+   if(envelope&&typeof envelope==="object"&&!Array.isArray(envelope)){
+    add("格式标识与版本",envelope.format==="JARVIS_ENCRYPTION_POC"&&envelope.version===1,"要求 JARVIS_ENCRYPTION_POC / version 1。");
+    add("加密算法",envelope.algorithm==="AES-256-GCM","要求 AES-256-GCM。");
+    add("密钥派生参数",envelope.kdf==="PBKDF2-SHA256"&&envelope.iterations===JARVIS_BACKUP_KDF_ITERATIONS,"要求 PBKDF2-SHA256 / "+JARVIS_BACKUP_KDF_ITERATIONS+" 次迭代。");
+    let saltLength=-1,ivLength=-1,cipherLength=-1,encodingOk=true;
+    try{saltLength=base64ToBytes(envelope.salt).length;ivLength=base64ToBytes(envelope.iv).length;cipherLength=base64ToBytes(envelope.ciphertext).length}catch(e){encodingOk=false}
+    add("Base64 编码",encodingOk,"salt、IV 与 ciphertext 必须可解码。");
+    add("随机参数长度",saltLength===16&&ivLength===12,"salt "+(saltLength<0?"无效":saltLength+" 字节")+"；IV "+(ivLength<0?"无效":ivLength+" 字节")+"。");
+    add("密文长度",cipherLength>=17&&cipherLength<=4096,"密文长度 "+(cipherLength<0?"无效":cipherLength+" 字节")+"；隔离样本限制 17–4096 字节。");
+    add("创建时间",typeof envelope.createdAt==="string"&&!Number.isNaN(Date.parse(envelope.createdAt)),"createdAt 必须是可解析的日期时间字符串。");
+   }
+  }
+ }catch(error){add("检查执行",false,"只读检查遇到错误："+error.message)}
+ const passed=lines.filter(x=>x.ok).length;
+ host.textContent="隔离格式检查："+passed+"/"+lines.length+" 项通过。\n"+lines.map(x=>(x.ok?"[通过] ":"[需检查] ")+x.name+"： "+x.detail).join("\n")+"\n\n检查仅覆盖独立隔离测试键；不证明密码可用或密文可解密，也不代表真实业务数据已加密。全程只读，未修改任何存储。";
+}
 const JARVIS_MASTER_LAB_AAD="JARVIS_MASTER_KEY_LAB_V1";
 const JARVIS_MASTER_LAB_SAMPLE={purpose:"JARVIS master key lifecycle lab",sample:"Synthetic in-memory data only.",schemaVersion:1};
 let jarvisMasterLabSession=null;
