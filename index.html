@@ -1301,7 +1301,7 @@ async function importBackupFile(event){
  reader.readAsText(file);
 }
 
-function normalizeMemoryText(value){return String(value||"").toLocaleLowerCase().replace(/[\\s\\p{P}\\p{S}]+/gu,"").trim()}
+function normalizeMemoryText(value){return String(value||"").toLocaleLowerCase().replace(/[\s\p{P}\p{S}]+/gu,"").trim()}
 function findMemoryDuplicates(title,content,memories,excludeId=""){
  const nt=normalizeMemoryText(title),nc=normalizeMemoryText(content);
  return (Array.isArray(memories)?memories:[]).filter(m=>m&&m.id!==excludeId).filter(m=>{
