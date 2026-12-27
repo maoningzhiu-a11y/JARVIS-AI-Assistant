@@ -537,6 +537,19 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <div id="migrationCompare93Details" class="card muted" aria-live="polite"></div>
   <div id="migrationRollback93Summary" class="card muted" aria-live="polite">尚未运行虚拟回滚演练。</div>
 
+  <h4>迁移计划管理器 · JARVIS 9.4</h4>
+  <p class="muted">将迁移前工作拆分为阶段。状态修改先保留在当前页面，只有点击“确认保存计划”并再次确认后才写入独立本机键。标记完成代表用户自述，不代表系统认证。请勿在备注中填写密码、恢复密钥或业务正文。</p>
+  <div class="row wrap">
+   <button class="secondary" type="button" onclick="renderMigrationPlan94()">读取本机计划</button>
+   <button class="secondary" type="button" onclick="saveMigrationPlan94()">确认保存计划</button>
+   <button class="secondary" type="button" onclick="exportMigrationPlan94()">导出脱敏计划</button>
+   <button class="danger" type="button" onclick="clearMigrationPlan94()">清空本机计划</button>
+  </div>
+  <div id="migrationPlan94Summary" class="card muted" aria-live="polite">计划尚未读取。所有阶段默认为“未开始”。</div>
+  <div id="migrationPlan94Stages" class="card"></div>
+  <div id="migrationPlan94Status" class="muted" aria-live="polite">尚未保存任何迁移计划。</div>
+  <div class="card muted"><strong>9.4安全边界：</strong>只保存迁移计划元数据到独立键 jarvis_migration_plan_v94；不保存备份内容、密码、恢复密钥或业务正文。正式迁移阶段永久锁定，本版本不执行真实迁移、加密切换或数据回滚。</div>
+
   <h4>离线恢复准备清单 · JARVIS 9.2</h4>
   <p class="muted">这是人工操作指引，不会生成、接收或保存你的密码/恢复密钥。请勿把密钥输入 JARVIS 页面或发给任何人。每项需在真实完成后再自行勾选；勾选状态不会被系统当作验证凭证。</p>
   <div class="card">
@@ -3229,6 +3242,84 @@ function runMigrationRollbackDrill93(){
   if(JSON.stringify(Array.from(working.entries()))!==before)throw new Error("虚拟样本回滚后与原始状态不一致");
   summary.textContent="虚拟回滚演练通过：模拟变更失败后，内存 Map 已恢复原始虚拟数据。未读取或写入真实 localStorage，也未执行真实迁移。";
  }catch(error){summary.textContent="虚拟回滚演练失败："+String(error&&error.message||error)}
+}
+
+
+const MIGRATION_PLAN_KEY_94="jarvis_migration_plan_v94";
+const MIGRATION_STAGES_94=[
+ {id:"backup",title:"1. 备份准备",precondition:"准备最新备份，并将副本与日常设备分开保管。"},
+ {id:"integrity",title:"2. 备份完整性核验",precondition:"使用 9.1 检查备份结构与 SHA-256；加密备份需完成本机认证解密。"},
+ {id:"recovery",title:"3. 离线恢复演练",precondition:"在隔离设备/浏览器中实际恢复副本并核对关键数据。"},
+ {id:"diff",title:"4. 数据差异复核",precondition:"完成 9.3 差异比较，由用户解释新增、缺失和变化记录。"},
+ {id:"rollback",title:"5. 回滚方案确认",precondition:"明确失败停止条件、旧数据保留位置和人工回退步骤。"},
+ {id:"approval",title:"6. 用户审批",precondition:"前五阶段均已由用户核对；审批仅记录用户决定，不触发迁移。"},
+ {id:"execute",title:"7. 正式迁移",precondition:"本阶段在 9.4 中永久锁定；不提供执行入口。",locked:true}
+];
+const MIGRATION_STAGE_STATUSES_94=["未开始","进行中","已完成","阻塞"];
+let migrationPlanDraft94=null;
+function emptyMigrationPlan94(){return {version:1,updatedAt:null,stages:MIGRATION_STAGES_94.map(stage=>({id:stage.id,status:"未开始",note:""}))}}
+function normalizeMigrationPlan94(value){
+ const base=emptyMigrationPlan94();
+ if(!value||value.version!==1||!Array.isArray(value.stages))return base;
+ base.updatedAt=typeof value.updatedAt==="string"?value.updatedAt:null;
+ base.stages=base.stages.map(stage=>{
+  const found=value.stages.find(item=>item&&item.id===stage.id);
+  if(!found)return stage;
+  const status=MIGRATION_STAGE_STATUSES_94.includes(found.status)?found.status:"未开始";
+  return {id:stage.id,status:stage.id==="execute"?"未开始":status,note:typeof found.note==="string"?found.note.slice(0,500):""};
+ });
+ return base;
+}
+function renderMigrationPlan94(){
+ const summary=document.getElementById("migrationPlan94Summary"),container=document.getElementById("migrationPlan94Stages"),status=document.getElementById("migrationPlan94Status");
+ if(!summary||!container||!status)return;
+ try{
+  const raw=localStorage.getItem(MIGRATION_PLAN_KEY_94),parsed=raw?JSON.parse(raw):emptyMigrationPlan94();
+  migrationPlanDraft94=normalizeMigrationPlan94(parsed);
+  const completed=migrationPlanDraft94.stages.filter(item=>item.status==="已完成"&&item.id!=="execute").length;
+  const blocked=migrationPlanDraft94.stages.filter(item=>item.status==="阻塞").length;
+  summary.textContent="本机计划："+(raw?"已读取":"尚未保存，使用空白草稿")+"；用户自述完成 "+completed+"/6 阶段；阻塞 "+blocked+" 阶段。正式迁移：锁定。";
+  container.replaceChildren();
+  MIGRATION_STAGES_94.forEach(stage=>{
+   const item=migrationPlanDraft94.stages.find(x=>x.id===stage.id),section=document.createElement("section");section.className="card";
+   const heading=document.createElement("strong");heading.textContent=stage.title+(stage.locked?" · 永久锁定":"");section.append(heading);
+   const pre=document.createElement("p");pre.className="muted";pre.textContent="前置条件："+stage.precondition;section.append(pre);
+   const select=document.createElement("select");select.setAttribute("aria-label",stage.title+"状态");
+   MIGRATION_STAGE_STATUSES_94.forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;select.append(option)});
+   select.value=stage.locked?"未开始":item.status;select.disabled=!!stage.locked;select.addEventListener("change",()=>{item.status=select.value});section.append(select);
+   if(item.status==="已完成"&&!stage.locked){const hint=document.createElement("p");hint.className="muted";hint.textContent="标记含义：用户自述完成，系统未独立认证。";section.append(hint)}
+   const note=document.createElement("textarea");note.maxLength=500;note.rows=2;note.placeholder="可选备注（最多 500 字；不要填写密码、密钥或业务正文）";note.value=item.note;note.setAttribute("aria-label",stage.title+"备注");note.addEventListener("input",()=>{item.note=note.value.slice(0,500)});section.append(note);container.append(section);
+  });
+  status.textContent=raw?"已读取本机计划。修改尚未保存。":"尚无已保存计划；当前显示默认空白草稿。";
+ }catch(error){migrationPlanDraft94=emptyMigrationPlan94();summary.textContent="读取计划失败："+String(error&&error.message||error);container.replaceChildren();status.textContent="本机计划读取失败；未修改存储。"}
+}
+function saveMigrationPlan94(){
+ const status=document.getElementById("migrationPlan94Status");if(!migrationPlanDraft94)renderMigrationPlan94();if(!migrationPlanDraft94)return;
+ const finalStage=migrationPlanDraft94.stages.find(x=>x.id==="execute");if(finalStage){finalStage.status="未开始";finalStage.note=""}
+ if(!confirm("确认将当前迁移计划保存到本机独立键？这只保存计划元数据，不执行迁移。"))return;
+ try{
+  const payload={version:1,updatedAt:new Date().toISOString(),stages:migrationPlanDraft94.stages.map(x=>({id:x.id,status:x.id==="execute"?"未开始":x.status,note:String(x.note||"").slice(0,500)}))};
+  localStorage.setItem(MIGRATION_PLAN_KEY_94,JSON.stringify(payload));
+  const check=JSON.parse(localStorage.getItem(MIGRATION_PLAN_KEY_94)||"null");
+  if(!check||check.version!==1||!Array.isArray(check.stages)||check.stages.length!==MIGRATION_STAGES_94.length)throw new Error("保存后回读结构不匹配");
+  migrationPlanDraft94=normalizeMigrationPlan94(check);renderMigrationPlan94();
+  if(status)status.textContent="计划已保存并完成结构回读验证。阶段完成状态均为用户自述，不是系统认证。";
+ }catch(error){if(status)status.textContent="保存或回读失败："+String(error&&error.message||error)+"。请勿将计划视为已保存。"}
+}
+function clearMigrationPlan94(){
+ const status=document.getElementById("migrationPlan94Status");
+ if(!confirm("确定清空独立迁移计划键？只删除 jarvis_migration_plan_v94，不影响任务、日报、记忆、计划或备份。"))return;
+ try{localStorage.removeItem(MIGRATION_PLAN_KEY_94);if(localStorage.getItem(MIGRATION_PLAN_KEY_94)!==null)throw new Error("删除后回读仍发现该键");migrationPlanDraft94=emptyMigrationPlan94();renderMigrationPlan94();if(status)status.textContent="独立迁移计划已清空，并确认该键不存在。其他业务数据未触及。"}
+ catch(error){if(status)status.textContent="清空失败："+String(error&&error.message||error)}
+}
+function exportMigrationPlan94(){
+ const status=document.getElementById("migrationPlan94Status");
+ try{
+  if(!migrationPlanDraft94)renderMigrationPlan94();
+  const safe={version:1,exportedAt:new Date().toISOString(),stages:MIGRATION_STAGES_94.map(stage=>{const item=migrationPlanDraft94.stages.find(x=>x.id===stage.id);return {stage:stage.title,status:stage.locked?"未开放":item.status==="已完成"?"用户自述完成":item.status}}),notice:"本报告不包含备注、密码、恢复密钥或业务数据；状态不构成系统认证。正式迁移在 JARVIS 9.4 中锁定。"};
+  const blob=new Blob([JSON.stringify(safe,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="jarvis-migration-plan-94-redacted.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  if(status)status.textContent="已导出脱敏计划报告；报告不含备注和任何业务数据。";
+ }catch(error){if(status)status.textContent="导出失败："+String(error&&error.message||error)}
 }
 
 function exportRecoveryPlan92(){
