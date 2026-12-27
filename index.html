@@ -478,6 +478,12 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <input id="backupDrillFile" type="file" accept="application/json,.json" class="hidden" onchange="runBackupRecoveryDrill(event)">
  <div id="backupRecoveryDrillSummary" class="card muted" aria-live="polite">尚未执行。验证结果只显示在当前页面，不保存备份内容。</div>
  <div id="backupRecoveryDrillDetails" class="card muted" aria-live="polite"></div>
+ 
+ <h3>插件配置变更快照与安全回退 · 8.8</h3>
+ <p class="muted">安装、授权、撤销、启停、卸载和配置导入前自动保存快照（最多 20 个）。可恢复最近快照；恢复前会再次创建保护快照，并且所有插件一律停用、撤销批准。只恢复插件配置，不回退程序代码。</p>
+ <div class="row" style="flex-wrap:wrap"><button class="secondary" type="button" onclick="createPluginSnapshot88('用户手动快照')&&renderPluginSnapshotStatus88()">创建当前配置快照</button><button class="secondary" type="button" onclick="restoreLatestPluginSnapshot88()">恢复最近快照</button></div>
+ <p id="pluginSnapshot88Status" class="muted" aria-live="polite">快照状态尚未读取。</p>
+
  <h3>插件生命周期管理 · 8.3</h3>
  <p class="muted">提供内置只读插件的安装、权限批准、启用、停用、运行和卸载流程。插件能力由系统内固定函数提供，不支持上传脚本、远程代码或任意 JavaScript。</p>
  <div id="pluginManager82" class="card muted" aria-live="polite">插件列表尚未加载。</div>
@@ -1237,29 +1243,33 @@ async function approvePlugin82(id){
  if(!check.ok){alert("无法批准："+check.reason+"。请先处理依赖。");return}
  const manifestCheck=validatePluginManifest84(id);if(!manifestCheck.ok){alert("插件清单检查失败："+manifestCheck.reason);return}
  const integrity=await pluginManifestSha256_85(id);if(!integrity){alert("当前环境不支持 SHA-256，无法批准插件。");return}
+ if(!createPluginSnapshot88("批准前："+id))return;
  states[id]={...states[id],installed:true,enabled:false,approved:true,quarantined:false,version:plugin.version,manifestFingerprint:pluginManifestFingerprint84(id),manifestSha256:integrity,installedAt:new Date().toISOString(),approvedAt:new Date().toISOString(),permissions:plugin.permissions.slice()};
  if(savePluginStates82(states)){audit("plugin.approve","批准内置插件："+id);renderPluginManager82()}
 }
 function revokePlugin82(id){
  const states=readPluginStates82();if(!states[id])return;
  if(!confirm("撤销插件 "+id+" 的批准状态？"))return;
+ if(!createPluginSnapshot88("撤销授权前："+id))return;
  states[id].approved=false;states[id].enabled=false;states[id].revokedAt=new Date().toISOString();
  if(savePluginStates82(states)){audit("plugin.revoke","撤销插件批准："+id);renderPluginManager82()}
 }
 const jarvisPluginRuntime83={};
-async async function installPlugin83(id){
+async function installPlugin83(id){
  const plugin=JARVIS_PLUGIN_CATALOG_82[id];if(!plugin)return;
  const states=readPluginStates82(),check=pluginDependencyCheck82(id,states);
  if(!check.ok){alert("安装前检查未通过："+check.reason);return}
  if(!confirm("安装内置插件："+plugin.name+"？安装只登记本机内置功能，不下载代码。"))return;
  const manifestCheck=validatePluginManifest84(id);if(!manifestCheck.ok){alert("插件清单检查失败："+manifestCheck.reason);return}
  const integrity=await pluginManifestSha256_85(id);if(!integrity){alert("当前环境不支持 SHA-256，无法安装插件。");return}
+ if(!createPluginSnapshot88("安装前："+id))return;
  states[id]={...states[id],installed:true,enabled:false,approved:false,quarantined:false,version:plugin.version,manifestFingerprint:pluginManifestFingerprint84(id),manifestSha256:integrity,installedAt:new Date().toISOString(),permissions:plugin.permissions.slice()};
  if(savePluginStates82(states)){audit("plugin.install","安装内置插件："+id);renderPluginManager82()}
 }
 function uninstallPlugin83(id){
  const states=readPluginStates82();if(!states[id])return;
  if(!confirm("卸载插件 "+id+"？将删除此插件的本机安装与授权状态，不会删除审计日志。"))return;
+ if(!createPluginSnapshot88("卸载前："+id))return;
  delete states[id];delete jarvisPluginRuntime83[id];
  if(savePluginStates82(states)){audit("plugin.uninstall","卸载内置插件："+id);renderPluginManager82()}
 }
@@ -1272,11 +1282,12 @@ function setPluginEnabled83(id,enabled){
   if(state.version!==plugin.version){alert("插件版本已变化，请重新审核。");return}
  }
  if(!confirm((enabled?"启用":"停用")+"插件 "+plugin.name+"？"))return;
+ if(!createPluginSnapshot88((enabled?"启用":"停用")+"前："+id))return;
  state.enabled=enabled;state.enabledAt=enabled?new Date().toISOString():null;
  if(!enabled)delete jarvisPluginRuntime83[id];
  if(savePluginStates82(states)){audit(enabled?"plugin.enable":"plugin.disable",(enabled?"启用":"停用")+"插件："+id);renderPluginManager82()}
 }
-async async function runPlugin82(id){
+async function runPlugin82(id){
  const plugin=JARVIS_PLUGIN_CATALOG_82[id],states=readPluginStates82(),state=states[id];
  if(!plugin||!state||state.installed!==true||state.approved!==true||state.enabled!==true||state.quarantined===true){alert("插件未安装、未获批准、已停用或已隔离。");return}
  const manifestCheck=validatePluginManifest84(id);if(!manifestCheck.ok){alert("插件清单检查失败："+manifestCheck.reason);return}
@@ -1342,6 +1353,69 @@ function renderPluginHistory86(host){
  host.append(section);
 }
 
+
+const JARVIS_PLUGIN_SNAPSHOTS_STORE_88="jarvis_plugin_config_snapshots_v1";
+function readPluginSnapshots88(){
+ try{const value=JSON.parse(localStorage.getItem(JARVIS_PLUGIN_SNAPSHOTS_STORE_88)||"[]");return Array.isArray(value)?value.filter(x=>x&&typeof x==="object").slice(0,20):[]}
+ catch(error){return []}
+}
+function createPluginSnapshot88(reason){
+ const states=readPluginStates82(),plugins=[];
+ Object.keys(JARVIS_PLUGIN_CATALOG_82).forEach(id=>{
+  const state=states[id];if(!state||state.installed!==true)return;
+  const plugin=JARVIS_PLUGIN_CATALOG_82[id];
+  plugins.push({id,installed:true,version:String(state.version||""),apiVersion:plugin.apiVersion,manifestFingerprint:String(state.manifestFingerprint||""),manifestSha256:String(state.manifestSha256||""),permissions:Array.isArray(state.permissions)?state.permissions.slice():[],quarantined:state.quarantined===true});
+ });
+ const snapshots=readPluginSnapshots88();
+ snapshots.unshift({createdAt:new Date().toISOString(),reason:String(reason||"插件配置变更").slice(0,100),plugins});
+ try{localStorage.setItem(JARVIS_PLUGIN_SNAPSHOTS_STORE_88,JSON.stringify(snapshots.slice(0,20)));return true}
+ catch(error){alert("无法创建插件配置变更前快照，已取消本次操作以保护回退能力。请检查浏览器本机存储空间。");return false}
+}
+function renderPluginSnapshotStatus88(){
+ const host=document.getElementById("pluginSnapshot88Status");if(!host)return;
+ const rows=readPluginSnapshots88();
+ host.textContent=rows.length?"已保存 "+rows.length+" 个变更前快照；最近："+rows[0].createdAt+" · "+(rows[0].reason||"配置变更")+" · "+(Array.isArray(rows[0].plugins)?rows[0].plugins.length:0)+" 个插件。":"尚无插件配置快照。";
+}
+async function restoreLatestPluginSnapshot88(){
+ const snapshot=readPluginSnapshots88()[0];
+ if(!snapshot){alert("没有可恢复的插件配置快照。");return}
+ if(!Array.isArray(snapshot.plugins)){alert("快照结构无效，已拒绝恢复。");return}
+ const restored={};
+ for(const item of snapshot.plugins){
+  const plugin=JARVIS_PLUGIN_CATALOG_82[item.id];
+  if(!plugin||item.installed!==true||item.version!==plugin.version||item.apiVersion!==plugin.apiVersion||item.manifestFingerprint!==pluginManifestFingerprint84(item.id)||!Array.isArray(item.permissions)||item.permissions.length!==plugin.permissions.length||item.permissions.some((p,index)=>p!==plugin.permissions[index])){alert("快照与当前内置插件目录不兼容，拒绝恢复："+String(item.id));return}
+  const sha=await pluginManifestSha256_85(item.id);
+  if(!sha||sha!==item.manifestSha256){alert("快照 SHA-256 校验失败，拒绝恢复："+item.id);return}
+  restored[item.id]={installed:true,enabled:false,approved:false,quarantined:item.quarantined===true,version:plugin.version,manifestFingerprint:pluginManifestFingerprint84(item.id),manifestSha256:sha,permissions:plugin.permissions.slice(),restoredAt:new Date().toISOString()};
+ }
+ if(!confirm("将恢复最近一次插件配置快照（"+Object.keys(restored).length+" 个插件）。所有插件都会停用且撤销批准，必须重新授权。当前配置将先自动快照。是否继续？"))return;
+ if(!createPluginSnapshot88("恢复快照前自动保护"))return;
+ const before=localStorage.getItem(JARVIS_PLUGIN_STORE_82);
+ if(!savePluginStates82(restored))return;
+ try{
+  const check=JSON.parse(localStorage.getItem(JARVIS_PLUGIN_STORE_82)||"{}");
+  const ok=Object.keys(restored).every(id=>check[id]&&check[id].installed===true&&check[id].enabled===false&&check[id].approved===false);
+  if(!ok)throw new Error("回读校验失败");
+  const status=document.getElementById("pluginSnapshot88Status");if(status)status.textContent="快照恢复完成：已恢复 "+Object.keys(restored).length+" 个插件配置，全部停用且未批准。";
+  renderPluginManager82();
+ }catch(error){
+  try{if(before===null)localStorage.removeItem(JARVIS_PLUGIN_STORE_82);else localStorage.setItem(JARVIS_PLUGIN_STORE_82,before)}catch(rollbackError){}
+  alert("快照恢复回读失败，已尝试回滚到恢复前配置。");
+ }
+}
+function getPluginCatalogDrift88(){
+ const states=readPluginStates82(),rows=[];
+ Object.keys(JARVIS_PLUGIN_CATALOG_82).forEach(id=>{
+  const state=states[id];if(!state||state.installed!==true)return;
+  const plugin=JARVIS_PLUGIN_CATALOG_82[id],differences=[];
+  if(state.version!==plugin.version)differences.push("版本变化");
+  if(state.manifestFingerprint!==pluginManifestFingerprint84(id))differences.push("清单变化");
+  if(!Array.isArray(state.permissions)||JSON.stringify(state.permissions)!==JSON.stringify(plugin.permissions))differences.push("权限变化");
+  rows.push({id,name:plugin.name,drift:differences.length>0,differences});
+ });
+ return rows;
+}
+
 const JARVIS_PLUGIN_BACKUP_FORMAT_87="JARVIS_PLUGIN_CONFIG_BACKUP";
 function exportPluginConfig87(){
  const states=readPluginStates82(),plugins=[];
@@ -1402,6 +1476,7 @@ function applyPluginImport87(){
  const preview=window.jarvisPluginImportPreview87;
  if(!Array.isArray(preview)||!preview.length){alert("请先选择并通过校验的插件配置备份。");return}
  if(!confirm("即将导入 "+preview.length+" 个插件配置。所有插件都会保持停用且未批准；不会导入运行历史或其他数据。是否继续？"))return;
+ if(!createPluginSnapshot88("配置导入前自动保护"))return;
  const before=localStorage.getItem(JARVIS_PLUGIN_STORE_82),states=readPluginStates82();
  preview.forEach(item=>{states[item.id]={...item,enabled:false,approved:false}});
  if(!savePluginStates82(states)){alert("插件配置写入失败，未确认保存。");return}
@@ -1442,6 +1517,13 @@ function renderPluginManager82(){
   if(runtime.lastError){const error=document.createElement("p");error.className="muted";error.textContent="最近错误："+runtime.lastError;card.append(error)}
   host.append(card);
  });
+ 
+ const drift=getPluginCatalogDrift88();
+ const driftLine=document.createElement("p");driftLine.className="muted";
+ driftLine.textContent=drift.length?"内置目录差异检查："+drift.filter(x=>x.drift).length+" 个插件需要重新审核："+drift.filter(x=>x.drift).map(x=>x.name+"（"+x.differences.join("、")+"）").join("；"):"内置目录差异检查：已安装插件与当前目录一致。";
+ host.append(driftLine);
+ renderPluginSnapshotStatus88();
+
  const note=document.createElement("p");note.className="muted";note.textContent="8.6 运行记录与健康概览：最多保存 100 条本机插件运行结果；健康百分比只按最近最多 20 条记录中的成功比例计算，不代表安全评级或整体可用性。运行记录保存在独立键 jarvis_plugin_history_v1。\n8.5 完整性与隔离：安装/批准时记录 SHA-256 清单摘要，运行前重新计算并比对；运行失败或超时后自动停用并隔离，需人工确认后才能重新启用。SHA-256 校验的是当前内置清单，不是代码签名、远程来源证明或独立安全沙盒。";host.append(note);
 }
 const JARVIS_MODULES_80={
@@ -2409,7 +2491,7 @@ function compareBackupDataset(data){
  push(!duplicateReportKeys,"日报键检查","空白日报键 "+duplicateReportKeys+"。");
  return out;
 }
-async async function classifyRuntimeError79(row){
+async function classifyRuntimeError79(row){
  const kind=String(row&&row.kind||"unknown").toLowerCase();
  if(kind==="javascript"||kind==="promise"||kind.startsWith("startup:"))return "high";
  if(kind==="repair"||kind.includes("storage")||kind.includes("backup"))return "medium";
