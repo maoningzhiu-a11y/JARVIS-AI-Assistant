@@ -63,7 +63,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.7</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.8</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -179,7 +179,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div id="auditList" aria-live="polite"></div>
 </section>
 <section id="tab-security" class="panel hidden">
- <h3>系统权限中心 · JARVIS 2.3</h3>
+ <h3>系统权限中心 · JARVIS 2.8</h3>
  <p class="muted">权限遵循最小授权原则。当前版本只提供本机数据管理与 AI 建议，不具备后台自主执行外部操作的能力。</p>
  <div class="grid">
   <div class="card"><b>低风险 · 读取与建议</b><p>读取当前页面内本机任务数据用于统计；生成 AI 对话和计划建议。AI 请求会发送用户输入到已配置的后端。</p><span class="pill">按用户主动操作触发</span></div>
@@ -202,6 +202,16 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
   <input id="syncImportFile" type="file" accept="application/json,.json" onchange="analyzeIncomingChangeFile(event)">
   <button class="secondary" onclick="checkSyncJournalHealth()">检查本机变更日志</button>
   <div id="syncConflictReport" class="muted" aria-live="polite">尚未分析其他设备的变更记录。</div>
+  <h4>数据分类授权 · 默认全部关闭</h4>
+  <p class="muted">仅用于未来同步准备。当前没有云端同步，勾选不会上传数据；个人记忆单独授权且默认关闭。</p>
+  <label><input id="consent_task" type="checkbox" style="width:auto;min-height:0;margin-right:8px">任务数据</label>
+  <label><input id="consent_report" type="checkbox" style="width:auto;min-height:0;margin-right:8px">日报数据</label>
+  <label><input id="consent_plan" type="checkbox" style="width:auto;min-height:0;margin-right:8px">计划数据</label>
+  <label><input id="consent_memory" type="checkbox" style="width:auto;min-height:0;margin-right:8px">个人记忆（敏感，默认关闭）</label>
+  <div class="row"><button class="secondary" onclick="saveSyncConsent()">保存授权设置</button><button class="danger" onclick="revokeSyncConsent()">撤销全部授权</button></div>
+  <p id="syncConsentStatus" class="muted" aria-live="polite">正在读取授权状态…</p>
+  <h4>同步前本机预览</h4><div id="syncPreview" class="muted" aria-live="polite">尚未生成预览。</div>
+  <button class="secondary" onclick="renderSyncPreview()">刷新预览</button>
   <p class="muted">变更队列只保存记录编号和操作元数据，不包含任务、日报或记忆正文；尚未连接云端，也不会自动上传。</p>
  </div>
  <h3>未来同步规则</h3>
@@ -229,7 +239,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 2.7 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 2.8 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -344,25 +354,54 @@ function analyzeIncomingChangeFile(event){
  reader.onerror=()=>{host.textContent="读取文件失败。";event.target.value=""};
  reader.readAsText(file);
 }
+function getConflictChoices(){try{return JSON.parse(localStorage.getItem("jarvis_sync_conflict_choices_v1")||"{}")}catch(e){return {}}}
+function saveConflictChoice(conflict,index,choice){
+ const choices=getConflictChoices(),key=JSON.stringify([conflict.recordType,conflict.recordId,conflict.localDeviceId,conflict.incomingDeviceId]);
+ choices[key]={recordType:conflict.recordType,recordId:conflict.recordId,localDeviceId:conflict.localDeviceId,incomingDeviceId:conflict.incomingDeviceId,choice,updatedAt:new Date().toISOString(),status:"intent_only"};
+ try{localStorage.setItem("jarvis_sync_conflict_choices_v1",JSON.stringify(choices));audit("sync.conflict.choice","记录冲突处理意向："+choice,conflict.recordId);renderSyncConflictReport()}catch(e){alert("无法保存冲突处理意向："+e.message)}
+}
 function renderSyncConflictReport(){
  const host=document.getElementById("syncConflictReport");if(!host)return;
  try{
   const report=JSON.parse(localStorage.getItem("jarvis_sync_conflict_report_v1")||"null");
   if(!report){host.textContent="尚未分析其他设备的变更记录。";return}
-  const rows=report.conflicts||[];
+  const rows=report.conflicts||[],choices=getConflictChoices();
   host.replaceChildren();
-  const summary=document.createElement("p");
-  summary.textContent="最近分析："+report.analyzedAt+" · 潜在冲突："+rows.length+" 项。";
-  host.append(summary);
+  const summary=document.createElement("p");summary.textContent="最近分析："+report.analyzedAt+" · 潜在冲突："+rows.length+" 项。";host.append(summary);
   if(!rows.length){const ok=document.createElement("p");ok.textContent="未发现不同设备同时修改相同记录的迹象。";host.append(ok);return}
-  rows.slice(0,30).forEach(x=>{
-   const p=document.createElement("p");
-   p.textContent=x.recordType+" / "+x.recordId+"：本机设备 "+x.localDeviceId+"（"+x.localOperation+"）与导入设备 "+x.incomingDeviceId+"（"+x.incomingOperation+"）均有变更。";
-   host.append(p);
+  rows.slice(0,30).forEach((x,index)=>{
+   const key=JSON.stringify([x.recordType,x.recordId,x.localDeviceId,x.incomingDeviceId]),saved=choices[key];
+   const wrap=document.createElement("div");wrap.className="card";wrap.style.margin="10px 0";
+   const p=document.createElement("p");p.textContent=x.recordType+" / "+x.recordId+"：本机设备 "+x.localDeviceId+"（"+x.localOperation+"）与导入设备 "+x.incomingDeviceId+"（"+x.incomingOperation+"）均有变更。";wrap.append(p);
+   const state=document.createElement("p");state.className="muted";state.textContent=saved?"已记录意向："+({local:"本机优先",incoming:"另一设备优先",later:"稍后处理"}[saved.choice]||"未知")+" · "+saved.updatedAt+"（尚未应用）":"尚未选择处理意向";wrap.append(state);
+   [["本机优先","local"],["另一设备优先","incoming"],["稍后处理","later"]].forEach(([label,value])=>{const btn=document.createElement("button");btn.className="secondary";btn.style.margin="3px";btn.textContent=label;btn.onclick=()=>saveConflictChoice(x,index,value);wrap.append(btn)});
+   host.append(wrap);
   });
-  const note=document.createElement("p");note.textContent="这是基于变更元数据的潜在冲突提示，不包含记录内容；JARVIS 尚未合并或覆盖任何数据。";
-  host.append(note);
+  const note=document.createElement("p");note.className="muted";note.textContent="处理意向仅保存在本机，不会读取远端正文、合并或覆盖记录；“另一设备优先”也只是待未来同步服务执行的意向。";host.append(note);
  }catch(e){host.textContent="冲突报告读取失败："+e.message}
+}
+function getSyncConsent(){try{const value=JSON.parse(localStorage.getItem("jarvis_sync_consent_v1")||"null");return value&&value.categories?value:{schemaVersion:1,categories:{task:false,report:false,plan:false,memory:false}}}catch(e){return {schemaVersion:1,categories:{task:false,report:false,plan:false,memory:false}}}}
+function renderSyncConsent(){
+ const consent=getSyncConsent(),labels={task:"授权任务",report:"授权日报",plan:"授权计划",memory:"授权个人记忆（默认关闭）"};
+ Object.keys(labels).forEach(key=>{const el=document.getElementById("consent_"+key);if(el)el.checked=!!consent.categories[key]});
+ const status=document.getElementById("syncConsentStatus");if(status)status.textContent="当前已授权类别："+Object.keys(labels).filter(k=>consent.categories[k]).map(k=>labels[k].replace("授权","")).join("、")||"无（全部默认关闭）";
+ renderSyncPreview();
+}
+function saveSyncConsent(){
+ const categories={task:false,report:false,plan:false,memory:false};
+ Object.keys(categories).forEach(key=>{const el=document.getElementById("consent_"+key);categories[key]=!!(el&&el.checked)});
+ try{localStorage.setItem("jarvis_sync_consent_v1",JSON.stringify({schemaVersion:1,categories,updatedAt:new Date().toISOString()}));audit("sync.consent.update","更新未来同步数据类别授权");renderSyncConsent();alert("授权设置已保存在本机。当前没有任何数据上传。")}catch(e){alert("授权设置保存失败："+e.message)}
+}
+function revokeSyncConsent(){
+ try{localStorage.setItem("jarvis_sync_consent_v1",JSON.stringify({schemaVersion:1,categories:{task:false,report:false,plan:false,memory:false},updatedAt:new Date().toISOString()}));audit("sync.consent.revoke","撤销全部未来同步类别授权");renderSyncConsent();alert("全部未来同步类别授权已撤销；没有数据上传或删除。")}catch(e){alert("撤销授权失败："+e.message)}
+}
+function renderSyncPreview(){
+ const host=document.getElementById("syncPreview");if(!host)return;
+ const c=getSyncConsent().categories,items=[];
+ const specs=[["task","任务",()=>readStore(STORE.tasks,[]).length],["report","日报",()=>Object.keys(readStore(STORE.reports,{})).length],["plan","计划",()=>readStore(STORE.plans,[]).length],["memory","个人记忆",()=>readStore(STORE.memories,[]).length]];
+ let total=0;
+ specs.forEach(([key,label,count])=>{if(c[key]){const n=count();items.push(label+"："+n+" 条");total+=n}});
+ host.textContent=items.length?"本机预览（仅统计，不读取正文、不上传）："+items.join("；")+"。合计 "+total+" 条。":"预览为空：尚未授权任何数据类别。";
 }
 
 function writeStore(key,value){
@@ -732,7 +771,7 @@ function voice(){
  try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false)}
 }
 function stopVoice(){if(!jarvisRecognition)return;setVoiceStatus("正在停止……",false);try{jarvisRecognition.stop()}catch(e){jarvisRecognition=null;setVoiceStatus("已停止。",false)}}
-showTab("home");renderPermissionCenter();updateOverview();renderSystemPulse();renderTasks();updateHudClock();updateConversationState();setInterval(updateHudClock,1000);
+showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();updateHudClock();updateConversationState();setInterval(updateHudClock,1000);
 </script>
 </body>
 </html>
