@@ -559,6 +559,13 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <div id="migrationGate95Summary" class="card muted" aria-live="polite">尚未检查审批门槛。</div>
   <div id="migrationGate95Details" class="card muted" aria-live="polite"></div>
   <div id="migrationApproval95Status" class="muted" aria-live="polite">尚无审批记录。</div>
+  <h4>审批有效期与最终只读检查 · JARVIS 9.6</h4>
+  <p class="muted">审批记录有效期为 7 天；迁移计划五个准备阶段的状态发生变化时，旧审批自动失效。最终检查仅读取迁移计划与审批元数据、浏览器加密能力，不读取业务正文、不写入数据、不发网络请求。</p>
+  <div class="row wrap">
+   <button class="secondary" type="button" onclick="refreshMigrationGate96()">刷新审批有效性</button>
+   <button class="secondary" type="button" onclick="runFinalMigrationCheck96()">运行最终只读检查</button>
+  </div>
+  <div id="migrationFinalCheck96" class="card muted" aria-live="polite">尚未运行最终只读检查。</div>
   <div class="card muted"><strong>9.4安全边界：</strong>只保存迁移计划元数据到独立键 jarvis_migration_plan_v94；不保存备份内容、密码、恢复密钥或业务正文。正式迁移阶段永久锁定，本版本不执行真实迁移、加密切换或数据回滚。</div>
 
   <h4>离线恢复准备清单 · JARVIS 9.2</h4>
@@ -3314,7 +3321,8 @@ function saveMigrationPlan94(){
   const check=JSON.parse(localStorage.getItem(MIGRATION_PLAN_KEY_94)||"null");
   if(!check||check.version!==1||!Array.isArray(check.stages)||check.stages.length!==MIGRATION_STAGES_94.length)throw new Error("保存后回读结构不匹配");
   migrationPlanDraft94=normalizeMigrationPlan94(check);renderMigrationPlan94();
-  if(status)status.textContent="计划已保存并完成结构回读验证。阶段完成状态均为用户自述，不是系统认证。";
+  const invalidated=invalidateMigrationApproval96("迁移计划已保存，旧审批已自动撤销。");
+  if(status)status.textContent="计划已保存并完成结构回读验证。阶段完成状态均为用户自述，不是系统认证。"+(invalidated?" 原审批已因计划变更自动失效。":"");
  }catch(error){if(status)status.textContent="保存或回读失败："+String(error&&error.message||error)+"。请勿将计划视为已保存。"}
 }
 function clearMigrationPlan94(){
@@ -3390,6 +3398,88 @@ function exportMigrationRisk95(){
   const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="jarvis-migration-risk-report-95.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   if(status)status.textContent="已导出脱敏风险报告；未执行迁移。";
  }catch(error){if(status)status.textContent="风险报告导出失败："+String(error&&error.message||error)}
+}
+
+const MIGRATION_APPROVAL_TTL_96=7*24*60*60*1000;
+function migrationPlanFingerprint96(){
+ const plan=migrationPlanDraft94||normalizeMigrationPlan94(JSON.parse(localStorage.getItem(MIGRATION_PLAN_KEY_94)||"null"));
+ return JSON.stringify(plan.stages.filter(x=>x.id!=="execute").map(x=>({id:x.id,status:x.status})));
+}
+function invalidateMigrationApproval96(reason){
+ const raw=localStorage.getItem(MIGRATION_APPROVAL_KEY_95);if(!raw)return false;
+ try{
+  const record=JSON.parse(raw),fingerprint=migrationPlanFingerprint96(),expired=!record||!record.approvedAt||Date.now()-Date.parse(record.approvedAt)>MIGRATION_APPROVAL_TTL_96;
+  const changed=!record||record.planFingerprint!==fingerprint;
+  if(expired||changed){localStorage.removeItem(MIGRATION_APPROVAL_KEY_95);if(localStorage.getItem(MIGRATION_APPROVAL_KEY_95)!==null)throw new Error("旧审批删除后仍存在");const status=document.getElementById("migrationApproval95Status");if(status)status.textContent=reason||"审批已过期或计划已变化，旧审批已自动撤销。";return true}
+  return false;
+ }catch(error){const status=document.getElementById("migrationApproval95Status");if(status)status.textContent="审批有效性无法确认："+String(error&&error.message||error);return false}
+}
+function refreshMigrationGate96(){
+ const status=document.getElementById("migrationApproval95Status");
+ try{
+  renderMigrationPlan94();
+  const invalidated=invalidateMigrationApproval96("审批已过期或迁移阶段状态已变化，旧审批已自动撤销。");
+  refreshMigrationGate95();
+  if(invalidated&&status)status.textContent="旧审批已自动撤销。请在重新核对准备阶段后重新审批。";
+  else if(status&&!localStorage.getItem(MIGRATION_APPROVAL_KEY_95))status.textContent="没有有效审批记录。";
+ }catch(error){if(status)status.textContent="审批有效性检查失败："+String(error&&error.message||error)}
+}
+function recordMigrationApproval95(){
+ const status=document.getElementById("migrationApproval95Status");
+ try{
+  renderMigrationPlan94();const gate=migrationGateReport95();
+  if(!gate.ready){refreshMigrationGate95();if(status)status.textContent="未记录审批：前五个准备阶段必须全部标记为用户自述完成，且不能有阻塞项。";return}
+  if(!confirm("确认记录用户审批？记录有效期 7 天；任何准备阶段状态变化都会使其失效。本操作不执行迁移。"))return;
+  const fingerprint=migrationPlanFingerprint96(),approvedAt=new Date().toISOString();
+  const record={version:2,approvedAt,expiresAt:new Date(Date.now()+MIGRATION_APPROVAL_TTL_96).toISOString(),planFingerprint:fingerprint,stageStatuses:gate.rows.map(row=>({id:row.id,status:row.status}))};
+  localStorage.setItem(MIGRATION_APPROVAL_KEY_95,JSON.stringify(record));
+  const check=JSON.parse(localStorage.getItem(MIGRATION_APPROVAL_KEY_95)||"null");
+  if(!check||check.version!==2||check.approvedAt!==approvedAt||check.planFingerprint!==fingerprint||!Array.isArray(check.stageStatuses)||check.stageStatuses.length!==5)throw new Error("审批记录回读校验失败");
+  if(status)status.textContent="用户审批记录已保存，7 天后过期；阶段状态变化会自动撤销。正式迁移仍锁定。";
+  refreshMigrationGate95();
+ }catch(error){if(status)status.textContent="审批记录保存失败："+String(error&&error.message||error)}
+}
+function refreshMigrationGate95(){
+ const summary=document.getElementById("migrationGate95Summary"),details=document.getElementById("migrationGate95Details"),approval=document.getElementById("migrationApproval95Status");
+ if(!summary||!details||!approval)return;
+ try{
+  renderMigrationPlan94();
+  const gate=migrationGateReport95(),raw=localStorage.getItem(MIGRATION_APPROVAL_KEY_95);
+  details.replaceChildren();
+  gate.rows.forEach(row=>{const p=document.createElement("p");p.textContent=row.title+"："+row.status+(row.status==="已完成"?"（用户自述）":"");details.append(p)});
+  summary.textContent=gate.ready?"审批门槛满足：前五个准备阶段均为用户自述完成；仍需人工判断风险。":"审批被拦截：还有 "+gate.incomplete.length+" 个准备阶段未完成，其中阻塞 "+gate.blocked.length+" 个。";
+  if(raw){
+   const record=JSON.parse(raw),expired=record.version!==2||!record.approvedAt||Date.now()-Date.parse(record.approvedAt)>MIGRATION_APPROVAL_TTL_96||record.planFingerprint!==migrationPlanFingerprint96();
+   if(expired){invalidateMigrationApproval96("审批已过期或计划状态已变化，旧审批已自动撤销。");approval.textContent="旧审批已失效并撤销。"}
+   else approval.textContent="有效的用户审批记录："+record.approvedAt+"；到期："+record.expiresAt+"。不构成迁移许可。";
+  }else approval.textContent="尚无审批记录。";
+ }catch(error){summary.textContent="门槛检查失败："+String(error&&error.message||error);details.replaceChildren();approval.textContent="审批状态无法确认。"}
+}
+function runFinalMigrationCheck96(){
+ const output=document.getElementById("migrationFinalCheck96");if(!output)return;
+ output.replaceChildren();
+ const checks=[];
+ try{
+  const planRaw=localStorage.getItem(MIGRATION_PLAN_KEY_94),approvalRaw=localStorage.getItem(MIGRATION_APPROVAL_KEY_95);
+  let planValid=false,plan=null,approvalValid=false,approval=null;
+  try{plan=planRaw?JSON.parse(planRaw):null;planValid=!!(plan&&plan.version===1&&Array.isArray(plan.stages)&&plan.stages.length===MIGRATION_STAGES_94.length)}catch(error){}
+  checks.push(["迁移计划元数据",planValid?"结构可读取":"未保存或结构无效"]);
+  let gate=null;
+  if(planValid){migrationPlanDraft94=normalizeMigrationPlan94(plan);gate=migrationGateReport95()}
+  checks.push(["五阶段准备门槛",gate?(gate.ready?"用户自述阶段均完成":"尚有未完成或阻塞阶段"):"无法检查"]);
+  try{
+   approval=approvalRaw?JSON.parse(approvalRaw):null;
+   approvalValid=!!(approval&&approval.version===2&&approval.planFingerprint===migrationPlanFingerprint96()&&Date.parse(approval.expiresAt)>Date.now());
+  }catch(error){}
+  checks.push(["审批有效性",approvalValid?"记录有效（用户自述）":approvalRaw?"审批缺失、过期或计划已变化":"尚无审批记录"]);
+  checks.push(["Web Crypto API",!!(window.crypto&&window.crypto.subtle)?"浏览器提供接口":"当前环境不可用"]);
+  checks.push(["安全上下文",window.isSecureContext?"安全上下文":"非安全上下文"]);
+  checks.push(["正式迁移执行入口","锁定；未提供执行入口"]);
+  checks.forEach(([label,value])=>{const p=document.createElement("p");p.textContent=label+"："+value;output.append(p)});
+  const all=planValid&&gate&&gate.ready&&approvalValid&&!!(window.crypto&&window.crypto.subtle)&&window.isSecureContext;
+  const conclusion=document.createElement("strong");conclusion.textContent=all?"只读检查条件满足；仍不代表正式迁移获准。":"发现未满足项；不应推进正式迁移。";output.append(conclusion);
+  const note=document.createElement("p");note.className="muted";note.textContent="本检查仅读取独立迁移计划和审批元数据及浏览器能力，不读取任务、日报、记忆或计划正文，不写入本机存储，不发网络请求。";output.append(note);
+ }catch(error){const p=document.createElement("p");p.textContent="最终检查失败："+String(error&&error.message||error);output.append(p)}
 }
 function exportRecoveryPlan92(){
  const status=document.getElementById("recoveryPlan92Status");
