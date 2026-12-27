@@ -332,6 +332,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div class="row"><button class="secondary" onclick="runFullHealthCheck()">立即执行完整检查</button><span id="healthLastRun" class="muted">尚未执行</span></div>
  <div id="healthSummary" class="card" aria-live="polite">等待手动检查。</div>
  <div id="healthDetails" class="card" aria-live="polite"></div>
+ <h3>自动诊断中心 · 4.6</h3>
+ <p class="muted">执行只读检查，不写入、不删除、不上传任何个人数据。</p>
+ <button class="secondary" id="runDiagnosticsBtn" onclick="runAutomatedDiagnostics()">运行自动诊断</button>
+ <div id="diagnosticsSummary" class="card" aria-live="polite">尚未运行自动诊断。</div>
+ <div id="diagnosticsResults" class="card" aria-live="polite"></div>
  <div id="healthRecommendations" class="card" aria-live="polite"></div>
  <h3>本机数据修复向导</h3>
  <p class="muted">先将原始数据原样隔离保存，再允许重置为该类别空结构。不会尝试猜测或拼接损坏内容。</p>
@@ -836,7 +841,7 @@ function inspectSnapshotIntegrity(){
  let bytes=0;try{bytes=new TextEncoder().encode(JSON.stringify(rows)).length}catch(e){}
  return {count:rows.length,issues,bytes};
 }
-async function runFullHealthCheck(){
+async async function runFullHealthCheck(){
  const summary=document.getElementById("healthSummary"),details=document.getElementById("healthDetails"),recommend=document.getElementById("healthRecommendations"),last=document.getElementById("healthLastRun");
  if(summary)summary.textContent="正在进行只读检查……";
  const data=inspectLocalData(),snap=inspectSnapshotIntegrity(),storageBytes=storageAdapter.estimate(Object.values(STORE))+snap.bytes;
@@ -850,6 +855,30 @@ async function runFullHealthCheck(){
  if(recommend){recommend.textContent=problems.length?"建议：先导出完整备份；针对异常数据逐项检查来源。不要直接删除损坏记录或覆盖原数据。修复前保留原始文件副本。":"建议：继续定期导出完整 JSON 备份。健康检查只覆盖当前浏览器可访问的数据，不代表云端或设备硬件状态。"}
  if(last)last.textContent="检查时间："+new Date().toLocaleTimeString("zh-CN");
  audit("system.health_check","执行本机只读健康检查："+(problems.length?"发现异常":"未发现异常"));
+}
+
+async function runAutomatedDiagnostics(){
+ const button=document.getElementById("runDiagnosticsBtn"),summary=document.getElementById("diagnosticsSummary"),host=document.getElementById("diagnosticsResults");
+ if(button)button.disabled=true;
+ if(summary)summary.textContent="正在执行只读自动诊断……";
+ const results=[];
+ const add=(name,ok,detail,level="check")=>results.push({name,ok,detail,level});
+ try{
+  let storageReadable=false;try{const keys=Object.keys(localStorage);storageReadable=Array.isArray(keys);add("本机存储可读取",storageReadable,"已成功读取 localStorage 键列表")}catch(e){add("本机存储可读取",false,e.message)}
+  let local=[];try{local=inspectLocalData();add("核心数据结构",local.every(x=>x.ok),local.map(x=>(x.ok?"正常":"异常")+": "+x.name).join("；")||"未发现核心数据项")}catch(e){add("核心数据结构",false,e.message)}
+  try{const snap=inspectSnapshotIntegrity();add("本机快照索引",snap.issues.length===0,"快照 "+snap.count+" 条；异常 "+snap.issues.length+" 项")}catch(e){add("本机快照索引",false,e.message)}
+  try{const raw=localStorage.getItem("jarvis_workspace_state_v1"),state=raw?JSON.parse(raw):null;const valid=state===null||(state&&typeof state==="object");add("会话存储格式",valid,"会话数据"+(state?"可解析":"尚未创建"))}catch(e){add("会话存储格式",false,e.message)}
+  try{const raw=localStorage.getItem("jarvis_sync_changes_v1"),rows=raw?JSON.parse(raw):[];add("本机变更日志",Array.isArray(rows),"变更记录 "+(Array.isArray(rows)?rows.length:"格式异常")+" 条")}catch(e){add("本机变更日志",false,e.message)}
+  try{const errors=readRuntimeErrors();add("运行错误日志",Array.isArray(errors),"当前保留 "+errors.length+" 条错误摘要")}catch(e){add("运行错误日志",false,e.message)}
+  add("浏览器网络状态",navigator.onLine!==false,navigator.onLine===false?"设备当前报告离线":"设备当前报告在线（不代表 AI 后端可用）","info");
+  const speech=!!(window.SpeechRecognition||window.webkitSpeechRecognition);add("语音识别能力",true,speech?"检测到浏览器语音识别 API":"未检测到语音识别 API；文字对话仍可使用","info");
+ }catch(e){add("诊断执行过程",false,e.message)}
+ const failed=results.filter(x=>!x.ok&&x.level!=="info").length,passed=results.length-failed;
+ if(summary)summary.textContent="诊断完成："+passed+"/"+results.length+" 项通过"+(failed?" · "+failed+" 项需要关注":" · 未发现阻断性问题")+" · "+new Date().toLocaleString("zh-CN");
+ if(host){host.replaceChildren();results.forEach(x=>{const p=document.createElement("p");p.className="muted";p.textContent=(x.ok?"✓ ":"⚠ ")+x.name+" — "+x.detail;host.append(p)})}
+ audit("system.diagnostics","执行只读自动诊断："+passed+"/"+results.length+" 项通过");
+ if(button)button.disabled=false;
+ return {passed,total:results.length,failed};
 }
 
 function renderSystemPulse(){const tasks=readStore(STORE.tasks,[]),plans=readStore(STORE.plans,[]),open=tasks.filter(t=>!t.done);document.getElementById("pulseOpen").textContent=open.length;document.getElementById("pulseOverdue").textContent=open.filter(t=>t.due&&t.due<today()).length;document.getElementById("pulsePlans").textContent=plans.filter(p=>p.status==="pending").length;let bytes=0;try{bytes=storageAdapter.estimate([STORE.tasks,STORE.reports,STORE.memories,STORE.plans,STORE.audit])}catch(e){storageAdapter.lastError="存储检查失败："+e.message}const health=checkStorageHealth();if(health.length)storageAdapter.lastError=health.join("；");else storageAdapter.lastError=null;document.getElementById("pulseStorage").textContent="本地数据估算："+Math.round(bytes/1024*10)/10+" KB · 健康检查："+(health.length?health.join("；"):"数据结构与读写测试正常")+" · 不代表云端同步";const state=storageAdapter.lastError?"需检查":"正常",storage=document.getElementById("hudStorageState"),status=document.getElementById("hudStatus");if(storage)storage.textContent=state;if(status)status.textContent=storageAdapter.lastError?storageAdapter.lastError:"本机数据接口正常 · "+tasks.length+" 项任务 · "+plans.length+" 项计划；尚未连接云端服务。";renderTaskRadar()}
