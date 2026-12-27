@@ -509,7 +509,7 @@ function renderTaskAdvisor(tasks){
  const heading=document.createElement("b");heading.textContent="本地任务分析 · 不调用外部 AI";host.append(heading);
  const summary=document.createElement("p");summary.className="muted";summary.textContent="待办 "+open.length+" 项 · 逾期 "+overdue.length+" 项 · 3天内到期 "+dueSoon.length+" 项 · 等待前置任务 "+blocked.length+" 项";host.append(summary);
  const ranked=open.slice().sort((a,b)=>{
-  const score=t=>((t.due&&t.due<todayDate)?100:0)+(t.priority==="high"?30:t.priority==="medium"?15:0)+(t.due&&t.due<=new Date(Date.now()+3*86400000).toISOString().slice(0,10)?20:0)+(Number(t.progress)||0)/10);
+  const score=t=>((t.due&&t.due<todayDate)?100:0)+(t.priority==="high"?30:t.priority==="medium"?15:0)+(t.due&&t.due<=new Date(Date.now()+3*86400000).toISOString().slice(0,10)?20:0)+(Number(t.progress)||0)/10;
   return score(b)-score(a);
  });
  const next=ranked.find(t=>!blocked.includes(t));
