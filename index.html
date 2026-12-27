@@ -177,21 +177,30 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p class="muted">仅在本机浏览器保存最近 300 条操作摘要；不记录任务说明、日报正文或个人记忆内容。</p>
  <div class="row"><button class="secondary" onclick="renderAudit()">刷新记录</button><button onclick="exportAudit()">导出记录</button><button class="danger" onclick="clearAudit()">清空记录</button></div>
  <div id="auditList" aria-live="polite"></div>
+ <h3>运行错误追踪</h3><p class="muted">仅记录错误类型、简短消息和发生时间，不主动采集任务或记忆正文。</p>
+ <div class="row"><button class="secondary" onclick="renderRuntimeErrors()">刷新错误</button><button class="secondary" onclick="exportRuntimeErrors()">导出错误报告</button><button class="danger" onclick="clearRuntimeErrors()">清空错误记录</button></div>
+ <div id="runtimeErrorList" aria-live="polite"></div>
 </section>
 <section id="tab-security" class="panel hidden">
- <h3>系统权限中心 · JARVIS 3.2</h3>
+ <h3>系统权限中心 · JARVIS 3.3</h3>
  <p class="muted">权限遵循最小授权原则。当前版本只提供本机数据管理与 AI 建议，不具备后台自主执行外部操作的能力。</p>
  <div class="grid">
   <div class="card"><b>低风险 · 读取与建议</b><p>读取当前页面内本机任务数据用于统计；生成 AI 对话和计划建议。AI 请求会发送用户输入到已配置的后端。</p><span class="pill">按用户主动操作触发</span></div>
   <div class="card"><b>中风险 · 本机写入</b><p>创建、编辑任务，保存日报与记忆，保存计划草案。只在用户点击对应按钮后写入当前浏览器。</p><span class="pill">用户主动操作</span></div>
   <div class="card"><b>高风险 · 导出、覆盖与删除</b><p>删除记录、清空日志、导出个人数据、恢复备份覆盖本机数据。操作前显示确认提示。</p><span class="pill">二次确认</span></div>
  </div>
- <h3>系统健康监控中心 · JARVIS 3.2</h3>
+ <h3>系统健康监控中心 · JARVIS 3.3</h3>
  <p class="muted">只读检查本机数据结构、快照内容与浏览器存储状态。检测不会自动修复、覆盖或删除任何数据。</p>
  <div class="row"><button class="secondary" onclick="runFullHealthCheck()">立即执行完整检查</button><span id="healthLastRun" class="muted">尚未执行</span></div>
  <div id="healthSummary" class="card" aria-live="polite">等待手动检查。</div>
  <div id="healthDetails" class="card" aria-live="polite"></div>
  <div id="healthRecommendations" class="card" aria-live="polite"></div>
+ <h3>本机数据修复向导</h3>
+ <p class="muted">先将原始数据原样隔离保存，再允许重置为该类别空结构。不会尝试猜测或拼接损坏内容。</p>
+ <label for="repairDataKey">选择需要修复的数据类别</label>
+ <select id="repairDataKey"><option value="jarvis_tasks_v1">任务</option><option value="jarvis_reports_v1">日报</option><option value="jarvis_memories_v1">个人记忆</option><option value="jarvis_plans_v1">计划</option><option value="jarvis_audit_v1">操作记录</option></select>
+ <div class="row"><button class="secondary" onclick="inspectRepairTarget()">检查所选数据</button><button class="danger" onclick="quarantineAndResetData()">隔离原数据并重置</button><button class="secondary" onclick="restoreQuarantinedData()">恢复隔离数据</button></div>
+ <div id="repairStatus" class="card muted" aria-live="polite">尚未选择修复操作。</div>
  <h3>当前授权状态</h3><div id="permissionStatus" class="card" aria-live="polite"></div>
  <h3>AI 任务风险评估</h3><p class="muted">计划批准前会检查涉及付款、账户、发送、公开发布、删除或凭据等敏感动作的步骤。命中时会提示你逐项确认；JARVIS 不会替你执行这些动作。</p><div id="riskPolicyList" class="card" aria-live="polite"></div>
  <h3>云端与设备权限</h3><div class="card"><p>云端账户：未配置</p><p>多设备同步：未实现</p><p>电脑 / 手机远程控制：未连接</p><p>后台常驻与定时自主执行：未实现</p></div>
@@ -261,7 +270,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 3.2 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 3.3 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -579,17 +588,82 @@ function restoreLocalSnapshot(){
  renderLocalSnapshots();if(item.key===STORE.tasks){renderTasks();updateOverview()}if(item.key===STORE.plans)renderPlans();if(item.key===STORE.memories)renderMemories();if(item.key===STORE.reports)generateReport();
 }
 function clearLocalSnapshots(){
- if(!confirm("确定清空本机全部版本快照？这不会删除任务、日报、计划或记忆，但快照无法恢复。"))return;
+ if(!confirmCriticalAction("清空全部快照历史","快照无法恢复；已锁定版本也会被删除。业务记录不受影响。"))return;
  try{localStorage.removeItem(SNAPSHOT_KEY);audit("snapshot.clear","清空本机版本快照");renderLocalSnapshots()}catch(e){alert("清空失败："+e.message)}
 }
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function audit(action,description,entityId){const rows=readStore(STORE.audit,[]);rows.unshift({id:uid(),at:new Date().toISOString(),action,description:String(description||"").slice(0,160),entityId:entityId||null});writeStore(STORE.audit,rows.slice(0,300))}
 function exportAudit(){const payload={format:"JARVIS_AUDIT_LOG",schemaVersion:1,exportedAt:new Date().toISOString(),entries:readStore(STORE.audit,[])};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-audit-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);audit("audit.export","导出操作记录");}
-function renderAudit(){const host=document.getElementById("auditList");if(!host)return;host.replaceChildren();const rows=readStore(STORE.audit,[]);if(!rows.length){host.textContent="暂无操作记录。";return}rows.forEach(x=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=x.description;const meta=document.createElement("p");meta.className="muted";meta.textContent=(x.at||"")+" · "+(x.action||"操作");body.append(title,meta);el.append(body);host.append(el)})}
-function clearAudit(){if(!confirm("确定清空本机保存的全部操作记录？此操作不可撤销。"))return;if(writeStore(STORE.audit,[]))renderAudit()}
+function renderAudit(){renderRuntimeErrors();const host=document.getElementById("auditList");if(!host)return;host.replaceChildren();const rows=readStore(STORE.audit,[]);if(!rows.length){host.textContent="暂无操作记录。";return}rows.forEach(x=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=x.description;const meta=document.createElement("p");meta.className="muted";meta.textContent=(x.at||"")+" · "+(x.action||"操作");body.append(title,meta);el.append(body);host.append(el)})}
+function clearAudit(){if(!confirmCriticalAction("清空操作记录","本机保存的操作摘要将被删除。"))return;if(writeStore(STORE.audit,[]))renderAudit()}
 function checkStorageHealth(){const specs=[[STORE.tasks,"array"],[STORE.reports,"object"],[STORE.memories,"array"],[STORE.plans,"array"],[STORE.audit,"array"]],problems=[];try{for(const [key,type] of specs){const raw=storageAdapter.get(key);if(raw===null)continue;const value=JSON.parse(raw);if(type==="array"&&!Array.isArray(value))problems.push(key+" 数据类型异常");if(type==="object"&&(!value||typeof value!=="object"||Array.isArray(value)))problems.push(key+" 数据类型异常")}}catch(e){problems.push("数据无法解析："+e.message)}const probe="__jarvis_health_probe__";try{storageAdapter.set(probe,"ok");if(storageAdapter.get(probe)!=="ok")problems.push("本机写入回读不一致")}catch(e){problems.push("本机写入测试失败："+e.message)}finally{try{storageAdapter.remove(probe)}catch(e){problems.push("临时检测键清理失败")}}return problems}
 function renderTaskRadar(){const host=document.getElementById("taskRadar");if(!host)return;host.replaceChildren();const open=readStore(STORE.tasks,[]).filter(t=>!t.done),counts=[["高优先级",open.filter(t=>t.priority==="high").length],["中优先级",open.filter(t=>(t.priority||"medium")==="medium").length],["低优先级",open.filter(t=>t.priority==="low").length],["未设置",open.filter(t=>!["high","medium","low"].includes(t.priority)).length]],max=Math.max(1,...counts.map(x=>x[1]));counts.forEach(([label,count])=>{const line=document.createElement("div");line.style.cssText="display:grid;grid-template-columns:76px 1fr 28px;gap:8px;align-items:center;margin:9px 0";const name=document.createElement("small");name.textContent=label;const track=document.createElement("div");track.style.cssText="height:9px;background:#10263c;border-radius:9px;overflow:hidden";const fill=document.createElement("div");fill.style.cssText="height:100%;width:"+(count/max*100)+"%;background:linear-gradient(90deg,#087ca9,#55dfff);border-radius:9px";track.append(fill);const value=document.createElement("b");value.textContent=count;value.style.cssText="font-size:12px;text-align:right;color:var(--cyan)";line.append(name,track,value);host.append(line)});const urgent=open.filter(t=>t.due&&t.due<=today()).sort((a,b)=>(a.due||"").localeCompare(b.due||"")).slice(0,3),note=document.createElement("p");note.className="muted";note.textContent=urgent.length?"优先关注："+urgent.map(t=>t.title+(t.due<today()?"（已逾期）":"（今天到期）")).join("；"):"当前没有逾期或今天到期的未完成任务。";host.append(note)}
+
+
+const RUNTIME_ERROR_KEY="jarvis_runtime_errors_v1";
+const REPAIR_QUARANTINE_KEY="jarvis_repair_quarantine_v1";
+function readRuntimeErrors(){try{const x=JSON.parse(localStorage.getItem(RUNTIME_ERROR_KEY)||"[]");return Array.isArray(x)?x:[]}catch(e){return []}}
+function recordRuntimeError(kind,message,source){
+ try{const rows=readRuntimeErrors();rows.unshift({id:uid(),at:new Date().toISOString(),kind:String(kind||"error").slice(0,40),message:String(message||"未知错误").slice(0,240),source:String(source||"").slice(0,160)});localStorage.setItem(RUNTIME_ERROR_KEY,JSON.stringify(rows.slice(0,100)))}catch(e){}
+}
+function renderRuntimeErrors(){
+ const host=document.getElementById("runtimeErrorList");if(!host)return;host.replaceChildren();const rows=readRuntimeErrors();
+ if(!rows.length){host.textContent="暂无运行错误记录。";return}
+ rows.forEach(x=>{const p=document.createElement("p");p.className="muted";p.textContent=(x.at||"")+" · "+(x.kind||"error")+" · "+(x.message||"")+(x.source?" · "+x.source:"");host.append(p)})
+}
+function exportRuntimeErrors(){
+ const payload={format:"JARVIS_RUNTIME_ERRORS",exportedAt:new Date().toISOString(),entries:readRuntimeErrors()};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="jarvis-runtime-errors-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function clearRuntimeErrors(){
+ if(!confirmCriticalAction("清空运行错误记录","最多 100 条本机错误摘要将被删除。"))return;
+ try{localStorage.removeItem(RUNTIME_ERROR_KEY);audit("runtime.errors.clear","清空运行错误记录");renderRuntimeErrors()}catch(e){alert("清空失败："+e.message)}
+}
+function confirmCriticalAction(action,detail){
+ return confirm("重要操作确认\n"+action+"\n"+detail+"\n\n请确认已理解影响，是否继续？");
+}
+function inspectRepairTarget(){
+ const key=document.getElementById("repairDataKey")?.value,host=document.getElementById("repairStatus");if(!key||!host)return;
+ let raw;try{raw=localStorage.getItem(key)}catch(e){host.textContent="读取失败："+e.message;return}
+ if(raw===null){host.textContent="该类别目前没有保存数据。";return}
+ const expected=key===STORE.reports?"object":"array";let valid=false,detail="";
+ try{const value=JSON.parse(raw);valid=expected==="array"?Array.isArray(value):!!value&&typeof value==="object"&&!Array.isArray(value);detail=valid?"JSON 与顶层结构正常":"JSON 可解析，但顶层结构异常"}catch(e){detail="JSON 解析失败："+e.message}
+ host.textContent="类别："+key+" · 原始数据长度："+raw.length+" 字符 · "+detail+(valid?"。无需修复。":"。可先隔离原文，再决定是否重置。");
+}
+function quarantineAndResetData(){
+ const key=document.getElementById("repairDataKey")?.value,host=document.getElementById("repairStatus");if(!key||!host)return;
+ const defaults={[STORE.tasks]:[],[STORE.reports]:{},[STORE.memories]:[],[STORE.plans]:[],[STORE.audit]:[]};
+ let raw;try{raw=localStorage.getItem(key)}catch(e){host.textContent="读取失败："+e.message;return}
+ if(raw===null){host.textContent="所选类别没有数据，无需修复。";return}
+ let valid=false;try{const value=JSON.parse(raw);valid=key===STORE.reports?!!value&&typeof value==="object"&&!Array.isArray(value):Array.isArray(value)}catch(e){}
+ if(valid){host.textContent="当前数据可解析且顶层结构正常。为避免误删，向导不会重置有效数据。";return}
+ if(!confirmCriticalAction("隔离并重置数据", "将原始字符串完整保存到本机隔离区，然后把 "+key+" 重置为空结构。请先导出完整备份。"))return;
+ try{
+  const box=JSON.parse(localStorage.getItem(REPAIR_QUARANTINE_KEY)||"{}");
+  box[key]={raw,quarantinedAt:new Date().toISOString()};
+  localStorage.setItem(REPAIR_QUARANTINE_KEY,JSON.stringify(box));
+  localStorage.setItem(key,JSON.stringify(defaults[key]));
+  audit("data.repair.reset","隔离原始数据并重置："+key);
+  host.textContent="已隔离原始数据并重置该类别。原始内容仍在本机隔离区，可使用“恢复隔离数据”还原。";
+  runFullHealthCheck();
+ }catch(e){host.textContent="修复失败："+e.message+"。请勿重复操作，先检查本机存储空间。";recordRuntimeError("repair",e.message,key)}
+}
+function restoreQuarantinedData(){
+ const key=document.getElementById("repairDataKey")?.value,host=document.getElementById("repairStatus");if(!key||!host)return;
+ try{
+  const box=JSON.parse(localStorage.getItem(REPAIR_QUARANTINE_KEY)||"{}"),item=box[key];
+  if(!item||typeof item.raw!=="string"){host.textContent="没有该类别的隔离原始数据。";return}
+  if(!confirmCriticalAction("恢复隔离原始数据","将用隔离区原始内容覆盖当前 "+key+"。建议先导出当前数据。"))return;
+  const before=localStorage.getItem(key);
+  if(before!==null){box[key].lastBeforeRestore={raw:before,at:new Date().toISOString()};localStorage.setItem(REPAIR_QUARANTINE_KEY,JSON.stringify(box))}
+  localStorage.setItem(key,item.raw);
+  audit("data.repair.restore","恢复隔离原始数据："+key);
+  host.textContent="已恢复隔离原始字符串。请立即运行完整健康检查；如果原数据本身损坏，异常会再次显示。";
+  runFullHealthCheck();
+ }catch(e){host.textContent="恢复隔离数据失败："+e.message;recordRuntimeError("repair-restore",e.message,key)}
+}
 
 function inspectLocalData(){
  const specs=[[STORE.tasks,"array"],[STORE.reports,"object"],[STORE.memories,"array"],[STORE.plans,"array"],[STORE.audit,"array"]];
@@ -883,6 +957,7 @@ async function exportBackup(){
    const bytes=new TextEncoder().encode(JSON.stringify(payload.data));
    const digest=await crypto.subtle.digest("SHA-256",bytes);
    payload.integrity={algorithm:"SHA-256",digest:Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("")};
+   await verifyBackupIntegrity(payload);
   }else{payload.integrity={algorithm:"unavailable",digest:null}}
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="jarvis-backup-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
@@ -918,7 +993,7 @@ async function importBackupFile(event){
    const backup=JSON.parse(String(reader.result||"")),error=validateBackup(backup);if(error)throw new Error(error);
    const integrity=await verifyBackupIntegrity(backup);
    const integrityNote=integrity.verified?"SHA-256 校验通过。":(integrity.legacy?"该备份为旧版或未附加校验值，无法确认文件完整性。":"");
-   if(!confirm("即将用备份中的任务、日报、记忆和计划覆盖当前浏览器数据。"+integrityNote+"建议先导出当前数据。确认恢复吗？")){status.textContent="已取消恢复，当前数据未更改。";return}
+   if(!confirmCriticalAction("恢复完整备份","即将用备份中的任务、日报、记忆和计划覆盖当前浏览器数据。"+integrityNote+"建议先导出当前数据。")){status.textContent="已取消恢复，当前数据未更改。";return}
    const keys=[STORE.tasks,STORE.reports,STORE.memories,STORE.plans],old=keys.map(k=>localStorage.getItem(k)),values=[backup.data.tasks,backup.data.reports,backup.data.memories,backup.data.plans];
    try{keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(values[i])))}catch(writeError){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i])}catch(e){}});throw new Error("写入失败，已尝试恢复原数据。请检查浏览器存储空间。")}
    renderTasks();renderPlans();renderMemories();updateOverview();generateReport();
@@ -981,7 +1056,9 @@ function voice(){
  try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false)}
 }
 function stopVoice(){if(!jarvisRecognition)return;setVoiceStatus("正在停止……",false);try{jarvisRecognition.stop()}catch(e){jarvisRecognition=null;setVoiceStatus("已停止。",false)}}
-showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();updateHudClock();updateConversationState();renderLocalSnapshots();setInterval(updateHudClock,1000);
+showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();window.addEventListener("error",event=>recordRuntimeError("javascript",event.message,event.filename+":"+event.lineno));
+window.addEventListener("unhandledrejection",event=>recordRuntimeError("promise",event.reason&&event.reason.message?event.reason.message:String(event.reason),"unhandledrejection"));
+updateHudClock();updateConversationState();renderLocalSnapshots();setInterval(updateHudClock,1000);
 </script>
 </body>
 </html>
