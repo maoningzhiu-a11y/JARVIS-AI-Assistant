@@ -63,7 +63,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.3</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.4</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -205,7 +205,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 2.3 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 2.4 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -423,9 +423,9 @@ function approvePlan(id){
  if(writeStore(STORE.tasks,tasks)&&writeStore("jarvis_plans_v1",plans)){audit("plan.approve","批准计划："+p.goal,p.id);renderPlans();updateOverview();alert("计划已批准，步骤已加入任务中心。")}
 }
 function cancelPlan(id){
- if(!confirm("确定取消这份计划草案？"))return;
  const plans=readStore("jarvis_plans_v1",[]);const p=plans.find(x=>x.id===id);if(!p||p.status!=="pending")return;
- p.status="cancelled";writeStore("jarvis_plans_v1",plans);renderPlans();
+ if(!confirm("确定取消这份计划草案？"))return;
+ p.status="cancelled";if(writeStore("jarvis_plans_v1",plans)){audit("plan.cancel","取消计划草案："+p.goal,p.id);renderPlans()}
 }
 function saveReport(){
  const date=document.getElementById("reportDate").value||today();const reports=readStore(STORE.reports,{});
@@ -445,33 +445,55 @@ function generateReport(){
 }
 async function copyReport(){generateReport();try{await navigator.clipboard.writeText(latestReportText);alert("日报已复制。")}catch(e){alert("当前浏览器不允许自动复制，请长按日报内容手动复制。")}}
 
-function exportBackup(){
- const payload={format:"JARVIS_LOCAL_BACKUP",version:1,schemaVersion:2,exportedAt:new Date().toISOString(),data:{tasks:readStore(STORE.tasks,[]),reports:readStore(STORE.reports,{}),memories:readStore(STORE.memories,[]),plans:readStore(STORE.plans,[])}};
- audit("backup.export","导出本地数据备份");
- const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download="jarvis-backup-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
- document.getElementById("backupStatus").textContent="已生成备份文件："+payload.exportedAt+"。请妥善保存文件。";
+async function exportBackup(){
+ const status=document.getElementById("backupStatus");
+ const payload={format:"JARVIS_LOCAL_BACKUP",version:1,schemaVersion:3,exportedAt:new Date().toISOString(),data:{tasks:readStore(STORE.tasks,[]),reports:readStore(STORE.reports,{}),memories:readStore(STORE.memories,[]),plans:readStore(STORE.plans,[])}};
+ try{
+  if(window.crypto&&crypto.subtle&&window.TextEncoder){
+   const bytes=new TextEncoder().encode(JSON.stringify(payload.data));
+   const digest=await crypto.subtle.digest("SHA-256",bytes);
+   payload.integrity={algorithm:"SHA-256",digest:Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("")};
+  }else{payload.integrity={algorithm:"unavailable",digest:null}}
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="jarvis-backup-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  audit("backup.export",payload.integrity.algorithm==="SHA-256"?"导出带 SHA-256 校验的本地备份":"导出未计算校验值的本地备份");
+  status.textContent="已生成备份文件："+payload.exportedAt+"。"+(payload.integrity.algorithm==="SHA-256"?"已附加 SHA-256 完整性校验。":"当前浏览器不支持 SHA-256，文件未附加完整性校验。");
+ }catch(error){status.textContent="备份生成失败："+error.message}
 }
 function validateBackup(x){
  if(!x||x.format!=="JARVIS_LOCAL_BACKUP"||x.version!==1||!x.data)return "备份格式或版本不受支持。";
+ if(x.integrity&&x.integrity.algorithm!=="SHA-256"&&x.integrity.algorithm!=="unavailable")return "备份完整性算法不受支持。";
+ if(x.integrity&&x.integrity.algorithm==="SHA-256"&&(!/^[a-f0-9]{64}$/i.test(x.integrity.digest||"")))return "备份完整性校验字段无效。";
  const d=x.data;
  if(!Array.isArray(d.tasks)||!Array.isArray(d.memories)||!Array.isArray(d.plans)||!d.reports||typeof d.reports!=="object"||Array.isArray(d.reports))return "备份数据结构不完整。";
  if(!d.tasks.every(t=>t&&typeof t.id==="string"&&typeof t.title==="string")||!d.memories.every(m=>m&&typeof m.id==="string"&&typeof m.title==="string"&&typeof m.content==="string")||!d.plans.every(p=>p&&typeof p.id==="string"&&typeof p.goal==="string"&&Array.isArray(p.steps)))return "备份中存在无效记录。";
  if(!d.plans.every(p=>p.steps.every(st=>st&&typeof st.id==="string"&&typeof st.title==="string")))return "计划步骤数据无效。";
  return "";
 }
-function importBackupFile(event){
+async function verifyBackupIntegrity(backup){
+ if(!backup.integrity||backup.integrity.algorithm==="unavailable")return {verified:false,legacy:true};
+ if(backup.integrity.algorithm!=="SHA-256"||!window.crypto||!crypto.subtle||!window.TextEncoder)throw new Error("当前浏览器无法验证此备份的 SHA-256 完整性。请在支持安全加密 API 的 HTTPS 浏览器中操作。");
+ const bytes=new TextEncoder().encode(JSON.stringify(backup.data));
+ const digest=await crypto.subtle.digest("SHA-256",bytes);
+ const actual=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+ if(actual.toLowerCase()!==backup.integrity.digest.toLowerCase())throw new Error("完整性校验失败：备份内容可能已损坏或被修改，未恢复任何数据。");
+ return {verified:true,legacy:false};
+}
+async function importBackupFile(event){
  const file=event.target.files&&event.target.files[0];if(!file)return;
  const status=document.getElementById("backupStatus");if(file.size>10*1024*1024){status.textContent="恢复失败：备份文件不能超过10MB。";event.target.value="";return}
  const reader=new FileReader();
- reader.onload=()=>{
+ reader.onload=async()=>{
   try{
    const backup=JSON.parse(String(reader.result||"")),error=validateBackup(backup);if(error)throw new Error(error);
-   if(!confirm("即将用备份中的任务、日报、记忆和计划覆盖当前浏览器数据。建议先导出当前数据。确认恢复吗？")){status.textContent="已取消恢复，当前数据未更改。";return}
+   const integrity=await verifyBackupIntegrity(backup);
+   const integrityNote=integrity.verified?"SHA-256 校验通过。":(integrity.legacy?"该备份为旧版或未附加校验值，无法确认文件完整性。":"");
+   if(!confirm("即将用备份中的任务、日报、记忆和计划覆盖当前浏览器数据。"+integrityNote+"建议先导出当前数据。确认恢复吗？")){status.textContent="已取消恢复，当前数据未更改。";return}
    const keys=[STORE.tasks,STORE.reports,STORE.memories,STORE.plans],old=keys.map(k=>localStorage.getItem(k)),values=[backup.data.tasks,backup.data.reports,backup.data.memories,backup.data.plans];
    try{keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(values[i])))}catch(writeError){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i])}catch(e){}});throw new Error("写入失败，已尝试恢复原数据。请检查浏览器存储空间。")}
    renderTasks();renderPlans();renderMemories();updateOverview();generateReport();
-   status.textContent="恢复成功。备份导出时间："+(backup.exportedAt||"未知")+"。";
+   status.textContent="恢复成功。备份导出时间："+(backup.exportedAt||"未知")+"。"+(integrity.verified?" SHA-256 校验通过。": " 注意：该文件未进行完整性验证。");
+   audit("backup.restore",integrity.verified?"恢复备份（SHA-256 校验通过）":"恢复未校验的旧版备份");
   }catch(err){status.textContent="恢复失败："+err.message}
   finally{event.target.value=""}
  };
@@ -489,7 +511,7 @@ function renderMemories(){
  const q=document.getElementById("memorySearch").value.trim().toLowerCase(),category=document.getElementById("memoryCategoryFilter").value;const host=document.getElementById("memoryList");host.replaceChildren();
  const items=readStore(STORE.memories,[]).filter(m=>(m.title+" "+m.content).toLowerCase().includes(q)).filter(m=>category==="all"||(category==="legacy"?!m.category:(m.category||"general")===category));
  if(!items.length){host.textContent="暂无记忆记录。";return}
- items.forEach(m=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=m.title;title.style.color="var(--cyan)";const content=document.createElement("p");content.className="muted";content.textContent=m.content;const date=document.createElement("small");date.className="muted";const cats={general:"常规",preference:"偏好",project:"项目",reference:"参考资料",reminder:"提醒"};date.textContent=(cats[m.category]||"旧记录 · 未分类")+" · "+new Date(m.createdAt).toLocaleString();body.append(title,content,date);const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>{if(confirm("确定删除这条记忆？")){writeStore(STORE.memories,readStore(STORE.memories,[]).filter(x=>x.id!==m.id));renderMemories()}};el.append(body,del);host.append(el)})
+ items.forEach(m=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=m.title;title.style.color="var(--cyan)";const content=document.createElement("p");content.className="muted";content.textContent=m.content;const date=document.createElement("small");date.className="muted";const cats={general:"常规",preference:"偏好",project:"项目",reference:"参考资料",reminder:"提醒"};date.textContent=(cats[m.category]||"旧记录 · 未分类")+" · "+new Date(m.createdAt).toLocaleString();body.append(title,content,date);const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>{if(confirm("确定删除这条记忆？此操作不可撤销。")){const remaining=readStore(STORE.memories,[]).filter(x=>x.id!==m.id);if(writeStore(STORE.memories,remaining)){audit("memory.delete","删除记忆："+m.title,m.id);renderMemories()}}};el.append(body,del);host.append(el)})
 }
 function updateConversationState(){const el=document.getElementById("conversationState");if(el)el.textContent="当前会话："+jarvisMessages.length+" 条消息 · 请求最多携带最近 12 条对话；任务摘要仅在单次勾选时发送。"}
 function exportConversation(){if(!jarvisMessages.length){alert("当前没有可导出的对话内容。");return}if(!confirm("导出文件将包含本次会话中的用户消息和 AI 回复。请确认你愿意将这些内容保存到设备。"))return;const payload={format:"JARVIS_CONVERSATION",schemaVersion:1,exportedAt:new Date().toISOString(),messages:jarvisMessages};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-conversation-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);audit("chat.export","用户主动导出本次对话");}
