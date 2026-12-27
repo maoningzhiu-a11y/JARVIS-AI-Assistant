@@ -1239,7 +1239,7 @@ function revokePlugin82(id){
  if(savePluginStates82(states)){audit("plugin.revoke","撤销插件批准："+id);renderPluginManager82()}
 }
 const jarvisPluginRuntime83={};
-async function installPlugin83(id){
+async async function installPlugin83(id){
  const plugin=JARVIS_PLUGIN_CATALOG_82[id];if(!plugin)return;
  const states=readPluginStates82(),check=pluginDependencyCheck82(id,states);
  if(!check.ok){alert("安装前检查未通过："+check.reason);return}
@@ -1267,7 +1267,7 @@ function setPluginEnabled83(id,enabled){
  if(!enabled)delete jarvisPluginRuntime83[id];
  if(savePluginStates82(states)){audit(enabled?"plugin.enable":"plugin.disable",(enabled?"启用":"停用")+"插件："+id);renderPluginManager82()}
 }
-async function runPlugin82(id){
+async async function runPlugin82(id){
  const plugin=JARVIS_PLUGIN_CATALOG_82[id],states=readPluginStates82(),state=states[id];
  if(!plugin||!state||state.installed!==true||state.approved!==true||state.enabled!==true||state.quarantined===true){alert("插件未安装、未获批准、已停用或已隔离。");return}
  const manifestCheck=validatePluginManifest84(id);if(!manifestCheck.ok){alert("插件清单检查失败："+manifestCheck.reason);return}
