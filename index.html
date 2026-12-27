@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.8</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.9</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -477,6 +477,12 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <input id="backupDrillFile" type="file" accept="application/json,.json" class="hidden" onchange="runBackupRecoveryDrill(event)">
  <div id="backupRecoveryDrillSummary" class="card muted" aria-live="polite">尚未执行。验证结果只显示在当前页面，不保存备份内容。</div>
  <div id="backupRecoveryDrillDetails" class="card muted" aria-live="polite"></div>
+ <h3>运行异常分级与诊断报告 · 7.9</h3>
+ <p class="muted">按本机已记录的运行错误摘要统计异常等级、类型分布和最近 7 天趋势。可导出脱敏诊断报告；不会导出错误正文、聊天内容、任务、记忆或计划。</p>
+ <button class="secondary" type="button" onclick="runDiagnosticReport79()">生成诊断报告</button>
+ <button class="secondary" type="button" onclick="exportDiagnosticReport79()">导出脱敏报告</button>
+ <div id="diagnosticReport79Summary" class="card muted" aria-live="polite">尚未生成诊断报告。</div>
+ <div id="diagnosticReport79Details" class="card muted" aria-live="polite"></div>
  <h3>启动自检与模块健康 · 7.8</h3>
   <p class="muted">检查关键界面节点、本机核心数据结构、浏览器能力和最近运行错误。检查只读，不会修复、清理或上传数据。启动初始化采用逐项隔离，单项失败会记录错误并继续尝试后续步骤。</p>
   <button class="secondary" type="button" onclick="runStartupHealthCheck()">运行系统自检</button>
@@ -2047,7 +2053,41 @@ function compareBackupDataset(data){
  push(!duplicateReportKeys,"日报键检查","空白日报键 "+duplicateReportKeys+"。");
  return out;
 }
-async async function runStartupHealthCheck(){
+async async function classifyRuntimeError79(row){
+ const kind=String(row&&row.kind||"unknown").toLowerCase();
+ if(kind==="javascript"||kind==="promise"||kind.startsWith("startup:"))return "high";
+ if(kind==="repair"||kind.includes("storage")||kind.includes("backup"))return "medium";
+ return "low";
+}
+function buildDiagnosticReport79(){
+ const rows=readRuntimeErrors(),now=Date.now(),day=86400000;
+ const recent=rows.filter(row=>{const t=Date.parse(row.at||"");return Number.isFinite(t)&&now-t>=0&&now-t<7*day});
+ const older=rows.filter(row=>{const t=Date.parse(row.at||"");return Number.isFinite(t)&&now-t>=7*day});
+ const levels={high:0,medium:0,low:0},types={};
+ rows.forEach(row=>{const level=classifyRuntimeError79(row);levels[level]++;const kind=String(row.kind||"unknown").slice(0,40);types[kind]=(types[kind]||0)+1});
+ const recentByDay=Array.from({length:7},(_,i)=>{
+  const date=new Date(now-(6-i)*day),key=date.toISOString().slice(0,10);
+  return {date:key,count:recent.filter(row=>String(row.at||"").slice(0,10)===key).length};
+ });
+ return {generatedAt:new Date().toISOString(),total:rows.length,levels,types,recentCount:recent.length,olderCount:older.length,recentByDay,trend:recent.length>older.length?"最近 7 天记录数高于此前记录（仅按现存日志数量比较）。":recent.length<older.length?"最近 7 天记录数低于此前记录（仅按现存日志数量比较）。":"最近 7 天与此前记录数相同（仅按现存日志数量比较）。"};
+}
+function runDiagnosticReport79(){
+ const summary=document.getElementById("diagnosticReport79Summary"),details=document.getElementById("diagnosticReport79Details");
+ if(!summary||!details)return;
+ const report=buildDiagnosticReport79();
+ summary.textContent="本机错误记录 "+report.total+" 条；高 "+report.levels.high+" · 中 "+report.levels.medium+" · 低 "+report.levels.low+"。最近 7 天 "+report.recentCount+" 条；更早记录 "+report.olderCount+" 条。";
+ const lines=["异常等级：高 "+report.levels.high+"；中 "+report.levels.medium+"；低 "+report.levels.low,"异常类型分布："+(Object.keys(report.types).length?Object.entries(report.types).map(([k,v])=>k+" "+v+" 条").join("；"):"暂无记录"),"最近 7 天趋势："+report.trend,"每日记录："+report.recentByDay.map(x=>x.date+" "+x.count+" 条").join("；"),"报告生成时间："+report.generatedAt,"说明：错误记录最多保留 100 条；趋势受日志保留数量影响，不能直接代表真实故障率。"];
+ details.textContent=lines.join("\n");
+ return report;
+}
+function exportDiagnosticReport79(){
+ const report=buildDiagnosticReport79();
+ const safe={format:"JARVIS_REDACTED_DIAGNOSTIC_REPORT",version:"7.9",generatedAt:report.generatedAt,total:report.total,levels:report.levels,types:report.types,recentCount:report.recentCount,olderCount:report.olderCount,recentByDay:report.recentByDay,trend:report.trend,privacy:"不含错误正文、source、聊天内容、任务、日报、记忆或计划。"};
+ const blob=new Blob([JSON.stringify(safe,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="jarvis-diagnostic-report-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ const host=document.getElementById("diagnosticReport79Details");if(host)host.textContent+="\n\n已生成脱敏诊断文件；导出内容不含错误正文或个人业务记录。";
+}
+function runStartupHealthCheck(){
  const summary=document.getElementById("startupHealthSummary"),details=document.getElementById("startupHealthDetails");
  if(!summary||!details)return;
  const rows=[],add=(ok,label,detail)=>rows.push({ok,label,detail});
