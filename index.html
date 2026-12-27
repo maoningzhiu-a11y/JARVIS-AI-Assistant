@@ -384,7 +384,7 @@ function getSyncConsent(){try{const value=JSON.parse(localStorage.getItem("jarvi
 function renderSyncConsent(){
  const consent=getSyncConsent(),labels={task:"授权任务",report:"授权日报",plan:"授权计划",memory:"授权个人记忆（默认关闭）"};
  Object.keys(labels).forEach(key=>{const el=document.getElementById("consent_"+key);if(el)el.checked=!!consent.categories[key]});
- const status=document.getElementById("syncConsentStatus");if(status)status.textContent="当前已授权类别："+Object.keys(labels).filter(k=>consent.categories[k]).map(k=>labels[k].replace("授权","")).join("、")||"无（全部默认关闭）";
+ const status=document.getElementById("syncConsentStatus"),active=Object.keys(labels).filter(k=>consent.categories[k]).map(k=>labels[k].replace("授权",""));if(status)status.textContent="当前已授权类别："+(active.length?active.join("、"):"无（全部默认关闭）");
  renderSyncPreview();
 }
 function saveSyncConsent(){
