@@ -525,6 +525,20 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <div id="migrationBackup91Summary" class="card muted" aria-live="polite">尚未选择或检查备份文件。</div>
   <div id="migrationBackup91Details" class="card muted" aria-live="polite"></div>
   <div class="card muted"><strong>迁移门槛：</strong>本工具只生成当前页面的检查结果，不保存“已验证”凭证。正式加密迁移仍需独立恢复密钥设计、离线恢复演练、设备丢失方案、数据迁移回滚演练及用户明确批准。</div>
+
+  <h4>离线恢复准备清单 · JARVIS 9.2</h4>
+  <p class="muted">这是人工操作指引，不会生成、接收或保存你的密码/恢复密钥。请勿把密钥输入 JARVIS 页面或发给任何人。每项需在真实完成后再自行勾选；勾选状态不会被系统当作验证凭证。</p>
+  <div class="card">
+   <label><input type="checkbox"> 已准备一份最新的 AES-GCM 加密备份，并确认知道备份文件位置。</label>
+   <label><input type="checkbox"> 已将备份密码保存在独立、可信的密码管理器或离线保管位置。</label>
+   <label><input type="checkbox"> 已准备第二份离线备份副本，并与日常使用设备分开存放。</label>
+   <label><input type="checkbox"> 已在隔离设备/浏览器配置中验证备份可以解密、通过 SHA-256 与结构检查。</label>
+   <label><input type="checkbox"> 已实际验证恢复后任务、日报、记忆和计划数量及关键内容。</label>
+   <label><input type="checkbox"> 已记录设备丢失、密码遗忘、备份损坏时的处理人和处置流程。</label>
+  </div>
+  <button class="secondary" type="button" onclick="exportRecoveryPlan92()">导出空白离线恢复清单</button>
+  <div id="recoveryPlan92Status" class="muted" aria-live="polite">导出文件仅包含步骤说明，不含密码、恢复密钥或业务数据。</div>
+
   <h3>备份安全测试台 · 7.7（仅虚拟数据）</h3>
   <p class="muted">使用内存中的虚拟备份样本，测试 JSON 损坏识别、结构校验、SHA-256 篡改检测、AES-GCM 错误密钥拒绝和模拟回滚。不会读取真实备份文件，不访问 localStorage，不恢复或修改任何业务数据。</p>
   <button class="secondary" type="button" onclick="runBackupSafetyLab()">运行 7.7 安全测试</button>
@@ -3133,6 +3147,32 @@ async function runLaunchReadinessAudit90(){
  });
 }
 
+
+
+function exportRecoveryPlan92(){
+ const status=document.getElementById("recoveryPlan92Status");
+ const lines=[
+  "JARVIS 离线恢复准备清单 · 9.2",
+  "注意：本文件不含密码、恢复密钥或业务数据。请勿在此文件中填写秘密。",
+  "",
+  "[ ] 已准备最新 AES-GCM 加密备份，并确认备份文件位置。",
+  "[ ] 已将备份密码保存在独立、可信的密码管理器或离线保管位置。",
+  "[ ] 已准备第二份离线备份副本，并与日常设备分开存放。",
+  "[ ] 已在隔离设备/浏览器配置中验证解密、SHA-256 与结构检查。",
+  "[ ] 已实际验证恢复后的任务、日报、记忆和计划数量及关键内容。",
+  "[ ] 已记录设备丢失、密码遗忘、备份损坏时的处置流程。",
+  "",
+  "重要限制：完成清单不等于 JARVIS 已验证恢复或已启用正式数据加密。",
+  "当前版本不会生成或保存恢复密钥，不执行真实数据迁移。"
+ ];
+ try{
+  const blob=new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"});
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="jarvis-offline-recovery-checklist-92.txt";
+  document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  if(status)status.textContent="已生成空白清单文件。请在实际完成每一步后自行记录；不要将秘密写入清单。";
+ }catch(error){if(status)status.textContent="清单导出失败："+String(error.message||error)}
+}
 
 async function reviewMigrationBackup91(){
  const input=document.getElementById("migrationBackupFile91"),summary=document.getElementById("migrationBackup91Summary"),details=document.getElementById("migrationBackup91Details");
