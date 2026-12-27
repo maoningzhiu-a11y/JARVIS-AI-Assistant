@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.3</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.4</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -226,7 +226,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 <section id="jarvisGlobalSearchPanel" class="panel hidden" aria-live="polite"><div class="row" style="justify-content:space-between"><h3>搜索结果</h3><button type="button" class="secondary" onclick="closeJarvisGlobalSearch()">收起</button></div><div id="jarvisGlobalSearchResults"></div></section>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.3</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.4</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -441,7 +441,8 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p>云端同步：尚未配置</p>
  <h3>本地数据安全</h3>
  <p class="muted">备份包含任务、日报、个人记忆和计划。文件只保存在你选择的位置；恢复前会要求确认覆盖当前浏览器数据。</p>
- <div class="row"><button onclick="exportBackup()">导出完整备份</button><button class="secondary" onclick="document.getElementById('backupFile').click()">从备份恢复</button></div>
+ <div class="row"><button onclick="exportBackup()">导出普通备份</button><button onclick="exportEncryptedBackup()">导出加密备份</button><button class="secondary" onclick="document.getElementById('backupFile').click()">从备份恢复</button></div>
+ <p class="muted">加密备份使用 AES-GCM 与 PBKDF2 派生密钥。密码只在本次操作中使用，不会保存在系统中。请妥善保管密码；遗失后无法解密。</p>
  <input id="backupFile" type="file" accept="application/json,.json" class="hidden" onchange="importBackupFile(event)">
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
  <h3>本机版本快照 · 自动恢复保护</h3>
@@ -462,7 +463,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 5.2 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 6.4 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1340,6 +1341,37 @@ function generateReport(){
 }
 async function copyReport(){generateReport();try{await navigator.clipboard.writeText(latestReportText);alert("日报已复制。")}catch(e){alert("当前浏览器不允许自动复制，请长按日报内容手动复制。")}}
 
+const JARVIS_BACKUP_KDF_ITERATIONS=310000;
+function bytesToBase64(bytes){let binary="";for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);return btoa(binary)}
+function base64ToBytes(value){if(typeof value!=="string"||value.length>14000000||!/^[A-Za-z0-9+/]*={0,2}$/.test(value))throw new Error("加密备份编码无效");const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes}
+async function deriveBackupKey(password,salt){const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:JARVIS_BACKUP_KDF_ITERATIONS,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function exportEncryptedBackup(){
+ const status=document.getElementById("backupStatus");
+ try{
+  if(!window.isSecureContext||!window.crypto||!crypto.subtle||!window.TextEncoder)throw new Error("当前环境不支持安全加密 API，请使用 HTTPS 或可信本机环境");
+  const password=prompt("设置加密备份密码（至少 12 个字符）。密码不会保存，请自行妥善保管：");if(password===null)return;
+  if(password.length<12)throw new Error("密码至少需要 12 个字符");
+  const confirmPassword=prompt("请再次输入加密备份密码：");if(confirmPassword===null)return;if(password!==confirmPassword)throw new Error("两次输入的密码不一致");
+  const payload={format:"JARVIS_LOCAL_BACKUP",version:1,schemaVersion:3,exportedAt:new Date().toISOString(),data:{tasks:readStore(STORE.tasks,[]),reports:readStore(STORE.reports,{}),memories:readStore(STORE.memories,[]),plans:readStore(STORE.plans,[])}};
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(payload.data)));
+  payload.integrity={algorithm:"SHA-256",digest:Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("")};
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await deriveBackupKey(password,salt);
+  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode("JARVIS_ENCRYPTED_BACKUP_V1")},key,new TextEncoder().encode(JSON.stringify(payload)));
+  const envelope={format:"JARVIS_ENCRYPTED_BACKUP",version:1,algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:JARVIS_BACKUP_KDF_ITERATIONS,salt:bytesToBase64(salt),iv:bytesToBase64(iv),ciphertext:bytesToBase64(new Uint8Array(cipher)),createdAt:payload.exportedAt};
+  const blob=new Blob([JSON.stringify(envelope)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-encrypted-backup-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  audit("backup.export.encrypted","导出 AES-GCM 加密备份");
+  if(status)status.textContent="加密备份已生成："+payload.exportedAt+"。采用 AES-256-GCM、PBKDF2-SHA256（310,000 次迭代）及 SHA-256 完整性校验。";
+ }catch(error){if(status)status.textContent="加密备份失败："+error.message}
+}
+async function decryptEncryptedBackup(envelope){
+ if(!window.isSecureContext||!window.crypto||!crypto.subtle||!window.TextEncoder)throw new Error("当前环境不支持安全解密 API");
+ if(!envelope||envelope.format!=="JARVIS_ENCRYPTED_BACKUP"||envelope.version!==1||envelope.algorithm!=="AES-256-GCM"||envelope.kdf!=="PBKDF2-SHA256"||envelope.iterations!==JARVIS_BACKUP_KDF_ITERATIONS)throw new Error("加密备份格式或加密参数不受支持");
+ const salt=base64ToBytes(envelope.salt),iv=base64ToBytes(envelope.iv),ciphertext=base64ToBytes(envelope.ciphertext);
+ if(salt.length!==16||iv.length!==12||ciphertext.length<17||ciphertext.length>10*1024*1024)throw new Error("加密备份数据长度无效");
+ const password=prompt("请输入此加密备份的密码：");if(password===null)throw new Error("已取消解密");if(!password)throw new Error("密码不能为空");
+ try{const key=await deriveBackupKey(password,salt);const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode("JARVIS_ENCRYPTED_BACKUP_V1")},key,ciphertext);return JSON.parse(new TextDecoder().decode(plain))}
+ catch(error){if(error&&error.name==="OperationError")throw new Error("密码错误，或加密备份已损坏/被篡改");throw error}
+}
 async function exportBackup(){
  const status=document.getElementById("backupStatus");
  const payload={format:"JARVIS_LOCAL_BACKUP",version:1,schemaVersion:3,exportedAt:new Date().toISOString(),data:{tasks:readStore(STORE.tasks,[]),reports:readStore(STORE.reports,{}),memories:readStore(STORE.memories,[]),plans:readStore(STORE.plans,[])}};
@@ -1381,9 +1413,12 @@ async function importBackupFile(event){
  const reader=new FileReader();
  reader.onload=async()=>{
   try{
-   const backup=JSON.parse(String(reader.result||"")),error=validateBackup(backup);if(error)throw new Error(error);
+   let backup=JSON.parse(String(reader.result||""));
+   const wasEncrypted=backup&&backup.format==="JARVIS_ENCRYPTED_BACKUP";
+   if(wasEncrypted)backup=await decryptEncryptedBackup(backup);
+   const error=validateBackup(backup);if(error)throw new Error(error);
    const integrity=await verifyBackupIntegrity(backup);
-   const integrityNote=integrity.verified?"SHA-256 校验通过。":(integrity.legacy?"该备份为旧版或未附加校验值，无法确认文件完整性。":"");
+   const integrityNote=(wasEncrypted?"AES-GCM 解密认证通过。":"")+(integrity.verified?"SHA-256 校验通过。":(integrity.legacy?"该备份为旧版或未附加校验值，无法确认文件完整性。":""));
    if(!confirmCriticalAction("恢复完整备份","即将用备份中的任务、日报、记忆和计划覆盖当前浏览器数据。"+integrityNote+"恢复前将尝试为当前四类数据分别创建本机快照；若任一快照创建失败，将中止恢复。")){status.textContent="已取消恢复，当前数据未更改。";return}
    const keys=[STORE.tasks,STORE.reports,STORE.memories,STORE.plans],old=keys.map(k=>localStorage.getItem(k)),values=[backup.data.tasks,backup.data.reports,backup.data.memories,backup.data.plans];
    for(let i=0;i<keys.length;i++){if(old[i]!==null&&!createLocalSnapshot(keys[i],old[i]))throw new Error("恢复保护快照创建失败（"+keys[i]+"）。为避免覆盖当前数据，已中止恢复；原数据未修改。请先导出完整备份或检查本机快照空间。")}
