@@ -63,7 +63,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.4</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.5</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -189,6 +189,22 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <h3>当前授权状态</h3><div id="permissionStatus" class="card" aria-live="polite"></div>
  <h3>AI 任务风险评估</h3><p class="muted">计划批准前会检查涉及付款、账户、发送、公开发布、删除或凭据等敏感动作的步骤。命中时会提示你逐项确认；JARVIS 不会替你执行这些动作。</p><div id="riskPolicyList" class="card" aria-live="polite"></div>
  <h3>云端与设备权限</h3><div class="card"><p>云端账户：未配置</p><p>多设备同步：未实现</p><p>电脑 / 手机远程控制：未连接</p><p>后台常驻与定时自主执行：未实现</p></div>
+ <h3>本机设备档案 · 同步准备</h3>
+ <div class="card">
+  <p class="muted">设备档案仅保存在当前浏览器，用于未来区分同步来源。创建档案不会连接服务器，也不会上传任何数据。</p>
+  <label for="deviceAlias">设备名称</label><input id="deviceAlias" maxlength="40" placeholder="例如：我的安卓手机">
+  <div class="row"><button class="secondary" onclick="saveDeviceProfile()">保存设备名称</button><button class="secondary" onclick="createDeviceProfile()">创建本机设备编号</button></div>
+  <p id="deviceProfileStatus" class="muted" aria-live="polite">尚未创建本机设备档案。</p>
+ </div>
+ <h3>未来同步规则</h3>
+ <div class="card">
+  <p>1. 账户认证：由服务端验证身份，不能仅凭本机设备编号登录。</p>
+  <p>2. 传输安全：只通过 HTTPS 传输，并对访问令牌设置有效期和撤销机制。</p>
+  <p>3. 数据保护：同步前明确选择数据类别；个人记忆默认不自动上传。</p>
+  <p>4. 冲突处理：按记录 ID 与更新时间检测冲突，保留双方版本，交由用户选择，不静默覆盖。</p>
+  <p>5. 离线优先：本机数据仍可使用；网络失败不能清除本机记录。</p>
+  <p class="muted">以上为设计约束，不代表云端服务、加密存储或同步接口已经部署。</p>
+ </div>
  <p class="muted">不要把 AI 生成的计划视为已执行结果。涉及资金、账号、安全设置或对外发送的操作，必须由你自行核实并在对应服务中完成。</p>
 </section>
 <section class="panel" style="margin-top:14px">
@@ -205,7 +221,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 2.4 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 2.5 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -232,11 +248,32 @@ function showTab(name){
  document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#087ca9":"#10263c");
  if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();if(name==="audit")renderAudit();if(name==="security")renderPermissionCenter();
 }
+function readDeviceProfile(){try{return JSON.parse(localStorage.getItem("jarvis_device_profile_v1")||"null")}catch(e){return null}}
+function renderDeviceProfile(){
+ const profile=readDeviceProfile(),status=document.getElementById("deviceProfileStatus"),alias=document.getElementById("deviceAlias");
+ if(!status)return;
+ if(profile){status.textContent="本机设备编号："+profile.deviceId+" · 创建时间："+profile.createdAt+" · 仅本机保存";if(alias&&document.activeElement!==alias)alias.value=profile.alias||""}
+ else status.textContent="尚未创建本机设备档案。";
+}
+function createDeviceProfile(){
+ if(readDeviceProfile()){alert("本机设备档案已存在。不会重复生成编号。");return}
+ if(!confirm("将在当前浏览器生成一个随机设备编号，仅保存在本机，不会上传。是否继续？"))return;
+ const profile={deviceId:(window.crypto&&crypto.randomUUID?crypto.randomUUID():uid()+"-"+uid()),alias:document.getElementById("deviceAlias").value.trim().slice(0,40),createdAt:new Date().toISOString(),schemaVersion:1};
+ try{localStorage.setItem("jarvis_device_profile_v1",JSON.stringify(profile));audit("device.profile.create","创建本机设备档案");renderDeviceProfile()}
+ catch(e){alert("设备档案保存失败："+e.message)}
+}
+function saveDeviceProfile(){
+ const profile=readDeviceProfile();if(!profile){alert("请先创建本机设备编号。");return}
+ profile.alias=document.getElementById("deviceAlias").value.trim().slice(0,40);
+ try{localStorage.setItem("jarvis_device_profile_v1",JSON.stringify(profile));audit("device.profile.rename","修改本机设备名称");renderDeviceProfile()}
+ catch(e){alert("设备名称保存失败："+e.message)}
+}
 function renderPermissionCenter(){
  const host=document.getElementById("permissionStatus");if(!host)return;host.replaceChildren();
  const rows=[["本机读取","仅当前页面调用"],["本机写入","需用户点击触发"],["AI 自动创建 / 执行任务","关闭 · 当前版本不支持"],["外部消息发送 / 付款 / 发布","未连接 · 不可执行"],["备份恢复 / 删除 / 导出","操作前确认"],["云端账户与跨设备同步","未配置"]];
  rows.forEach(([name,state])=>{const p=document.createElement("p");p.textContent=name+"："+state;host.append(p)});
  const risk=document.getElementById("riskPolicyList");if(risk)risk.textContent="敏感步骤关键词检查已启用：付款、转账、发送消息、发布、公开、删除、账户、密码、payment、transfer、send、message、email、publish、delete、account、password。该检查仅作提醒，不能代替人工审核。";
+ renderDeviceProfile();
 }
 function classifyPlanRisks(steps){
  const patterns=[["资金操作",/付款|支付|转账|汇款|payment|transfer|pay\b/i],["对外发送或发布",/发送|发消息|邮件|发布|公开|send|message|email|publish|post\b/i],["删除或覆盖",/删除|清空|覆盖|销毁|delete|clear|overwrite|destroy/i],["账户与凭据",/账户|账号|密码|密钥|登录|account|password|credential|secret|token/i]];
