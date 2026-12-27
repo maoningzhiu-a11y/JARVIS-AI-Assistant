@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.0</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.1</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -226,7 +226,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 <section id="jarvisGlobalSearchPanel" class="panel hidden" aria-live="polite"><div class="row" style="justify-content:space-between"><h3>搜索结果</h3><button type="button" class="secondary" onclick="closeJarvisGlobalSearch()">收起</button></div><div id="jarvisGlobalSearchResults"></div></section>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.0</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.1</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -248,6 +248,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <p class="muted" id="pulseStorage">本地存储状态：等待读取</p>
   <h3>任务雷达 · 优先级分布</h3><div id="taskRadar" aria-live="polite"></div>
   <p class="muted" id="taskRadarHint">根据本机未完成任务统计；不会自动执行任务。</p>
+  <h3>智能指挥中心 · 本机规则分析</h3><div id="commandCenter" class="card" aria-live="polite">正在汇总本机状态……</div>
  </div>
  <div class="panel">
   <h3>今日工作概况</h3>
@@ -302,6 +303,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <label for="planSteps">执行步骤（每行一项）</label><textarea id="planSteps" maxlength="5000" placeholder="收集现状与资料&#10;确定阶段目标&#10;安排时间并开始执行"></textarea>
  <label for="planRisk">注意事项 / 风险（可选）</label><textarea id="planRisk" maxlength="1000" placeholder="需要确认的事项、依赖条件或风险"></textarea>
  <button onclick="savePlanDraft()">保存计划草案</button>
+ <div class="card"><h3>计划执行态势</h3><p class="muted">根据计划步骤与已关联任务计算；仅分析，不会自动修改计划。</p><div id="planAnalytics" aria-live="polite">正在分析计划……</div></div>
  <div id="planList"></div>
 </section>
 <section id="tab-report" class="panel hidden">
@@ -324,7 +326,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <label for="memoryCategoryFilter">按分类筛选</label><select id="memoryCategoryFilter" onchange="renderMemories()"><option value="all">全部分类</option><option value="general">常规</option><option value="preference">偏好</option><option value="project">项目</option><option value="reference">参考资料</option><option value="reminder">提醒</option><option value="legacy">旧记录（未分类）</option></select>
  <label for="memoryImportanceFilter">按重要程度筛选</label><select id="memoryImportanceFilter" onchange="renderMemories()"><option value="all">全部等级</option><option value="5">5 · 核心</option><option value="4">4 · 重要</option><option value="3">3 · 普通</option><option value="2">2 · 较低</option><option value="1">1 · 低</option></select>
  <label for="memoryExpiryFilter">到期状态</label><select id="memoryExpiryFilter" onchange="renderMemories()"><option value="all">全部状态</option><option value="active">未到期</option><option value="soon">7 天内到期</option><option value="expired">已到期</option><option value="none">未设置到期日</option></select>
- <div class="card" id="memoryGraphPanel"><h3>关系图谱 · 记忆 / 任务 / 计划</h3><p class="muted">图谱仅展示本机已有 ID 关联；点击节点可定位对应记录。</p><div id="memoryGraph" class="memory-graph-scroll" aria-live="polite"></div><div id="memoryLinkHealth" class="muted"></div><h3>记忆历史时间轴</h3><div id="memoryTimeline"></div></div><div class="card" id="memoryInsights" aria-live="polite"></div><div id="memoryList"></div>
+ <div class="card"><h3>智能分类建议</h3><p class="muted">根据标题和内容进行本地关键词判断。只提供建议，必须由你点击应用；不会自动更改记忆。</p><div id="memoryCategorySuggestions" aria-live="polite"></div></div><div class="card" id="memoryGraphPanel"><h3>关系图谱 · 记忆 / 任务 / 计划</h3><p class="muted">图谱仅展示本机已有 ID 关联；点击节点可定位对应记录。</p><div id="memoryGraph" class="memory-graph-scroll" aria-live="polite"></div><div id="memoryLinkHealth" class="muted"></div><h3>记忆历史时间轴</h3><div id="memoryTimeline"></div></div><div class="card" id="memoryInsights" aria-live="polite"></div><div id="memoryList"></div>
 </section>
 <section id="tab-audit" class="panel hidden">
  <h3>安全操作记录</h3>
@@ -1183,10 +1185,19 @@ function renderDependencyMap(tasks){
  if(!linked.length){host.textContent="目前没有设置任务依赖。创建任务时可选择一项未完成任务作为前置条件。";return}
  linked.forEach(t=>{const parent=tasks.find(x=>x.id===t.dependsOn);const item=document.createElement("div");item.className="task";item.style.alignItems="center";const from=document.createElement("div");from.className="body";from.textContent=parent.title+(parent.done?"（已完成）":"（待完成）");const arrow=document.createElement("div");arrow.textContent="↓";arrow.style.color="var(--cyan)";arrow.style.fontSize="20px";const to=document.createElement("div");to.className="body";to.textContent=t.title+(t.done?"（已完成）":"（待完成）");item.append(from,arrow,to);host.append(item)})
 }
+function renderCommandCenter(){
+ const host=document.getElementById("commandCenter");if(!host)return;host.replaceChildren();
+ const tasks=readStore(STORE.tasks,[]),plans=readStore(STORE.plans,[]),memories=readStore(STORE.memories,[]),open=tasks.filter(t=>!t.done),todayDate=today();
+ const overdue=open.filter(t=>t.due&&t.due<todayDate),blocked=open.filter(t=>t.dependsOn&&tasks.some(d=>d.id===t.dependsOn&&!d.done)),pending=plans.filter(p=>p.status==="pending"),approved=plans.filter(p=>p.status==="approved");
+ const metrics=document.createElement("p");metrics.textContent="待办任务 "+open.length+" 项 · 逾期 "+overdue.length+" 项 · 前置阻塞 "+blocked.length+" 项 · 待审核计划 "+pending.length+" 份 · 已批准计划 "+approved.length+" 份 · 个人记忆 "+memories.length+" 条";host.append(metrics);
+ const priority=overdue[0]||open.filter(t=>t.priority==="high").sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"))[0]||open.find(t=>!blocked.includes(t));
+ const focus=document.createElement("p");focus.className="muted";focus.textContent=priority?"当前建议关注："+priority.title+(priority.due?" · 截止 "+priority.due:"")+(overdue.includes(priority)?" · 已逾期":""):"当前没有待办任务。";host.append(focus);
+ const actions=document.createElement("div");actions.className="row";[["任务中心","tasks"],["计划中心","planner"],["个人记忆","memory"]].forEach(([label,tab])=>{const b=document.createElement("button");b.className="secondary";b.textContent=label;b.onclick=()=>showTab(tab);actions.append(b)});host.append(actions);
+}
 function updateOverview(){
  const tasks=readStore(STORE.tasks,[]).filter(t=>(t.createdAt||"").slice(0,10)===today());
  const done=tasks.filter(t=>t.done).length;document.getElementById("todayTotal").textContent=tasks.length;
- document.getElementById("todayDone").textContent=done;document.getElementById("todayRate").textContent=(tasks.length?Math.round(done/tasks.length*100):0)+"%";renderSystemPulse();
+ document.getElementById("todayDone").textContent=done;document.getElementById("todayRate").textContent=(tasks.length?Math.round(done/tasks.length*100):0)+"%";renderSystemPulse();renderCommandCenter();
 }
 async function generateAIPlan(){
  const goal=document.getElementById("planGoal").value.trim();
@@ -1237,9 +1248,15 @@ function restorePlanStep(planId,stepId){
  if(writeStore(STORE.tasks,tasks)&&writeStore(STORE.plans,plans)){renderPlans();renderTasks();updateOverview();alert("已重新加入任务中心。")}
 }
 
+function renderPlanAnalytics(plans,tasks){
+ const host=document.getElementById("planAnalytics");if(!host)return;host.replaceChildren();
+ const approved=(Array.isArray(plans)?plans:[]).filter(p=>p.status==="approved"),pending=(Array.isArray(plans)?plans:[]).filter(p=>p.status==="pending");
+ if(!approved.length){const note=document.createElement("p");note.className="muted";note.textContent=pending.length?"有 "+pending.length+" 份计划待你审核；批准后才会纳入执行进度。":"暂无已批准执行的计划。";host.append(note);return}
+ approved.forEach(plan=>{const steps=Array.isArray(plan.steps)?plan.steps:[];let progressTotal=0,unlinked=0,blocked=0;steps.forEach(step=>{const task=(tasks||[]).find(t=>t.planId===plan.id&&t.planStepId===step.id);if(task){progressTotal+=task.done?100:Math.max(0,Math.min(100,Number(task.progress)||0));if(!task.done&&task.dependsOn&&(tasks||[]).some(d=>d.id===task.dependsOn&&!d.done))blocked++}else if(step.done)progressTotal+=100;else unlinked++});const percent=steps.length?Math.round(progressTotal/steps.length):0;const row=document.createElement("div");row.className="card";const title=document.createElement("b");title.textContent=String(plan.goal||"未命名计划");const detail=document.createElement("p");detail.className="muted";detail.textContent="综合进度 "+percent+"% · 未关联 "+unlinked+" 步 · 前置阻塞 "+blocked+" 步";const bar=document.createElement("progress");bar.max=100;bar.value=percent;bar.style.width="100%";row.append(title,detail,bar);host.append(row)});
+}
 function renderPlans(){
  const host=document.getElementById("planList");host.replaceChildren();
- const plans=readStore("jarvis_plans_v1",[]);
+ const plans=readStore("jarvis_plans_v1",[]);renderPlanAnalytics(plans,readStore(STORE.tasks,[]));
  if(!plans.length){host.textContent="暂无计划草案。";return}
  plans.forEach(p=>{
   const card=document.createElement("div");card.className="task";card.style.display="block";
@@ -1480,8 +1497,28 @@ function renderMemoryGraph(memories){
  const history=readMemoryVersions();if(history===null){timeline.textContent="无法读取记忆历史；请勿据此判断历史为空。";return}const entries=[];Object.values(history).forEach(list=>{if(Array.isArray(list))list.forEach(v=>entries.push(v))});entries.sort((a,b)=>String(b.snapshotAt||"").localeCompare(String(a.snapshotAt||"")));const latest=entries.slice(0,15);if(!latest.length){timeline.textContent="暂无历史快照。编辑记忆后会自动形成历史版本。";return}
  latest.forEach(v=>{const row=document.createElement("div");row.className="memory-timeline-item";const info=document.createElement("div");info.className="body";const title=document.createElement("b");title.textContent=v.title||"无标题记忆";const meta=document.createElement("p");meta.className="muted";meta.textContent=(v.snapshotAt?new Date(v.snapshotAt).toLocaleString():"时间未知")+" · "+(v.category||"常规")+" · "+String(v.content||"").length+" 字";info.append(title,meta);const btn=document.createElement("button");btn.className="secondary";btn.textContent="定位当前记忆";btn.disabled=!memories.some(m=>m.id===v.memoryId);btn.onclick=()=>jumpToMemory(v.memoryId);row.append(info,btn);timeline.append(row)});
 }
+function suggestMemoryCategory(memory){
+ const title=String(memory.title||""),content=String(memory.content||""),text=(title+" "+content).toLocaleLowerCase();
+ const rules=[["preference",/(喜欢|偏好|习惯|倾向|prefer|preference|usually|always)/i],["project",/(项目|开发|系统|软件|计划|版本|project|develop|build|system|app)/i],["reminder",/(提醒|记得|待办|截止|到期|稍后|记住|remind|remember|todo|deadline)/i],["reference",/(资料|地址|链接|网址|说明|文档|参考|reference|document|https?:\/\/)/i]];
+ const scores=rules.map(([category,re])=>({category,score:(re.test(title)?2:0)+(re.test(content)?1:0)})).sort((a,b)=>b.score-a.score);
+ return scores[0]&&scores[0].score>=2?scores[0]:null;
+}
+function applyMemoryCategorySuggestion(id,category){
+ const memories=readStore(STORE.memories,[]),memory=memories.find(m=>m.id===id);if(!memory)return;
+ if(!["general","preference","project","reference","reminder"].includes(category))return;
+ if(!confirm("将记忆「"+memory.title+"」的分类改为「"+({preference:"偏好",project:"项目",reference:"参考资料",reminder:"提醒",general:"常规"}[category])+"」？"))return;
+ if(typeof saveMemoryVersion==="function"&&!saveMemoryVersion(memory)){alert("历史快照保存失败，已取消分类修改。");return}
+ memory.category=category;memory.updatedAt=new Date().toISOString();
+ if(writeStore(STORE.memories,memories)){audit("memory.category.suggested","应用智能分类建议："+memory.title);renderMemories()}else alert("分类保存失败，原记录未确认更新。");
+}
+function renderMemoryClassificationSuggestions(memories){
+ const host=document.getElementById("memoryCategorySuggestions");if(!host)return;host.replaceChildren();
+ const suggestions=(Array.isArray(memories)?memories:[]).map(m=>({memory:m,suggestion:suggestMemoryCategory(m)})).filter(x=>x.suggestion&&(x.memory.category||"general")!==x.suggestion.category).slice(0,6);
+ if(!suggestions.length){host.textContent="目前没有高置信度的分类调整建议。";return}
+ suggestions.forEach(({memory,suggestion})=>{const row=document.createElement("div");row.className="row";row.style.justifyContent="space-between";const info=document.createElement("span");info.textContent=memory.title+" · 建议："+({preference:"偏好",project:"项目",reference:"参考资料",reminder:"提醒"}[suggestion.category])+"（关键词匹配）";const button=document.createElement("button");button.className="secondary";button.textContent="应用建议";button.onclick=()=>applyMemoryCategorySuggestion(memory.id,suggestion.category);row.append(info,button);host.append(row)});
+}
 function renderMemories(){
- const q=document.getElementById("memorySearch").value.trim().toLowerCase(),category=document.getElementById("memoryCategoryFilter").value,importanceFilter=document.getElementById("memoryImportanceFilter").value,expiryFilter=document.getElementById("memoryExpiryFilter").value;const host=document.getElementById("memoryList");host.replaceChildren();const allMemories=readStore(STORE.memories,[]);renderMemoryInsights(allMemories);
+ const q=document.getElementById("memorySearch").value.trim().toLowerCase(),category=document.getElementById("memoryCategoryFilter").value,importanceFilter=document.getElementById("memoryImportanceFilter").value,expiryFilter=document.getElementById("memoryExpiryFilter").value;const host=document.getElementById("memoryList");host.replaceChildren();const allMemories=readStore(STORE.memories,[]);renderMemoryInsights(allMemories);renderMemoryClassificationSuggestions(allMemories);
  renderMemoryGraph(allMemories);const todayDate=new Date();todayDate.setHours(0,0,0,0);const expiryState=m=>{if(!m.expiresAt)return "none";const d=new Date(m.expiresAt+"T00:00:00");if(Number.isNaN(d.getTime()))return "none";if(d<todayDate)return "expired";const days=Math.ceil((d-todayDate)/86400000);return days<=7?"soon":"active"};
  const reviews=readMemoryConflictReviews(),conflictIds=new Set(detectMemoryConflicts(allMemories).filter(x=>!reviews[memoryConflictPairKey(x.a,x.b)]).flatMap(x=>[x.a.id,x.b.id]));const quick=jarvisMemoryQuickFilter;const items=allMemories.filter(m=>(m.title+" "+m.content).toLowerCase().includes(q)).filter(m=>quick==="core"?(Number(m.importance)||3)>=5:quick==="linked"?((m.relatedTaskIds||[]).length+(m.relatedPlanIds||[]).length)>0:quick==="unreviewed"?conflictIds.has(m.id):true).filter(m=>category==="all"||(category==="legacy"?!m.category:(m.category||"general")===category)).filter(m=>importanceFilter==="all"?true:String(m.importance||3)===importanceFilter).filter(m=>expiryFilter==="all"||expiryState(m)===expiryFilter).sort((a,b)=>{const relevance=scoreMemorySearch(b,q)-scoreMemorySearch(a,q);return relevance||((Number(b.importance)||3)-(Number(a.importance)||3))});
  const quickStatus=document.getElementById("memoryQuickStatus");if(quickStatus)quickStatus.textContent="当前显示 "+items.length+" / "+allMemories.length+" 条记忆 · 排序："+(q?"相关度优先":"重要程度优先")+" · 快捷筛选："+({all:"全部",core:"核心记忆",linked:"已关联",unreviewed:"待核对冲突"}[quick]||"全部");if(!items.length){host.textContent="暂无符合条件的记忆。";return}
