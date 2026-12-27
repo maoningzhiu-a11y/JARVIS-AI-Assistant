@@ -117,10 +117,30 @@ input,textarea,select{background:#17171c;border-color:#594332;color:#fff4e8}
 }
 @media(prefers-reduced-motion:reduce){.hud-shell:after,.hud-orb{animation:none}}
 
+
+/* JARVIS 3.8 · live reactor and assistant-state feedback */
+.hud-core-wrap{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:92px}
+.hud-orb{position:relative;width:82px;height:82px;border:1px solid #e6a64f;border-radius:50%;display:grid;place-items:center;overflow:visible;background:radial-gradient(circle,#f3bb6520 0 22%,#1b1512 54%,transparent 70%)}
+.core-ring{position:absolute;display:block;border:1px solid #e6a64f88;border-radius:50%;inset:8px}
+.core-ring-a{border-left-color:transparent;border-right-color:#ffd58c;transform:rotate(25deg)}
+.core-ring-b{inset:16px;border-top-color:transparent;border-bottom-color:#ffd58c;transform:rotate(-35deg)}
+.core-reactor{width:28px;height:28px;border:2px solid #ffd58c;border-radius:50%;display:grid;place-items:center;color:#ffe0a7!important;font-size:15px!important;font-weight:800;box-shadow:0 0 12px #e6a64f99,inset 0 0 9px #e6a64f55;text-shadow:0 0 9px #ffc56b}
+.core-caption{font-size:9px;letter-spacing:1.5px;color:#d9b27d}
+body[data-assistant-state="processing"] .hud-orb,body[data-assistant-state="listening"] .hud-orb,body[data-assistant-state="speaking"] .hud-orb{box-shadow:0 0 0 7px #e6a64f14,0 0 28px #ed9d3d88,inset 0 0 18px #e6a64f33}
+body[data-assistant-state="processing"] .core-reactor{background:#e9a64d;color:#24170d!important}
+body[data-assistant-state="listening"] .core-ring-a{border-width:2px;transform:rotate(115deg)}
+body[data-assistant-state="speaking"] .core-ring-b{border-width:2px;transform:rotate(90deg)}
+body[data-assistant-state="error"] .iron-live i{background:#e87958;box-shadow:0 0 9px #e87958}
+body[data-assistant-state="listening"] .iron-live i{background:#f4d16d;box-shadow:0 0 12px #f4d16d}
+body[data-assistant-state="processing"] .iron-live i,body[data-assistant-state="speaking"] .iron-live i{background:#e7a84d;box-shadow:0 0 12px #e7a84d}
+@media(max-width:520px){.hud-orb{width:60px;height:60px}.core-reactor{width:23px;height:23px;font-size:12px!important}.core-ring{inset:6px}.core-ring-b{inset:12px}.hud-core-wrap{min-width:68px}}
+@media(prefers-reduced-motion:no-preference){body[data-assistant-state="processing"] .core-ring-a{animation:coreSpin 2.4s linear infinite}body[data-assistant-state="listening"] .core-ring-b{animation:coreSpin 3s linear infinite reverse}}
+@keyframes coreSpin{to{transform:rotate(385deg)}}
+
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 3.7</div></div></div><div class="iron-live"><i></i><span>系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 3.8</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -140,7 +160,7 @@ input,textarea,select{background:#17171c;border-color:#594332;color:#fff4e8}
 </nav>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 3.7</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-orb"><span>◈</span></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 3.8</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -894,7 +914,7 @@ function classifyPlanRisks(steps){
  const patterns=[["资金操作",/付款|支付|转账|汇款|payment|transfer|pay\b/i],["对外发送或发布",/发送|发消息|邮件|发布|公开|send|message|email|publish|post\b/i],["删除或覆盖",/删除|清空|覆盖|销毁|delete|clear|overwrite|destroy/i],["账户与凭据",/账户|账号|密码|密钥|登录|account|password|credential|secret|token/i]];
  const hits=[];(steps||[]).forEach((step,index)=>patterns.forEach(([label,re])=>{if(re.test(String(step))&&!hits.some(x=>x.label===label&&x.index===index))hits.push({label,index:index+1,step:String(step)});}));return hits;
 }
-function greet(){document.getElementById("status").textContent="贾维斯：我在这里，随时为你服务。"}
+function greet(){document.getElementById("status").textContent="贾维斯：我在这里，随时为你服务。";setAssistantState("idle","核心待命")}
 function addTask(){
  const title=document.getElementById("taskTitle").value.trim();if(!title){alert("请先填写任务名称。");return}
  const tasks=readStore(STORE.tasks,[]);
@@ -1192,7 +1212,7 @@ function clearConversation(){if(jarvisSending){alert("当前请求尚未结束�
 function addMessage(text,kind){const chat=document.getElementById("chat");const div=document.createElement("div");div.className="msg "+kind;div.textContent=text;chat.appendChild(div);chat.scrollTop=chat.scrollHeight;return div}
 async function send(){
  const input=document.getElementById("question"),value=input.value.trim();if(!value||jarvisSending)return;
- jarvisSending=true;input.disabled=true;document.getElementById("sendBtn").disabled=true;
+ jarvisSending=true;setAssistantState("processing","AI 正在处理");input.disabled=true;document.getElementById("sendBtn").disabled=true;
  addMessage("你："+value,"user");input.value="";
  jarvisMessages.push({role:"user",content:value});persistActiveSession();updateConversationState();
  const loading=addMessage("贾维斯：正在连接 AI 服务……","assistant");
@@ -1204,40 +1224,41 @@ async function send(){
   const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:outgoing})});
   const data=await response.json();
   if(!response.ok||!data.success||!data.reply)throw new Error(data.detail||data.error||"AI连接失败");
-  loading.textContent="贾维斯："+data.reply;jarvisMessages.push({role:"assistant",content:data.reply});persistActiveSession();updateConversationState();if(readJarvisPreferences().autoSpeak)speakText(data.reply);
+  loading.textContent="贾维斯："+data.reply;jarvisMessages.push({role:"assistant",content:data.reply});persistActiveSession();updateConversationState();if(readJarvisPreferences().autoSpeak)speakText(data.reply);else setAssistantState("idle","核心待命");
   document.getElementById("status").textContent="贾维斯：AI 服务已成功响应。";document.getElementById("aiState").textContent="AI 模型：最近一次请求已成功响应";audit("chat.success","AI 对话请求成功");
  }catch(error){
   jarvisMessages.pop();persistActiveSession();updateConversationState();loading.textContent="贾维斯：连接失败，未能获得 AI 回复。原因："+error.message;
-  document.getElementById("aiState").textContent="AI 模型：最近一次请求失败";audit("chat.failure","AI 对话请求失败");
- }finally{jarvisSending=false;input.disabled=false;document.getElementById("sendBtn").disabled=false;input.focus()}
+  document.getElementById("aiState").textContent="AI 模型：最近一次请求失败";setAssistantState("error","连接异常");audit("chat.failure","AI 对话请求失败");
+ }finally{jarvisSending=false;input.disabled=false;document.getElementById("sendBtn").disabled=false;input.focus();if(document.body.dataset.assistantState==="error"){}else if(document.body.dataset.assistantState==="processing")setAssistantState("idle","核心待命")}
 }
 document.getElementById("question").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
 document.getElementById("reportDate").value=today();document.getElementById("reportDate").addEventListener("change",generateReport);
 let jarvisRecognition=null,jarvisUtterance=null,jarvisVoiceSession=0;
 function setVoiceStatus(message,active){const status=document.getElementById("voiceStatus"),stop=document.getElementById("voiceStopBtn");if(status)status.textContent="语音状态："+message;if(stop)stop.disabled=!active}
+function setAssistantState(state,label){document.body.dataset.assistantState=state;const live=document.getElementById("ironLiveText"),core=document.getElementById("coreState");if(live)live.textContent=label;if(core)core.textContent=label;}
 function voice(){
  stopSpeech();
  if(jarvisRecognition){setVoiceStatus("正在识别，请先停止当前识别。",true);return}
  const API=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!API){setVoiceStatus("当前浏览器不支持语音识别，请使用文字输入。",false);return}
- const r=new API();jarvisRecognition=r;const prefs=readJarvisPreferences();r.lang=prefs.voiceLanguage||"zh-CN";r.interimResults=true;r.continuous=false;r.maxAlternatives=1;let finalTranscript="";const session=++jarvisVoiceSession;setVoiceStatus("正在聆听（"+r.lang+"）……",true);
+ const r=new API();jarvisRecognition=r;const prefs=readJarvisPreferences();r.lang=prefs.voiceLanguage||"zh-CN";r.interimResults=true;r.continuous=false;r.maxAlternatives=1;let finalTranscript="";const session=++jarvisVoiceSession;setVoiceStatus("正在聆听（"+r.lang+"）……",true);setAssistantState("listening","正在聆听");
  r.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const text=e.results[i][0]?e.results[i][0].transcript:"";if(e.results[i].isFinal)finalTranscript+=text;else interim+=text}const input=document.getElementById("question");if(input)input.value=(finalTranscript+interim).trim();if(finalTranscript)setVoiceStatus("识别到最终文本，可检查后发送。",true)};
- r.onerror=e=>{if(session===jarvisVoiceSession)setVoiceStatus("识别失败："+(e.error||"未知错误")+"。可重试或改用文字输入。",false)};
- r.onend=()=>{if(session!==jarvisVoiceSession)return;jarvisRecognition=null;const stop=document.getElementById("voiceStopBtn");if(stop)stop.disabled=true;if(finalTranscript)setVoiceStatus("识别完成，内容已填入输入框，请检查后发送。",false);else if(document.getElementById("voiceStatus").textContent.includes("正在聆听"))setVoiceStatus("已结束，没有识别到内容。",false)};
- try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false)}
+ r.onerror=e=>{if(session===jarvisVoiceSession){setVoiceStatus("识别失败："+(e.error||"未知错误")+"。可重试或改用文字输入。",false);setAssistantState("error","语音不可用")}};
+ r.onend=()=>{if(session!==jarvisVoiceSession)return;jarvisRecognition=null;const stop=document.getElementById("voiceStopBtn");if(stop)stop.disabled=true;if(finalTranscript)setVoiceStatus("识别完成，内容已填入输入框，请检查后发送。",false);else if(document.getElementById("voiceStatus").textContent.includes("正在聆听"))setVoiceStatus("已结束，没有识别到内容。",false);setAssistantState("idle","核心待命")};
+ try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false);setAssistantState("error","语音不可用")}
 }
 function stopVoice(){if(!jarvisRecognition)return;setVoiceStatus("正在停止识别……",false);try{jarvisRecognition.stop()}catch(e){jarvisRecognition=null;setVoiceStatus("识别已停止。",false)}}
 function speakText(text){
  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){setVoiceStatus("当前浏览器不支持语音播报，请阅读文字回复。",false);return}
  stopSpeech();const p=readJarvisPreferences(),utterance=new SpeechSynthesisUtterance(String(text||"").slice(0,6000));
  utterance.lang=p.voiceLanguage|| (p.language==="en"?"en-US":"zh-CN");utterance.rate=Math.max(0.7,Math.min(1.3,Number(p.speechRate)||1));
- utterance.onstart=()=>{const btn=document.getElementById("stopSpeechBtn");if(btn)btn.disabled=false;setVoiceStatus("正在朗读 AI 回复……",false)};
- utterance.onend=()=>{jarvisUtterance=null;const btn=document.getElementById("stopSpeechBtn");if(btn)btn.disabled=true;setVoiceStatus("播报完成。",false)};
- utterance.onerror=e=>{jarvisUtterance=null;const btn=document.getElementById("stopSpeechBtn");if(btn)btn.disabled=true;setVoiceStatus("播报失败："+(e.error||"未知错误")+"。可继续阅读文字回复。",false)};
+ utterance.onstart=()=>{const btn=document.getElementById("stopSpeechBtn");if(btn)btn.disabled=false;setVoiceStatus("正在朗读 AI 回复……",false);setAssistantState("speaking","正在播报")};
+ utterance.onend=()=>{jarvisUtterance=null;const btn=document.getElementById("stopSpeechBtn");if(btn)btn.disabled=true;setVoiceStatus("播报完成。",false);setAssistantState("idle","核心待命")};
+ utterance.onerror=e=>{jarvisUtterance=null;const btn=document.getElementById("stopSpeechBtn");if(btn)btn.disabled=true;setVoiceStatus("播报失败："+(e.error||"未知错误")+"。可继续阅读文字回复。",false);setAssistantState("error","播报异常")};
  jarvisUtterance=utterance;window.speechSynthesis.speak(utterance);
 }
 function speakLastReply(){const last=[...jarvisMessages].reverse().find(m=>m.role==="assistant");if(!last){setVoiceStatus("当前会话还没有 AI 回复。",false);return}speakText(last.content)}
-function stopSpeech(){if("speechSynthesis" in window)window.speechSynthesis.cancel();jarvisUtterance=null;const btn=document.getElementById("stopSpeechBtn");if(btn)btn.disabled=true}
+function stopSpeech(){if("speechSynthesis" in window)window.speechSynthesis.cancel();jarvisUtterance=null;const btn=document.getElementById("stopSpeechBtn");if(btn)btn.disabled=true;if(document.body.dataset.assistantState==="speaking")setAssistantState("idle","核心待命")}
 
 initializeWorkspaces();showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();applyHudPreferences(readJarvisPreferences());
 setInterval(checkTaskReminders,60000);
