@@ -1156,7 +1156,7 @@ function generateReport(){
 }
 async function copyReport(){generateReport();try{await navigator.clipboard.writeText(latestReportText);alert("日报已复制。")}catch(e){alert("当前浏览器不允许自动复制，请长按日报内容手动复制。")}}
 
-async async function exportBackup(){
+async function exportBackup(){
  const status=document.getElementById("backupStatus");
  const payload={format:"JARVIS_LOCAL_BACKUP",version:1,schemaVersion:3,exportedAt:new Date().toISOString(),data:{tasks:readStore(STORE.tasks,[]),reports:readStore(STORE.reports,{}),memories:readStore(STORE.memories,[]),plans:readStore(STORE.plans,[])}};
  try{
@@ -1287,7 +1287,7 @@ async function copyChatText(value){try{if(navigator.clipboard&&window.isSecureCo
 let jarvisChatAbortReason="";
 
 /* JARVIS 4.4 · explicit backend health probe */
-async async function checkBackendHealth(){
+async function checkBackendHealth(){
  const btn=document.getElementById("backendHealthBtn"),out=document.getElementById("backendHealth");
  if(!out||!btn)return;
  if(!navigator.onLine){out.textContent="AI 后端检测：设备离线，未发起检测。";return}
