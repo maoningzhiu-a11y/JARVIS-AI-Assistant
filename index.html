@@ -62,6 +62,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 @media(min-width:700px){main{padding:22px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.chat{height:340px}}
 @media(max-width:420px){nav button{padding:10px 9px;font-size:12px}.grid{gap:8px}.status{padding:15px}}
 @media(max-width:420px){#diagnosticsHistory,#backendProbeResult{overflow-wrap:anywhere;font-size:12px}.row{gap:7px}.row>button{flex:1 1 100%;min-width:0}#probeBackendBtn{width:100%}}
+@media(max-width:420px){#status,#aiState{overflow-wrap:anywhere;font-size:12px}#chat{min-height:220px;max-height:48vh}}
 
 /* JARVIS 3.7 · simplified Iron Man-inspired interface */
 :root{--bg:#090b10;--panel:#15171d;--line:#49352a;--cyan:#f2b85b;--muted:#aaa39a;--green:#e7c27c;--amber:#ff8a58}
@@ -1284,11 +1285,12 @@ async function importBackupFile(event){
    const backup=JSON.parse(String(reader.result||"")),error=validateBackup(backup);if(error)throw new Error(error);
    const integrity=await verifyBackupIntegrity(backup);
    const integrityNote=integrity.verified?"SHA-256 校验通过。":(integrity.legacy?"该备份为旧版或未附加校验值，无法确认文件完整性。":"");
-   if(!confirmCriticalAction("恢复完整备份","即将用备份中的任务、日报、记忆和计划覆盖当前浏览器数据。"+integrityNote+"建议先导出当前数据。")){status.textContent="已取消恢复，当前数据未更改。";return}
+   if(!confirmCriticalAction("恢复完整备份","即将用备份中的任务、日报、记忆和计划覆盖当前浏览器数据。"+integrityNote+"恢复前将尝试为当前四类数据分别创建本机快照；若任一快照创建失败，将中止恢复。")){status.textContent="已取消恢复，当前数据未更改。";return}
    const keys=[STORE.tasks,STORE.reports,STORE.memories,STORE.plans],old=keys.map(k=>localStorage.getItem(k)),values=[backup.data.tasks,backup.data.reports,backup.data.memories,backup.data.plans];
-   try{keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(values[i])))}catch(writeError){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i])}catch(e){}});throw new Error("写入失败，已尝试恢复原数据。请检查浏览器存储空间。")}
+   for(let i=0;i<keys.length;i++){if(old[i]!==null&&!createLocalSnapshot(keys[i],old[i]))throw new Error("恢复保护快照创建失败（"+keys[i]+"）。为避免覆盖当前数据，已中止恢复；原数据未修改。请先导出完整备份或检查本机快照空间。")}
+   try{keys.forEach((k,i)=>{const serialized=JSON.stringify(values[i]);localStorage.setItem(k,serialized);if(localStorage.getItem(k)!==serialized)throw new Error("写入回读不一致："+k)})}catch(writeError){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i])}catch(e){}});throw new Error("写入或回读验证失败，已尝试恢复原数据。请检查浏览器存储空间。")}
    renderTasks();renderPlans();renderMemories();updateOverview();generateReport();
-   status.textContent="恢复成功。备份导出时间："+(backup.exportedAt||"未知")+"。"+(integrity.verified?" SHA-256 校验通过。": " 注意：该文件未进行完整性验证。");
+   status.textContent="恢复成功。恢复前快照已尝试保存至本机快照中心。备份导出时间："+(backup.exportedAt||"未知")+"。"+(integrity.verified?" SHA-256 校验通过。": " 注意：该文件未进行完整性验证。");
    audit("backup.restore",integrity.verified?"恢复备份（SHA-256 校验通过）":"恢复未校验的旧版备份");
   }catch(err){status.textContent="恢复失败："+err.message}
   finally{event.target.value=""}
@@ -1344,6 +1346,19 @@ async function importConversationFile(event){
  finally{event.target.value=""}
 }
 function persistActiveSession(){if(!jarvisWorkspaceState)return;const w=activeWorkspace(),c=activeSession();if(!w||!c)return;c.messages=jarvisMessages.slice(-200);c.updatedAt=new Date().toISOString();if(c.title==="新会话"){const first=jarvisMessages.find(m=>m.role==="user");if(first)c.title=String(first.content).slice(0,36)}saveWorkspaceState();renderSessionList()}
+const JARVIS_PENDING_REQUEST_KEY="jarvis_pending_request_v1";
+function markPendingRequest(){try{sessionStorage.setItem(JARVIS_PENDING_REQUEST_KEY,JSON.stringify({at:new Date().toISOString(),sessionId:jarvisWorkspaceState&&jarvisWorkspaceState.activeSessionId||null}))}catch(e){}}
+function clearPendingRequest(){try{sessionStorage.removeItem(JARVIS_PENDING_REQUEST_KEY)}catch(e){}}
+function restoreInterruptedRequestNotice(){
+ let marker=null;try{marker=JSON.parse(sessionStorage.getItem(JARVIS_PENDING_REQUEST_KEY)||"null")}catch(e){}
+ if(!marker||typeof marker.at!=="string")return;
+ clearPendingRequest();
+ const status=document.getElementById("status"),ai=document.getElementById("aiState");
+ const sameSession=!marker.sessionId||!jarvisWorkspaceState||marker.sessionId===jarvisWorkspaceState.activeSessionId;
+ if(status)status.textContent=sameSession?"贾维斯：检测到上次对话可能中断。已恢复本机会话中已保存的消息；未完成的 AI 请求不会自动重发。":"贾维斯：检测到其他会话曾有未完成请求；当前会话数据未更改。";
+ if(ai)ai.textContent="AI 模型：上次请求状态未知，请检查已恢复的会话后决定是否重试";
+ audit("chat.interrupted","检测到页面关闭或刷新前未完成的 AI 请求；未自动重发");
+}
 function renderChatMessages(){const host=document.getElementById("chat");if(!host)return;host.replaceChildren();if(!jarvisMessages.length){const welcome=document.createElement("div");welcome.className="msg assistant";welcome.textContent="贾维斯：系统已就绪。你可以输入问题或工作指令。";host.append(welcome);return}jarvisMessages.forEach(m=>addMessage((m.role==="user"?"你：":"贾维斯：")+String(m.content||""),m.role==="user"?"user":"assistant",false));host.scrollTop=host.scrollHeight}
 function renderWorkspaceControls(){const select=document.getElementById("workspaceSelect");if(!select)return;select.replaceChildren();jarvisWorkspaceState.workspaces.forEach(w=>{const o=document.createElement("option");o.value=w.id;o.textContent=w.name;select.append(o)});select.value=jarvisWorkspaceState.activeWorkspaceId;const status=document.getElementById("workspaceStatus"),w=activeWorkspace(),c=activeSession();if(status)status.textContent="当前空间："+w.name+" · 当前会话："+(c?c.title:"无")+" · 本机保存，不自动上传。";renderSessionList()}
 function renderSessionList(){const host=document.getElementById("sessionList");if(!host||!jarvisWorkspaceState)return;host.replaceChildren();const w=activeWorkspace(),query=(document.getElementById("sessionSearch")?.value||"").trim().toLowerCase();const rows=w.sessions.slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).filter(c=>!query||(c.title+" "+c.messages.map(m=>m.content||"").join(" ")).toLowerCase().includes(query));if(!rows.length){host.textContent="没有匹配的历史会话。";return}rows.forEach(c=>{const row=document.createElement("div");row.className="row";row.style.margin="6px 0";const open=document.createElement("button");open.className=c.id===jarvisWorkspaceState.activeSessionId?"":"secondary";open.textContent=(c.title||"未命名会话")+" · "+c.messages.length+" 条";open.style.flex="1";open.onclick=()=>switchSession(c.id);const remove=document.createElement("button");remove.className="danger";remove.textContent="删除";remove.onclick=()=>deleteChatSession(c.id);row.append(open,remove);host.append(row)})}
@@ -1396,7 +1411,7 @@ async function send(){
  const input=document.getElementById("question"),value=input.value.trim();if(!value||jarvisSending)return;
  jarvisSending=true;jarvisChatAbortController=new AbortController();jarvisChatAbortReason="";setAssistantState("processing","AI 正在处理");input.disabled=true;document.getElementById("sendBtn").disabled=true;const stopBtn=document.getElementById("stopGenerationBtn");if(stopBtn)stopBtn.disabled=false;
  const userNode=addMessage("你："+value,"user");input.value="";
- jarvisMessages.push({role:"user",content:value});persistActiveSession();updateConversationState();
+ jarvisMessages.push({role:"user",content:value});persistActiveSession();updateConversationState();markPendingRequest();
  const loading=addMessage("贾维斯：正在连接 AI 服务","assistant");loading.classList.add("message-loading");
  let requestTimer=null;
  try{
@@ -1415,7 +1430,7 @@ async function send(){
   if(error&&error.name==="AbortError"&&jarvisChatAbortReason==="user"){loading.textContent="贾维斯：本次生成已停止。你的问题已保留在会话中，可以继续追问。";document.getElementById("aiState").textContent="AI 模型：本次请求已由用户停止";setAssistantState("idle","核心待命");audit("chat.cancel","用户停止了 AI 生成");}
   else if(error&&error.name==="AbortError"&&jarvisChatAbortReason==="timeout"){jarvisMessages.pop();persistActiveSession();updateConversationState();loading.textContent="贾维斯：请求等待超过 45 秒，已自动停止。你可以重试。";document.getElementById("aiState").textContent="AI 模型：请求超时";setAssistantState("error","请求超时");addRetryAction(loading,value,userNode);audit("chat.timeout","AI 请求超过 45 秒");}
   else{jarvisMessages.pop();persistActiveSession();updateConversationState();loading.textContent="贾维斯：连接失败，未能获得 AI 回复。原因："+(error&&error.message?error.message:"未知错误");document.getElementById("aiState").textContent="AI 模型：最近一次请求失败";setAssistantState("error","连接异常");addRetryAction(loading,value,userNode);audit("chat.failure","AI 对话请求失败");}
- }finally{if(requestTimer)clearTimeout(requestTimer);jarvisSending=false;jarvisChatAbortController=null;input.disabled=false;document.getElementById("sendBtn").disabled=false;if(stopBtn)stopBtn.disabled=true;input.focus();if(document.body.dataset.assistantState==="error"){}else if(document.body.dataset.assistantState==="processing")setAssistantState("idle","核心待命")}
+ }finally{if(requestTimer)clearTimeout(requestTimer);clearPendingRequest();jarvisSending=false;jarvisChatAbortController=null;input.disabled=false;document.getElementById("sendBtn").disabled=false;if(stopBtn)stopBtn.disabled=true;input.focus();if(document.body.dataset.assistantState==="error"){}else if(document.body.dataset.assistantState==="processing")setAssistantState("idle","核心待命")}
 }
 document.getElementById("question").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
 document.getElementById("reportDate").value=today();document.getElementById("reportDate").addEventListener("change",generateReport);
@@ -1449,7 +1464,7 @@ function stopSpeech(){if("speechSynthesis" in window)window.speechSynthesis.canc
 
 function updateNetworkStatus(){const online=navigator.onLine;const s=document.getElementById("status"),a=document.getElementById("aiState");if(!online){if(s)s.textContent="贾维斯：设备当前显示为离线状态。";if(a)a.textContent="网络状态：离线；本机任务和记忆仍可使用"}else{if(s)s.textContent="贾维斯：网络已恢复；AI 服务仍需实际请求验证。";if(a)a.textContent="网络状态：浏览器报告在线；AI 服务状态待请求验证"}}
 window.addEventListener("offline",updateNetworkStatus);window.addEventListener("online",updateNetworkStatus);
-initializeWorkspaces();showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();applyHudPreferences(readJarvisPreferences());
+initializeWorkspaces();restoreInterruptedRequestNotice();showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();applyHudPreferences(readJarvisPreferences());
 setInterval(checkTaskReminders,60000);
 checkTaskReminders();
 window.addEventListener("error",event=>recordRuntimeError("javascript",event.message,event.filename+":"+event.lineno));
