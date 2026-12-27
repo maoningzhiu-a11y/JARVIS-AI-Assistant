@@ -434,8 +434,8 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div id="backendProbeResult" class="card" aria-live="polite">仅在点击后向 /health 发送一次不含个人数据的 GET 请求。</div>
  <div class="row wrap"><button class="secondary" id="probeChatApi101Btn" type="button" onclick="probeChatApi101()">测试 AI 聊天接口 /chat</button></div>
  <div id="probeChatApi101Result" class="card muted" aria-live="polite">尚未测试。点击后仅发送固定的无个人信息测试语句，不发送聊天历史、任务或记忆。</div>
- <h3>AI 接口性能与稳定性 · 10.2</h3>
- <p class="muted">仅统计本页面打开后手动触发的 /health 与固定 /chat 探测；不采集聊天正文，不代表全部 AI 对话的整体稳定性。记录仅保存在内存，刷新后清空。</p>
+ <h3>AI 请求全链路监控 · 10.3</h3>
+ <p class="muted">统计手动探测、普通 AI 对话和 AI 计划生成请求；只记录摘要，不采集请求或回复正文。记录仅保存在内存，刷新后清空。</p>
  <div id="apiMonitor102Summary" class="card muted" aria-live="polite">暂无请求样本。</div>
  <div class="row wrap"><button class="secondary" type="button" onclick="renderApiMonitor102()">刷新统计</button><button class="secondary" type="button" onclick="exportApiMonitor102()">导出脱敏 JSON 报告</button></div>
  <div id="apiMonitor102History" class="card muted" aria-live="polite">暂无历史记录。</div>
@@ -1172,7 +1172,7 @@ function recordApiSample102(item){
 function buildApiMonitorReport102(){
  const rows=apiMonitor102Samples.slice(),success=rows.filter(x=>x.success).length,failed=rows.length-success,durations=rows.map(x=>x.elapsedMs);
  const categories={};rows.filter(x=>!x.success).forEach(x=>{const key=x.failure||"未知错误";categories[key]=(categories[key]||0)+1});
- return {version:"10.2",generatedAt:new Date().toISOString(),scope:"仅统计本页面本次打开后手动触发并记录的 /health 与固定合成 /chat 探测；不代表全部 AI 对话或系统整体稳定性。",sampleCount:rows.length,successCount:success,failureCount:failed,successRate:rows.length?Math.round(success/rows.length*100):null,averageElapsedMs:durations.length?Math.round(durations.reduce((a,b)=>a+b,0)/durations.length):null,timeoutCount:categories["请求超时"]||0,failureCategories:categories,recent:rows};
+ return {version:"10.2",generatedAt:new Date().toISOString(),scope:"仅统计本页面本次打开后手动触发并记录的 /health、固定合成 /chat、普通 AI 对话和 AI 计划生成请求；不代表系统整体稳定性。",sampleCount:rows.length,successCount:success,failureCount:failed,successRate:rows.length?Math.round(success/rows.length*100):null,averageElapsedMs:durations.length?Math.round(durations.reduce((a,b)=>a+b,0)/durations.length):null,timeoutCount:categories["请求超时"]||0,failureCategories:categories,recent:rows};
 }
 function renderApiMonitor102(){
  const host=document.getElementById("apiMonitor102Summary"),list=document.getElementById("apiMonitor102History");if(!host||!list)return;
@@ -2025,11 +2025,13 @@ async function generateAIPlan(){
  if(!goal){alert("请先填写目标，再让 AI 拆解。");return}
  const button=document.getElementById("aiPlanBtn"),status=document.getElementById("planAiStatus");
  button.disabled=true;status.textContent="正在请求 AI 生成计划（最长等待 30 秒）……";
+ const requestStarted103=performance.now();let responseStatus103=null;
  const controller=new AbortController();let timeout=null;
  const systemPrompt="你是 JARVIS 私人助理的任务规划引擎。只根据用户目标制定安全、现实、可验证的计划。不得声称已执行任何操作。涉及付款、发送消息、删除数据、账户变更或公开发布的步骤必须标注需用户授权。只返回严格 JSON：{\"goal\":string,\"steps\":[string,...],\"risks\":string}。steps 为 3 到 10 条按顺序排列的具体步骤。信息不足时在 risks 中写明假设，不得编造个人事实。";
  try{
   timeout=setTimeout(()=>controller.abort(),30000);
   const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"system",content:systemPrompt},{role:"user",content:"请为以下目标制定计划：\n"+goal}]}),signal:controller.signal});
+  responseStatus103=response.status;
   const data=await parseJarvisApiResponse(response);
   let raw=String(data.reply).trim();
   if(raw.startsWith("```"))raw=raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
@@ -2043,7 +2045,8 @@ async function generateAIPlan(){
   document.getElementById("planSteps").value=steps.join("\n");
   document.getElementById("planRisk").value=String(plan.risks||"请检查步骤、前置条件和风险后再保存。").slice(0,1000);
   status.textContent="计划已生成并通过格式检查。请人工核对目标、步骤和风险，再点击“保存计划草案”。";
- }catch(error){status.textContent=error&&error.name==="AbortError"?"生成超时：AI 服务在 30 秒内未响应，请稍后重试。":"生成失败："+(error&&error.message?error.message:"未知错误")}
+  recordApiSample102({type:"AI 计划生成",elapsedMs:performance.now()-requestStarted103,httpStatus:responseStatus103,success:true});
+ }catch(error){recordApiSample102({type:"AI 计划生成",elapsedMs:performance.now()-requestStarted103,httpStatus:responseStatus103,success:false,failure:classifyApiFailure102(error)});status.textContent=error&&error.name==="AbortError"?"生成超时：AI 服务在 30 秒内未响应，请稍后重试。":"生成失败："+(error&&error.message?error.message:"未知错误")}
  finally{if(timeout)clearTimeout(timeout);button.disabled=false}
 }
 function savePlanDraft(){
@@ -3240,7 +3243,7 @@ async function send(){
  const userNode=addMessage("你："+value,"user");input.value="";
  jarvisMessages.push({role:"user",content:value});persistActiveSession();updateConversationState();markPendingRequest();
  const loading=addMessage("贾维斯：正在连接 AI 服务","assistant");loading.classList.add("message-loading");
- let requestTimer=null;
+ let requestTimer=null;const requestStarted103=performance.now();
  try{
   const contextPack=buildChatContext(jarvisMessages);const outgoing=contextPack.messages;
   const prefs=readJarvisPreferences(),persona=personaInstruction(prefs);
@@ -3254,13 +3257,14 @@ async function send(){
   requestTimer=setTimeout(()=>{if(jarvisChatAbortController&&!jarvisChatAbortController.signal.aborted){jarvisChatAbortReason="timeout";jarvisChatAbortController.abort()}},45000);
   const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:outgoing}),signal:jarvisChatAbortController.signal});
   const data=await parseJarvisApiResponse(response);
+  recordApiSample102({type:"普通 AI 对话",elapsedMs:performance.now()-requestStarted103,httpStatus:response.status,success:true});
   loading.classList.remove("message-loading");loading.textContent="贾维斯："+data.reply;jarvisMessages.push({role:"assistant",content:data.reply});persistActiveSession();updateConversationState();if(readJarvisPreferences().autoSpeak)speakText(data.reply);else setAssistantState("idle","核心待命");
   document.getElementById("status").textContent="贾维斯：AI 服务已成功响应。"+(contextPack.truncated?" 本次上下文已按长度限制截断。":"");document.getElementById("aiState").textContent="AI 模型：最近一次请求已成功响应";audit("chat.success","AI 对话请求成功");
  }catch(error){
   loading.classList.remove("message-loading");
-  if(error&&error.name==="AbortError"&&jarvisChatAbortReason==="user"){loading.textContent="贾维斯：本次生成已停止。你的问题已保留在会话中，可以继续追问。";document.getElementById("aiState").textContent="AI 模型：本次请求已由用户停止";setAssistantState("idle","核心待命");audit("chat.cancel","用户停止了 AI 生成");}
-  else if(error&&error.name==="AbortError"&&jarvisChatAbortReason==="timeout"){persistActiveSession();updateConversationState();loading.textContent="贾维斯：请求等待超过 45 秒，已自动停止。你可以重试。";document.getElementById("aiState").textContent="AI 模型：请求超时";setAssistantState("error","请求超时");addRetryAction(loading,value,userNode);audit("chat.timeout","AI 请求超过 45 秒");}
-  else{persistActiveSession();updateConversationState();loading.textContent="贾维斯：连接失败，未能获得 AI 回复。原因："+(error&&error.message?error.message:"未知错误");document.getElementById("aiState").textContent="AI 模型：最近一次请求失败";setAssistantState("error","连接异常");addRetryAction(loading,value,userNode);audit("chat.failure","AI 对话请求失败");}
+  if(error&&error.name==="AbortError"&&jarvisChatAbortReason==="user"){recordApiSample102({type:"普通 AI 对话",elapsedMs:performance.now()-requestStarted103,success:false,failure:"用户主动停止"});loading.textContent="贾维斯：本次生成已停止。你的问题已保留在会话中，可以继续追问。";document.getElementById("aiState").textContent="AI 模型：本次请求已由用户停止";setAssistantState("idle","核心待命");audit("chat.cancel","用户停止了 AI 生成");}
+  else if(error&&error.name==="AbortError"&&jarvisChatAbortReason==="timeout"){recordApiSample102({type:"普通 AI 对话",elapsedMs:performance.now()-requestStarted103,success:false,failure:"请求超时"});persistActiveSession();updateConversationState();loading.textContent="贾维斯：请求等待超过 45 秒，已自动停止。你可以重试。";document.getElementById("aiState").textContent="AI 模型：请求超时";setAssistantState("error","请求超时");addRetryAction(loading,value,userNode);audit("chat.timeout","AI 请求超过 45 秒");}
+  else{recordApiSample102({type:"普通 AI 对话",elapsedMs:performance.now()-requestStarted103,success:false,failure:classifyApiFailure102(error)});persistActiveSession();updateConversationState();loading.textContent="贾维斯：连接失败，未能获得 AI 回复。原因："+(error&&error.message?error.message:"未知错误");document.getElementById("aiState").textContent="AI 模型：最近一次请求失败";setAssistantState("error","连接异常");addRetryAction(loading,value,userNode);audit("chat.failure","AI 对话请求失败");}
  }finally{if(requestTimer)clearTimeout(requestTimer);clearPendingRequest();jarvisSending=false;jarvisChatAbortController=null;input.disabled=false;document.getElementById("sendBtn").disabled=false;if(stopBtn)stopBtn.disabled=true;input.focus();if(document.body.dataset.assistantState==="error"){}else if(document.body.dataset.assistantState==="processing")setAssistantState("idle","核心待命")}
 }
 document.getElementById("question").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
