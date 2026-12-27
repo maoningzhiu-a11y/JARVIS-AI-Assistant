@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.6</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.7</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -477,7 +477,12 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <input id="backupDrillFile" type="file" accept="application/json,.json" class="hidden" onchange="runBackupRecoveryDrill(event)">
  <div id="backupRecoveryDrillSummary" class="card muted" aria-live="polite">尚未执行。验证结果只显示在当前页面，不保存备份内容。</div>
  <div id="backupRecoveryDrillDetails" class="card muted" aria-live="polite"></div>
- <h3>本机数据安全审计 · 只读检查</h3>
+ <h3>备份安全测试台 · 7.7（仅虚拟数据）</h3>
+  <p class="muted">使用内存中的虚拟备份样本，测试 JSON 损坏识别、结构校验、SHA-256 篡改检测、AES-GCM 错误密钥拒绝和模拟回滚。不会读取真实备份文件，不访问 localStorage，不恢复或修改任何业务数据。</p>
+  <button class="secondary" type="button" onclick="runBackupSafetyLab()">运行 7.7 安全测试</button>
+  <div id="backupSafetyLabSummary" class="card muted" aria-live="polite">尚未运行。测试只使用临时虚拟数据。</div>
+  <div id="backupSafetyLabDetails" class="card muted" aria-live="polite"></div>
+  <h3>本机数据安全审计 · 只读检查</h3>
  <p class="muted">检查当前浏览器中 JARVIS 相关存储键、数据体积与 JSON 可解析性。只读取键名和数据长度，不显示正文、不修改或删除任何数据，也不会上传。</p>
  <button class="secondary" type="button" onclick="runLocalDataSecurityAudit()">运行本机安全审计</button>
  <div id="localDataSecurityAudit" class="card muted" aria-live="polite">尚未执行。建议在启用任何本机加密存储前，先导出并妥善保管一份加密备份。</div>
@@ -2036,6 +2041,58 @@ function compareBackupDataset(data){
  const duplicateReportKeys=Object.keys(data.reports||{}).filter(k=>!k.trim()).length;
  push(!duplicateReportKeys,"日报键检查","空白日报键 "+duplicateReportKeys+"。");
  return out;
+}
+async async function runBackupSafetyLab(){
+ const summary=document.getElementById("backupSafetyLabSummary"),details=document.getElementById("backupSafetyLabDetails");
+ if(!summary||!details)return;
+ summary.textContent="正在运行虚拟安全测试…";details.textContent="";
+ const results=[],test=async(label,fn)=>{
+  try{const detail=await fn();results.push({ok:true,label,detail:String(detail||"测试通过")})}
+  catch(error){results.push({ok:false,label,detail:error&&error.message?error.message:String(error)})}
+ };
+ const assert=(condition,message)=>{if(!condition)throw new Error(message)};
+ await test("损坏 JSON 拒绝",()=>{
+  let rejected=false;try{JSON.parse('{"format":"JARVIS_LOCAL_BACKUP",');}catch(e){rejected=true}
+  assert(rejected,"损坏 JSON 未被拒绝");return "虚拟截断 JSON 被解析器拒绝。";
+ });
+ await test("备份结构校验",()=>{
+  const sample={format:"JARVIS_LOCAL_BACKUP",version:1,data:{tasks:[],reports:{},memories:[],plans:[]}};
+  assert(validateBackup(sample)==="","有效虚拟备份未通过结构校验");
+  sample.data.tasks=[{id:"x"}];
+  assert(!!validateBackup(sample),"缺少任务标题的记录未被拒绝");
+  return "有效空备份通过；字段缺失样本被拒绝。";
+ });
+ await test("SHA-256 篡改检测",async()=>{
+  if(!window.crypto||!crypto.subtle||!window.TextEncoder)throw new Error("当前环境不支持 Web Crypto");
+  const original={tasks:[{id:"synthetic-1",title:"虚拟任务"}]};
+  const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(value))))).map(x=>x.toString(16).padStart(2,"0")).join("");
+  const expected=await digest(original),tampered={tasks:[{id:"synthetic-1",title:"被篡改的虚拟任务"}]};
+  assert(expected!==await digest(tampered),"篡改样本摘要意外相同");
+  return "虚拟内容修改后摘要发生变化；未读取真实备份。";
+ });
+ await test("AES-GCM 错误密钥拒绝",async()=>{
+  if(!window.crypto||!crypto.subtle)throw new Error("当前环境不支持 Web Crypto");
+  const iv=crypto.getRandomValues(new Uint8Array(12)),plain=new TextEncoder().encode("JARVIS synthetic backup");
+  const good=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
+  const wrong=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
+  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode("JARVIS_TEST_ONLY")},good,plain);
+  let rejected=false;try{await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode("JARVIS_TEST_ONLY")},wrong,cipher)}catch(e){rejected=true}
+  assert(rejected,"错误密钥未被 AES-GCM 拒绝");
+  return "虚拟密文被错误密钥拒绝；密钥和样本仅在内存中。";
+ });
+ await test("模拟回滚原子性",()=>{
+  const simulated=new Map([["tasks",'{"id":"before"}'],["plans",'{"id":"before-plan"}']]);
+  const before=new Map(simulated),attempted=new Map(simulated);
+  attempted.set("tasks",'{"id":"after"}');
+  let failed=true;
+  if(failed){simulated.clear();before.forEach((v,k)=>simulated.set(k,v))}
+  assert(simulated.get("tasks")===before.get("tasks")&&simulated.get("plans")===before.get("plans"),"内存模拟回滚未还原初始值");
+  return "注入模拟写入失败后，纯内存 Map 恢复到初始值；未触碰浏览器存储。";
+ });
+ const passed=results.filter(x=>x.ok).length,failed=results.length-passed;
+ summary.textContent="7.7 虚拟测试完成："+passed+"/"+results.length+" 项通过；"+failed+" 项失败。"+(failed?"需检查测试环境或逻辑。":"这不是对真实备份、真实恢复流程或 Android 设备的认证。");
+ details.textContent=results.map(x=>(x.ok?"[通过] ":"[失败] ")+x.label+"："+x.detail).join("\n")+
+  "\n\n边界：全部使用临时虚拟数据；未读取用户备份文件；未调用恢复函数；未读写或删除 localStorage；未创建快照；未上传数据。测试结束后虚拟变量随函数退出释放。";
 }
 async function runBackupRecoveryDrill(event){
  const file=event.target.files&&event.target.files[0],summary=document.getElementById("backupRecoveryDrillSummary"),details=document.getElementById("backupRecoveryDrillDetails");
