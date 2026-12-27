@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.7</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.8</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -477,7 +477,12 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <input id="backupDrillFile" type="file" accept="application/json,.json" class="hidden" onchange="runBackupRecoveryDrill(event)">
  <div id="backupRecoveryDrillSummary" class="card muted" aria-live="polite">尚未执行。验证结果只显示在当前页面，不保存备份内容。</div>
  <div id="backupRecoveryDrillDetails" class="card muted" aria-live="polite"></div>
- <h3>备份安全测试台 · 7.7（仅虚拟数据）</h3>
+ <h3>启动自检与模块健康 · 7.8</h3>
+  <p class="muted">检查关键界面节点、本机核心数据结构、浏览器能力和最近运行错误。检查只读，不会修复、清理或上传数据。启动初始化采用逐项隔离，单项失败会记录错误并继续尝试后续步骤。</p>
+  <button class="secondary" type="button" onclick="runStartupHealthCheck()">运行系统自检</button>
+  <div id="startupHealthSummary" class="card muted" aria-live="polite">尚未执行系统自检。</div>
+  <div id="startupHealthDetails" class="card muted" aria-live="polite"></div>
+  <h3>备份安全测试台 · 7.7（仅虚拟数据）</h3>
   <p class="muted">使用内存中的虚拟备份样本，测试 JSON 损坏识别、结构校验、SHA-256 篡改检测、AES-GCM 错误密钥拒绝和模拟回滚。不会读取真实备份文件，不访问 localStorage，不恢复或修改任何业务数据。</p>
   <button class="secondary" type="button" onclick="runBackupSafetyLab()">运行 7.7 安全测试</button>
   <div id="backupSafetyLabSummary" class="card muted" aria-live="polite">尚未运行。测试只使用临时虚拟数据。</div>
@@ -2042,7 +2047,37 @@ function compareBackupDataset(data){
  push(!duplicateReportKeys,"日报键检查","空白日报键 "+duplicateReportKeys+"。");
  return out;
 }
-async async function runBackupSafetyLab(){
+async async function runStartupHealthCheck(){
+ const summary=document.getElementById("startupHealthSummary"),details=document.getElementById("startupHealthDetails");
+ if(!summary||!details)return;
+ const rows=[],add=(ok,label,detail)=>rows.push({ok,label,detail});
+ const required=["tab-home","tab-chat","tab-tasks","tab-planner","tab-report","tab-memory","tab-audit","tab-security","tab-settings","status","runtimeErrorList"];
+ const missing=required.filter(id=>!document.getElementById(id));
+ add(!missing.length,"核心界面节点",missing.length?"缺少节点："+missing.join("、"):"检查 "+required.length+" 个关键界面节点，均存在。");
+ const storageKeys=[STORE.tasks,STORE.reports,STORE.memories,STORE.plans];
+ let malformed=0,valid=0,missingKeys=0;
+ storageKeys.forEach(key=>{
+  try{
+   const raw=localStorage.getItem(key);
+   if(raw===null){missingKeys++;return}
+   const parsed=JSON.parse(raw);
+   if(key===STORE.tasks||key===STORE.memories||key===STORE.plans){if(!Array.isArray(parsed))malformed++;else valid++}
+   else if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))malformed++;else valid++;
+  }catch(e){malformed++}
+ });
+ add(malformed===0,"核心数据可解析性","有效数据键 "+valid+"；未初始化键 "+missingKeys+"；解析或顶层结构异常 "+malformed+"。未初始化键不自动视为损坏。");
+ add(!!(window.crypto&&crypto.subtle),"Web Crypto 能力",window.crypto&&crypto.subtle?"浏览器提供 SubtleCrypto。":"当前环境未提供 SubtleCrypto。");
+ add(typeof window.fetch==="function","网络 API 能力",typeof window.fetch==="function"?"浏览器提供 fetch；不代表后端服务可用。":"浏览器未提供 fetch。");
+ add(typeof window.speechSynthesis!=="undefined","语音播报能力",typeof window.speechSynthesis!=="undefined"?"检测到 speechSynthesis。":"当前浏览器未提供 speechSynthesis。");
+ let errors=[];try{errors=readRuntimeErrors()}catch(e){}
+ add(errors.length===0,"运行错误记录","本机保存 "+errors.length+" 条错误摘要"+(errors.length?"；可在运行错误列表查看。":"。"));
+ const failed=rows.filter(x=>!x.ok).length;
+ summary.textContent="系统自检完成："+(rows.length-failed)+"/"+rows.length+" 项通过；"+failed+" 项需关注。";
+ details.textContent=rows.map(x=>(x.ok?"[通过] ":"[注意] ")+x.label+"："+x.detail).join("\n")+
+  "\n\n说明：这是能力与结构检查，不会发起 AI 请求，不证明后端可用，也不会自动修复数据。";
+ try{renderRuntimeErrors()}catch(e){}
+}
+function runBackupSafetyLab(){
  const summary=document.getElementById("backupSafetyLabSummary"),details=document.getElementById("backupSafetyLabDetails");
  if(!summary||!details)return;
  summary.textContent="正在运行虚拟安全测试…";details.textContent="";
@@ -2507,12 +2542,33 @@ function stopSpeech(){if("speechSynthesis" in window)window.speechSynthesis.canc
 
 function updateNetworkStatus(){const online=navigator.onLine;const s=document.getElementById("status"),a=document.getElementById("aiState");if(!online){if(s)s.textContent="贾维斯：设备当前显示为离线状态。";if(a)a.textContent="网络状态：离线；本机任务和记忆仍可使用"}else{if(s)s.textContent="贾维斯：网络已恢复；AI 服务仍需实际请求验证。";if(a)a.textContent="网络状态：浏览器报告在线；AI 服务状态待请求验证"}}
 window.addEventListener("offline",updateNetworkStatus);window.addEventListener("online",updateNetworkStatus);
-initializeWorkspaces();restoreInterruptedRequestNotice();refreshMasterLockStateLab();showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();applyHudPreferences(readJarvisPreferences());
-setInterval(checkTaskReminders,60000);
-checkTaskReminders();
-window.addEventListener("error",event=>recordRuntimeError("javascript",event.message,event.filename+":"+event.lineno));
-window.addEventListener("unhandledrejection",event=>recordRuntimeError("promise",event.reason&&event.reason.message?event.reason.message:String(event.reason),"unhandledrejection"));
-updateHudClock();updateConversationState();renderLocalSnapshots();setInterval(updateHudClock,1000);
+function runStartupStep(name,callback){
+ try{callback();return true}catch(error){
+  try{recordRuntimeError("startup:"+name,error&&error.message?error.message:String(error),"startup isolation")}
+  catch(logError){}
+  return false;
+ }
+}
+[
+ ["工作空间初始化",initializeWorkspaces],
+ ["中断会话提示",restoreInterruptedRequestNotice],
+ ["主密码实验状态",refreshMasterLockStateLab],
+ ["首页导航",()=>showTab("home")],
+ ["权限中心",renderPermissionCenter],
+ ["同步授权状态",renderSyncConsent],
+ ["首页概览",updateOverview],
+ ["系统态势",renderSystemPulse],
+ ["任务列表",renderTasks],
+ ["界面偏好",()=>applyHudPreferences(readJarvisPreferences())],
+ ["任务提醒定时器",()=>setInterval(checkTaskReminders,60000)],
+ ["首次任务提醒",checkTaskReminders],
+ ["时钟",updateHudClock],
+ ["会话状态",updateConversationState],
+ ["本机快照列表",renderLocalSnapshots],
+ ["时钟定时器",()=>setInterval(updateHudClock,1000)]
+].forEach(([name,callback])=>runStartupStep(name,callback));
+runStartupStep("全局错误监听",()=>window.addEventListener("error",event=>recordRuntimeError("javascript",event.message,event.filename+":"+event.lineno)));
+runStartupStep("异步错误监听",()=>window.addEventListener("unhandledrejection",event=>recordRuntimeError("promise",event.reason&&event.reason.message?event.reason.message:String(event.reason),"unhandledrejection")));
 
 /* JARVIS 4.1 · resilient, user-controlled continuous voice */
 let jarvisContinuousActive=false,jarvisContinuousRestartTimer=null,jarvisVoiceModeOpen=false,jarvisVoiceTranscript="",jarvisVoiceRetryCount=0,jarvisVoiceLastError="";
