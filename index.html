@@ -1384,7 +1384,7 @@ function buildChatContext(messages,maxMessages=12,maxChars=22000,maxPerMessage=6
  return {messages:selected,truncated,characters:selected.reduce((n,m)=>n+m.content.length,0)};
 }
 function selectRelevantMemories(query,memories,maxItems=5,maxChars=3500){
- const terms=String(query||"").toLocaleLowerCase().match(/[\\p{L}\\p{N}]{2,}/gu)||[];
+ const terms=String(query||"").toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu)||[];
  const unique=[...new Set(terms)].slice(0,80);if(!unique.length)return [];
  const ranked=(Array.isArray(memories)?memories:[]).filter(m=>m&&typeof m.title==="string"&&typeof m.content==="string").map((m,index)=>{
   const title=m.title.toLocaleLowerCase(),content=m.content.toLocaleLowerCase();
