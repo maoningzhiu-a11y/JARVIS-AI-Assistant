@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.5</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.6</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -1990,6 +1990,53 @@ async function verifyBackupIntegrity(backup){
  if(actual.toLowerCase()!==backup.integrity.digest.toLowerCase())throw new Error("完整性校验失败：备份内容可能已损坏或被修改，未恢复任何数据。");
  return {verified:true,legacy:false};
 }
+function compareBackupDataset(data){
+ const out=[],push=(ok,label,detail)=>out.push({ok,label,detail});
+ const uniqueIds=(items,label)=>{
+  const ids=new Set();let missing=0,duplicate=0;
+  (Array.isArray(items)?items:[]).forEach(item=>{
+   if(!item||typeof item.id!=="string"||!item.id.trim()){missing++;return}
+   if(ids.has(item.id))duplicate++;else ids.add(item.id);
+  });
+  push(!missing&&!duplicate,label+" ID 检查","缺失 ID "+missing+"；重复 ID "+duplicate+"；有效唯一 ID "+ids.size+"。");
+  return ids;
+ };
+ const tasks=Array.isArray(data.tasks)?data.tasks:[],plans=Array.isArray(data.plans)?data.plans:[],memories=Array.isArray(data.memories)?data.memories:[];
+ const taskIds=uniqueIds(tasks,"任务"),planIds=uniqueIds(plans,"计划"),memoryIds=uniqueIds(memories,"记忆");
+ const stepIds=new Map();let missingStep=0,duplicateStep=0;
+ plans.forEach(plan=>{
+  if(!plan||!Array.isArray(plan.steps))return;
+  const seen=new Set();
+  plan.steps.forEach(step=>{
+   if(!step||typeof step.id!=="string"||!step.id.trim()){missingStep++;return}
+   if(seen.has(step.id))duplicateStep++;else seen.add(step.id);
+   stepIds.set(String(plan.id)+"::"+step.id,true);
+  });
+ });
+ push(!missingStep&&!duplicateStep,"计划步骤 ID 检查","缺失 ID "+missingStep+"；同一计划内重复 ID "+duplicateStep+"。");
+ let missingDeps=0,missingTaskPlan=0,missingTaskStep=0,invalidMemoryLinks=0,missingMemoryTask=0,missingMemoryPlan=0;
+ tasks.forEach(task=>{
+  if(!task)return;
+  if(task.dependsOn&&!taskIds.has(String(task.dependsOn)))missingDeps++;
+  if(task.planId){
+   if(!planIds.has(String(task.planId)))missingTaskPlan++;
+   else if(!task.planStepId||!stepIds.has(String(task.planId)+"::"+String(task.planStepId)))missingTaskStep++;
+  }
+ });
+ memories.forEach(memory=>{
+  if(!memory)return;
+  [["relatedTaskIds",taskIds],["relatedPlanIds",planIds]].forEach(([field,target])=>{
+   if(memory[field]===undefined)return;
+   if(!Array.isArray(memory[field])){invalidMemoryLinks++;return}
+   memory[field].forEach(id=>{if(!target.has(String(id))){if(field==="relatedTaskIds")missingMemoryTask++;else missingMemoryPlan++}});
+  });
+ });
+ push(!missingDeps&&!missingTaskPlan&&!missingTaskStep&&!invalidMemoryLinks&&!missingMemoryTask&&!missingMemoryPlan,"跨记录关联检查",
+  "失效任务依赖 "+missingDeps+"；失效任务-计划关联 "+missingTaskPlan+"；失效计划步骤关联 "+missingTaskStep+"；记忆关联字段格式错误 "+invalidMemoryLinks+"；记忆指向不存在任务 "+missingMemoryTask+"；记忆指向不存在计划 "+missingMemoryPlan+"。");
+ const duplicateReportKeys=Object.keys(data.reports||{}).filter(k=>!k.trim()).length;
+ push(!duplicateReportKeys,"日报键检查","空白日报键 "+duplicateReportKeys+"。");
+ return out;
+}
 async function runBackupRecoveryDrill(event){
  const file=event.target.files&&event.target.files[0],summary=document.getElementById("backupRecoveryDrillSummary"),details=document.getElementById("backupRecoveryDrillDetails");
  if(!file||!summary||!details)return;
@@ -2015,7 +2062,16 @@ async function runBackupRecoveryDrill(event){
   else add(false,"SHA-256 完整性","此备份没有可验证的 SHA-256 摘要（旧版或未提供）；不能证明内容未被修改。");
   const d=parsed.data;
   const reportCount=Object.keys(d.reports).length;
-  add(true,"记录数量摘要","任务 "+d.tasks.length+" 条；日报键 "+reportCount+" 个；记忆 "+d.memories.length+" 条；计划 "+d.plans.length+" 条。");
+  add(true,"备份记录数量","任务 "+d.tasks.length+" 条；日报键 "+reportCount+" 个；记忆 "+d.memories.length+" 条；计划 "+d.plans.length+" 条。");
+  const backupAudit=compareBackupDataset(d);
+  backupAudit.forEach(item=>add(item.ok,item.label,item.detail));
+  const current={tasks:readStore(STORE.tasks,[]),reports:readStore(STORE.reports,{}),memories:readStore(STORE.memories,[]),plans:readStore(STORE.plans,[])};
+  ["tasks","reports","memories","plans"].forEach(key=>{
+   const before=key==="reports"?Object.keys(d[key]).length:d[key].length;
+   const now=key==="reports"?Object.keys(current[key]||{}).length:(Array.isArray(current[key])?current[key].length:0);
+   add(before===now,"当前设备数量对照",key+"：备份 "+before+"；当前设备 "+now+(before===now?"（数量一致）":"（数量不同，需人工判断是否预期）"));
+  });
+
   const failed=rows.filter(x=>!x.ok).length;
   summary.textContent=(failed?"演练完成 · REVIEW_REQUIRED":"演练完成 · 结构与可用完整性检查通过")+
    "。"+(encrypted?"加密备份":"普通备份")+"；检查 "+rows.length+" 项；需注意 "+failed+" 项。此结果不代表已完成真实恢复演练。";
