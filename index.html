@@ -227,7 +227,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <h3>贾维斯 · 智能对话</h3>
  <div class="card"><h4>工作空间与会话</h4>
  <div class="row"><select id="workspaceSelect" aria-label="选择工作空间" onchange="switchWorkspace(this.value)"></select><button class="secondary" onclick="createWorkspace()">新建空间</button><button class="secondary" onclick="renameWorkspace()">重命名</button></div>
- <div class="row"><button class="secondary" onclick="createChatSession()">新建会话</button><input id="sessionSearch" placeholder="搜索本机历史会话" oninput="renderSessionList()" aria-label="搜索会话"></div>
+ <div class="row"><button class="secondary" onclick="createChatSession()">新建会话</button><button class="secondary" onclick="exportCurrentConversation()">导出当前会话</button><button class="secondary" onclick="document.getElementById('conversationImportFile').click()">导入会话</button><input id="conversationImportFile" type="file" accept="application/json,.json" hidden onchange="importConversationFile(event)"><input id="sessionSearch" placeholder="搜索本机历史会话" oninput="renderSessionList()" aria-label="搜索会话"></div>
  <div id="sessionList" aria-live="polite"></div><p id="workspaceStatus" class="muted">会话保存在当前浏览器。</p></div>
  <div class="chat" id="chat" aria-live="polite"><div class="msg assistant">贾维斯：系统已就绪。你可以输入问题或工作指令。</div></div>
  <label for="question">输入消息</label>
@@ -1156,7 +1156,7 @@ function generateReport(){
 }
 async function copyReport(){generateReport();try{await navigator.clipboard.writeText(latestReportText);alert("日报已复制。")}catch(e){alert("当前浏览器不允许自动复制，请长按日报内容手动复制。")}}
 
-async function exportBackup(){
+async async function exportBackup(){
  const status=document.getElementById("backupStatus");
  const payload={format:"JARVIS_LOCAL_BACKUP",version:1,schemaVersion:3,exportedAt:new Date().toISOString(),data:{tasks:readStore(STORE.tasks,[]),reports:readStore(STORE.reports,{}),memories:readStore(STORE.memories,[]),plans:readStore(STORE.plans,[])}};
  try{
@@ -1234,6 +1234,31 @@ function loadWorkspaceState(){try{const raw=localStorage.getItem(JARVIS_WORKSPAC
 function saveWorkspaceState(){try{localStorage.setItem(JARVIS_WORKSPACE_KEY,JSON.stringify(jarvisWorkspaceState));return true}catch(e){alert("会话保存失败，可能是浏览器存储空间不足："+e.message);return false}}
 function activeWorkspace(){return jarvisWorkspaceState.workspaces.find(w=>w.id===jarvisWorkspaceState.activeWorkspaceId)||jarvisWorkspaceState.workspaces[0]}
 function activeSession(){const w=activeWorkspace();return w.sessions.find(c=>c.id===jarvisWorkspaceState.activeSessionId)||w.sessions[0]}
+
+/* JARVIS 4.5 · portable conversation archive */
+function exportCurrentConversation(){
+ const c=activeSession(),status=document.getElementById("workspaceStatus");
+ if(!c){if(status)status.textContent="没有可导出的会话。";return}
+ const payload={format:"JARVIS_CONVERSATION",version:1,exportedAt:new Date().toISOString(),conversation:{title:String(c.title||"未命名会话").slice(0,80),messages:jarvisMessages.filter(m=>m&&(m.role==="user"||m.role==="assistant")&&typeof m.content==="string").slice(-200)}};
+ try{const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-conversation-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);if(status)status.textContent="当前会话已导出；文件仅下载到你选择的设备。";audit("chat.export","导出当前会话")}
+ catch(error){if(status)status.textContent="会话导出失败："+error.message}
+}
+async function importConversationFile(event){
+ const file=event.target.files&&event.target.files[0],status=document.getElementById("workspaceStatus");if(!file)return;
+ try{
+  if(file.size>2*1024*1024)throw new Error("文件超过 2MB 限制。");
+  const data=JSON.parse(await file.text());
+  if(!data||data.format!=="JARVIS_CONVERSATION"||data.version!==1||!data.conversation||!Array.isArray(data.conversation.messages))throw new Error("文件格式或版本不受支持。");
+  const messages=data.conversation.messages;
+  if(messages.length>200||!messages.every(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&m.content.length<=20000))throw new Error("消息数量、角色或内容长度不符合导入规则。");
+  if(jarvisSending)throw new Error("当前 AI 请求进行中，请结束后再导入。");
+  if(!confirmCriticalAction("导入会话","将导入为一个新的本机会话，不覆盖现有历史。请确认文件来自可信来源。"))return;
+  const w=activeWorkspace(),now=new Date().toISOString(),c={id:uid(),title:String(data.conversation.title||"导入的会话").slice(0,36),createdAt:now,updatedAt:now,messages:messages.map(m=>({role:m.role,content:m.content}))};
+  w.sessions.unshift(c);w.sessions=w.sessions.slice(0,50);jarvisWorkspaceState.activeSessionId=c.id;jarvisMessages=c.messages.slice();if(!saveWorkspaceState())throw new Error("本机存储失败；请检查浏览器存储空间。");
+  renderChatMessages();renderWorkspaceControls();updateConversationState();if(status)status.textContent="会话已导入为新记录；原有会话未覆盖。";audit("chat.import","导入会话："+c.title);
+ }catch(error){if(status)status.textContent="会话导入失败："+error.message}
+ finally{event.target.value=""}
+}
 function persistActiveSession(){if(!jarvisWorkspaceState)return;const w=activeWorkspace(),c=activeSession();if(!w||!c)return;c.messages=jarvisMessages.slice(-200);c.updatedAt=new Date().toISOString();if(c.title==="新会话"){const first=jarvisMessages.find(m=>m.role==="user");if(first)c.title=String(first.content).slice(0,36)}saveWorkspaceState();renderSessionList()}
 function renderChatMessages(){const host=document.getElementById("chat");if(!host)return;host.replaceChildren();if(!jarvisMessages.length){const welcome=document.createElement("div");welcome.className="msg assistant";welcome.textContent="贾维斯：系统已就绪。你可以输入问题或工作指令。";host.append(welcome);return}jarvisMessages.forEach(m=>addMessage((m.role==="user"?"你：":"贾维斯：")+String(m.content||""),m.role==="user"?"user":"assistant",false));host.scrollTop=host.scrollHeight}
 function renderWorkspaceControls(){const select=document.getElementById("workspaceSelect");if(!select)return;select.replaceChildren();jarvisWorkspaceState.workspaces.forEach(w=>{const o=document.createElement("option");o.value=w.id;o.textContent=w.name;select.append(o)});select.value=jarvisWorkspaceState.activeWorkspaceId;const status=document.getElementById("workspaceStatus"),w=activeWorkspace(),c=activeSession();if(status)status.textContent="当前空间："+w.name+" · 当前会话："+(c?c.title:"无")+" · 本机保存，不自动上传。";renderSessionList()}
@@ -1262,7 +1287,7 @@ async function copyChatText(value){try{if(navigator.clipboard&&window.isSecureCo
 let jarvisChatAbortReason="";
 
 /* JARVIS 4.4 · explicit backend health probe */
-async function checkBackendHealth(){
+async async function checkBackendHealth(){
  const btn=document.getElementById("backendHealthBtn"),out=document.getElementById("backendHealth");
  if(!out||!btn)return;
  if(!navigator.onLine){out.textContent="AI 后端检测：设备离线，未发起检测。";return}
