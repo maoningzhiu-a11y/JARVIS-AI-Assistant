@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.3</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 7.4</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -385,6 +385,12 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <p><strong>阶段 E · 恢复与遗失密码：</strong>明确恢复密钥的独立保管方式并完成离线演练。若没有可用恢复密钥，忘记主密码可能导致加密数据永久不可恢复；不得设计万能后门。</p>
   <p><strong>当前状态：</strong>仅完成只读盘点工具与迁移门槛说明；正式数据加密、主密码登录、迁移、切换和恢复仍未启用。</p>
  </div>
+ <h3>迁移批次容量模拟 · 7.4（只读）</h3>
+ <p class="muted">按当前核心数据的记录大小，模拟未来分批迁移的批次数量与容量压力。仅计算序列化字节数，不执行加密、不生成密文、不写入存储、不创建备份，也不改变原始数据。</p>
+ <div class="row"><button class="secondary" type="button" onclick="runMigrationBatchSimulation()">运行批次模拟</button></div>
+ <div id="migrationBatchSimulationSummary" class="card muted" aria-live="polite">尚未运行。模拟结果仅显示在当前页面，刷新后清空。</div>
+ <div id="migrationBatchSimulationDetails" class="card muted" aria-live="polite"></div>
+ <div class="card muted"><strong>模拟边界：</strong>默认按每批不超过 128 KiB 估算；这不是浏览器配额、加密后体积或真实迁移耗时的保证。当前没有经验证的离线备份与恢复证据，结果始终为“需人工复核”，不会开放迁移执行。</div>
  <h3>加密迁移预演 · 7.3（只读结构映射）</h3>
  <p class="muted">检查当前本机核心数据的记录结构、ID 完整性、任务依赖、任务-计划步骤关联、记忆关联、快照与辅助键。只显示统计和问题摘要，不展示记录正文。不会写入、删除、覆盖、加密、上传或创建任何数据。</p>
  <div class="row"><button class="secondary" type="button" onclick="runEncryptionMigrationPreview()">运行只读迁移预演</button></div>
@@ -1620,6 +1626,51 @@ function runRealDataBoundaryInventory(){
   summary.textContent="只读盘点完成："+rows.length+" 个 jarvis_ 存储键；总计约 "+fmt(totalBytes)+"。核心数据 "+fmt(coreBytes)+"；已登记辅助数据 "+fmt(supportBytes)+"；未登记键 "+unknownCount+" 个；JSON 解析失败 "+invalidCount+" 个。数据正文未显示。";
   details.textContent=rows.length?rows.map(x=>"["+x.category+"] "+x.key+" · "+fmt(x.bytes)+" · "+x.jsonState).join("\n"):"未发现 jarvis_ 开头的本机存储键。请确认是否在正确浏览器/设备打开，不能据此断言数据为空。";
  }catch(error){summary.textContent="只读盘点失败："+error.message+"。未执行写入或删除。";details.textContent=""}
+}
+function runMigrationBatchSimulation(){
+ const summary=document.getElementById("migrationBatchSimulationSummary"),details=document.getElementById("migrationBatchSimulationDetails");
+ if(!summary||!details)return;
+ summary.textContent="正在计算只读批次容量…";details.textContent="";
+ const LIMIT=128*1024, specs=[
+  {label:"任务",key:STORE.tasks,kind:"array"},
+  {label:"日报",key:STORE.reports,kind:"object"},
+  {label:"个人记忆",key:STORE.memories,kind:"array"},
+  {label:"计划",key:STORE.plans,kind:"array"},
+  {label:"操作记录",key:STORE.audit,kind:"array"}
+ ];
+ const rows=[],warnings=[];let totalBytes=0,totalRecords=0,totalBatches=0,missing=0,invalid=0,oversized=0;
+ const sizeOf=value=>new TextEncoder().encode(value).length;
+ try{
+  specs.forEach(spec=>{
+   const raw=localStorage.getItem(spec.key);
+   if(raw===null){missing++;rows.push(spec.label+"：未发现数据键，未纳入模拟");return}
+   let value;try{value=JSON.parse(raw)}catch(error){invalid++;warnings.push(spec.label+" JSON 无法解析，已跳过批次计算");return}
+   let records=[];
+   if(spec.kind==="array"){
+    if(!Array.isArray(value)){invalid++;warnings.push(spec.label+" 顶层不是数组，已跳过");return}
+    records=value.map((item,index)=>({raw:JSON.stringify(item)}));
+   }else{
+    if(!value||typeof value!=="object"||Array.isArray(value)){invalid++;warnings.push(spec.label+" 顶层不是对象，已跳过");return}
+    records=Object.keys(value).map(key=>({raw:JSON.stringify(value[key])}));
+   }
+   let batches=0,batchBytes=0,batchRecords=0,localBytes=0,localOversized=0;
+   records.forEach(record=>{
+    const bytes=sizeOf(record.raw===undefined?"null":record.raw);localBytes+=bytes;
+    if(bytes>LIMIT){localOversized++;oversized++;if(batchRecords){batches++;batchBytes=0;batchRecords=0}batches++;return}
+    if(batchRecords&&batchBytes+bytes>LIMIT){batches++;batchBytes=0;batchRecords=0}
+    batchBytes+=bytes;batchRecords++;
+   });
+   if(batchRecords)batches++;
+   totalBytes+=localBytes;totalRecords+=records.length;totalBatches+=batches;
+   rows.push(spec.label+"： "+records.length+" 条记录 · "+(localBytes/1024).toFixed(2)+" KiB · 约 "+batches+" 批"+(localOversized?" · 超限单条 "+localOversized+" 条":""));
+  });
+  if(missing)warnings.push("缺失核心数据键 "+missing+" 个；需确认是否为空库或尚未初始化");
+  if(invalid)warnings.push("结构或 JSON 异常 "+invalid+" 项；对应数据未纳入估算");
+  if(oversized)warnings.push("发现 "+oversized+" 条记录单条超过 128 KiB，不能按当前批次上限直接处理");
+  summary.textContent="模拟完成 · REVIEW_REQUIRED。纳入 "+totalRecords+" 条记录，估算 "+(totalBytes/1024).toFixed(2)+" KiB，约 "+totalBatches+" 批（每批目标上限 128 KiB）。此结果不是备份证明或迁移批准。";
+  details.textContent=rows.join("\n")+(warnings.length?"\n\n需关注：\n"+warnings.map(x=>"• "+x).join("\n"):"\n\n未发现本次容量估算异常。")+
+   "\n\n安全边界：仅读取当前核心键并在内存中计算；未展示记录正文，未创建临时键，未写操作日志，未加密、备份、迁移、切换、删除或上传。估算不含密文膨胀、索引/AAD开销及浏览器实现差异。";
+ }catch(error){summary.textContent="模拟失败："+error.message+"。未执行任何写入。";details.textContent=""}
 }
 function runEncryptionMigrationPreview(){
  const summary=document.getElementById("encryptionMigrationPreviewSummary"),details=document.getElementById("encryptionMigrationPreviewDetails");
