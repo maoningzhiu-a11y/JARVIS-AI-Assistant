@@ -371,6 +371,20 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <div class="card"><b>中风险 · 本机写入</b><p>创建、编辑任务，保存日报与记忆，保存计划草案。只在用户点击对应按钮后写入当前浏览器。</p><span class="pill">用户主动操作</span></div>
   <div class="card"><b>高风险 · 导出、覆盖与删除</b><p>删除记录、清空日志、导出个人数据、恢复备份覆盖本机数据。操作前显示确认提示。</p><span class="pill">二次确认</span></div>
  </div>
+ <h3>真实数据边界盘点 · 7.2（只读）</h3>
+ <p class="muted">逐项盘点当前浏览器中以 jarvis_ 开头的存储键：仅显示键名、数据大小、JSON 可解析状态与分类，不显示任何记录正文。全程只读，不创建测试键、不修改、不删除、不上传。</p>
+ <div class="row"><button class="secondary" type="button" onclick="runRealDataBoundaryInventory()">执行本机数据盘点</button></div>
+ <div id="realDataBoundarySummary" class="card muted" aria-live="polite">尚未执行。点击后只读取本机 jarvis_ 存储项。</div>
+ <div id="realDataBoundaryDetails" class="card muted" aria-live="polite"></div>
+ <h4>真实数据加密迁移与恢复门槛</h4>
+ <div class="card muted">
+  <p><strong>阶段 A · 备份基线：</strong>先导出加密备份，在另一份副本上完成密码正确、错误密码、文件损坏和恢复回读测试；确认恢复文件与原始数据条数及校验值一致。</p>
+  <p><strong>阶段 B · 数据映射：</strong>逐类确认任务、日报、记忆、计划及辅助索引的 schema、关联关系、快照、审计和兼容旧版本策略。未知键与无法解析的数据不得自动迁移。</p>
+  <p><strong>阶段 C · 隔离迁移：</strong>保留原始键只读副本；使用新版本化命名空间分批加密；每批完成解密回读、结构校验与数量/摘要核对；禁止边迁移边删除旧数据。</p>
+  <p><strong>阶段 D · 切换与回滚：</strong>只有全部批次通过且恢复演练成功，才由用户明确批准切换。失败时回到旧存储读取路径，保留加密副本和原始副本，不自动清理。</p>
+  <p><strong>阶段 E · 恢复与遗失密码：</strong>明确恢复密钥的独立保管方式并完成离线演练。若没有可用恢复密钥，忘记主密码可能导致加密数据永久不可恢复；不得设计万能后门。</p>
+  <p><strong>当前状态：</strong>仅完成只读盘点工具与迁移门槛说明；正式数据加密、主密码登录、迁移、切换和恢复仍未启用。</p>
+ </div>
  <h3>系统健康监控中心 · JARVIS 3.6</h3>
  <p class="muted">只读检查本机数据结构、快照内容与浏览器存储状态。检测不会自动修复、覆盖或删除任何数据。</p>
  <div class="row"><button class="secondary" onclick="runFullHealthCheck()">立即执行完整检查</button><span id="healthLastRun" class="muted">尚未执行</span></div>
@@ -500,7 +514,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 7.1 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 7.2 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1550,6 +1564,56 @@ async function unlockMasterLockStateLab(){
   else if(jarvisMasterLockState!=="UNINITIALIZED")transitionMasterLockState("ERROR",error.message);
   const host=document.getElementById("masterLockStateLabStatus");if(host)host.textContent+=" 提示："+error.message;
  }
+}
+const JARVIS_BOUNDARY_CORE_KEYS={
+ "jarvis_tasks_v1":"核心数据 · 任务",
+ "jarvis_reports_v1":"核心数据 · 日报",
+ "jarvis_memories_v1":"核心数据 · 个人记忆",
+ "jarvis_plans_v1":"核心数据 · 计划",
+ "jarvis_audit_v1":"核心数据 · 操作记录"
+};
+const JARVIS_BOUNDARY_SUPPORT_KEYS={
+ "jarvis_local_snapshots_v1":"恢复辅助 · 本机快照",
+ "jarvis_snapshot_meta_v1":"恢复辅助 · 快照元数据",
+ "jarvis_snapshot_undo_v1":"恢复辅助 · 恢复撤销",
+ "jarvis_repair_quarantine_v1":"恢复辅助 · 修复隔离区",
+ "jarvis_memory_versions_v1":"辅助索引 · 记忆历史",
+ "jarvis_memory_conflict_reviews_v1":"辅助索引 · 记忆核对状态",
+ "jarvis_sync_meta_v1":"同步准备 · 元数据",
+ "jarvis_sync_changes_v1":"同步准备 · 变更队列",
+ "jarvis_sync_consent_v1":"同步准备 · 授权设置",
+ "jarvis_device_profile_v1":"设备信息 · 本机档案",
+ "jarvis_preferences_v1":"设置 · 用户偏好",
+ "jarvis_diagnostics_history_v1":"诊断 · 历史摘要",
+ "jarvis_runtime_errors_v1":"诊断 · 运行错误",
+ "jarvis_reminder_sent_v1":"提醒 · 发送标记",
+ "jarvis_workspace_state_v1":"界面 · 工作区状态",
+ "jarvis_pending_request_v1":"会话 · 中断请求标记",
+ "jarvis_secure_poc_v1":"安全实验 · 隔离加密样本",
+ "jarvis_master_verifier_lab_v1":"安全实验 · 独立密码验证器"
+};
+function runRealDataBoundaryInventory(){
+ const summary=document.getElementById("realDataBoundarySummary"),details=document.getElementById("realDataBoundaryDetails");
+ if(!summary||!details)return;
+ try{
+  const encoder=new TextEncoder(),rows=[];let totalBytes=0,coreBytes=0,supportBytes=0,unknownCount=0,invalidCount=0;
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i);if(!key||!key.startsWith("jarvis_"))continue;
+   const raw=localStorage.getItem(key);if(raw===null)continue;
+   const bytes=encoder.encode(raw).length;totalBytes+=bytes;
+   let jsonState="有效 JSON";
+   try{JSON.parse(raw)}catch(e){jsonState="非 JSON / 解析失败";invalidCount++}
+   let category=JARVIS_BOUNDARY_CORE_KEYS[key]||JARVIS_BOUNDARY_SUPPORT_KEYS[key]||"未登记键 · 需人工确认";
+   if(JARVIS_BOUNDARY_CORE_KEYS[key])coreBytes+=bytes;
+   else if(JARVIS_BOUNDARY_SUPPORT_KEYS[key])supportBytes+=bytes;
+   else unknownCount++;
+   rows.push({key,bytes,jsonState,category});
+  }
+  rows.sort((a,b)=>a.category.localeCompare(b.category,"zh-CN")||a.key.localeCompare(b.key));
+  const fmt=n=>n<1024?n+" B":(n/1024).toFixed(2)+" KB";
+  summary.textContent="只读盘点完成："+rows.length+" 个 jarvis_ 存储键；总计约 "+fmt(totalBytes)+"。核心数据 "+fmt(coreBytes)+"；已登记辅助数据 "+fmt(supportBytes)+"；未登记键 "+unknownCount+" 个；JSON 解析失败 "+invalidCount+" 个。数据正文未显示。";
+  details.textContent=rows.length?rows.map(x=>"["+x.category+"] "+x.key+" · "+fmt(x.bytes)+" · "+x.jsonState).join("\n"):"未发现 jarvis_ 开头的本机存储键。请确认是否在正确浏览器/设备打开，不能据此断言数据为空。";
+ }catch(error){summary.textContent="只读盘点失败："+error.message+"。未执行写入或删除。";details.textContent=""}
 }
 function clearPersistentMasterVerifier(){
  try{
