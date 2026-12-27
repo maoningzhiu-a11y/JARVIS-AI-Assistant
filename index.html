@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.1</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.2</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -226,7 +226,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 <section id="jarvisGlobalSearchPanel" class="panel hidden" aria-live="polite"><div class="row" style="justify-content:space-between"><h3>搜索结果</h3><button type="button" class="secondary" onclick="closeJarvisGlobalSearch()">收起</button></div><div id="jarvisGlobalSearchResults"></div></section>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.1</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.2</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -1199,28 +1199,41 @@ function updateOverview(){
  const done=tasks.filter(t=>t.done).length;document.getElementById("todayTotal").textContent=tasks.length;
  document.getElementById("todayDone").textContent=done;document.getElementById("todayRate").textContent=(tasks.length?Math.round(done/tasks.length*100):0)+"%";renderSystemPulse();renderCommandCenter();
 }
+async function parseJarvisApiResponse(response){
+ const raw=await response.text();
+ if(raw.length>1000000)throw new Error("AI 服务响应超过 1 MB 安全上限，已拒绝处理。");
+ let data;try{data=JSON.parse(raw)}catch(e){throw new Error("AI 服务返回的不是有效 JSON。请检查后端地址、部署状态或网关错误页面。")}
+ if(!response.ok||!data||data.success!==true)throw new Error(String(data&&(data.detail||data.error)||("AI 服务 HTTP "+response.status)).slice(0,300));
+ if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("AI 服务没有返回有效文本。");
+ if(data.reply.length>20000)throw new Error("AI 回复超过 20,000 字符安全上限，已拒绝显示。");
+ return data;
+}
+
 async function generateAIPlan(){
  const goal=document.getElementById("planGoal").value.trim();
  if(!goal){alert("请先填写目标，再让 AI 拆解。");return}
  const button=document.getElementById("aiPlanBtn"),status=document.getElementById("planAiStatus");
- button.disabled=true;status.textContent="正在请求 AI 生成计划……";
+ button.disabled=true;status.textContent="正在请求 AI 生成计划（最长等待 30 秒）……";
+ const controller=new AbortController();let timeout=null;
  const systemPrompt="你是 JARVIS 私人助理的任务规划引擎。只根据用户目标制定安全、现实、可验证的计划。不得声称已执行任何操作。涉及付款、发送消息、删除数据、账户变更或公开发布的步骤必须标注需用户授权。只返回严格 JSON：{\"goal\":string,\"steps\":[string,...],\"risks\":string}。steps 为 3 到 10 条按顺序排列的具体步骤。信息不足时在 risks 中写明假设，不得编造个人事实。";
  try{
-  const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"system",content:systemPrompt},{role:"user",content:"请为以下目标制定计划：\n"+goal}]})});
-  const data=await response.json();
-  if(!response.ok||!data.success||!data.reply)throw new Error(data.detail||data.error||"AI 服务未返回有效内容");
+  timeout=setTimeout(()=>controller.abort(),30000);
+  const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"system",content:systemPrompt},{role:"user",content:"请为以下目标制定计划：\n"+goal}]}),signal:controller.signal});
+  const data=await parseJarvisApiResponse(response);
   let raw=String(data.reply).trim();
   if(raw.startsWith("```"))raw=raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
   const plan=JSON.parse(raw);
-  if(!plan||!Array.isArray(plan.steps)||plan.steps.length<1||plan.steps.length>30)throw new Error("AI 返回的步骤格式不正确，请重试");
-  const steps=plan.steps.map(x=>String(x).trim()).filter(Boolean);
-  if(!steps.length)throw new Error("AI 没有生成可用步骤");
+  if(!plan||typeof plan!=="object"||Array.isArray(plan)||!Array.isArray(plan.steps)||plan.steps.length<3||plan.steps.length>10)throw new Error("计划格式不符合要求：步骤必须为 3 到 10 项。");
+  if(plan.steps.some(x=>typeof x!=="string"||!x.trim()||x.length>300))throw new Error("计划步骤必须是 1 到 300 字符的非空文本。");
+  if(plan.goal!==undefined&&typeof plan.goal!=="string")throw new Error("计划目标格式不正确。");
+  if(plan.risks!==undefined&&typeof plan.risks!=="string")throw new Error("风险说明格式不正确。");
+  const steps=plan.steps.map(x=>x.trim());
   document.getElementById("planGoal").value=String(plan.goal||goal).slice(0,180);
-  document.getElementById("planSteps").value=steps.join("\n").slice(0,5000);
+  document.getElementById("planSteps").value=steps.join("\n");
   document.getElementById("planRisk").value=String(plan.risks||"请检查步骤、前置条件和风险后再保存。").slice(0,1000);
-  status.textContent="已生成，请检查并点击“保存计划草案”。";
- }catch(error){status.textContent="生成失败："+error.message}
- finally{button.disabled=false}
+  status.textContent="计划已生成并通过格式检查。请人工核对目标、步骤和风险，再点击“保存计划草案”。";
+ }catch(error){status.textContent=error&&error.name==="AbortError"?"生成超时：AI 服务在 30 秒内未响应，请稍后重试。":"生成失败："+(error&&error.message?error.message:"未知错误")}
+ finally{if(timeout)clearTimeout(timeout);button.disabled=false}
 }
 function savePlanDraft(){
  const goal=document.getElementById("planGoal").value.trim();
@@ -1671,8 +1684,7 @@ async function send(){
   }
   requestTimer=setTimeout(()=>{if(jarvisChatAbortController&&!jarvisChatAbortController.signal.aborted){jarvisChatAbortReason="timeout";jarvisChatAbortController.abort()}},45000);
   const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:outgoing}),signal:jarvisChatAbortController.signal});
-  const data=await response.json();
-  if(!response.ok||!data.success||!data.reply)throw new Error(data.detail||data.error||"AI连接失败");
+  const data=await parseJarvisApiResponse(response);
   loading.classList.remove("message-loading");loading.textContent="贾维斯："+data.reply;jarvisMessages.push({role:"assistant",content:data.reply});persistActiveSession();updateConversationState();if(readJarvisPreferences().autoSpeak)speakText(data.reply);else setAssistantState("idle","核心待命");
   document.getElementById("status").textContent="贾维斯：AI 服务已成功响应。"+(contextPack.truncated?" 本次上下文已按长度限制截断。":"");document.getElementById("aiState").textContent="AI 模型：最近一次请求已成功响应";audit("chat.success","AI 对话请求成功");
  }catch(error){
