@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 8.3</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 8.4</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -559,7 +559,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 7.3 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 8.4 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1170,9 +1170,32 @@ function searchJarvisGlobal(raw,forceOpen){
 }
 const JARVIS_PLUGIN_STORE_82="jarvis_plugins_v1";
 const JARVIS_PLUGIN_CATALOG_82={
- "module.metrics.viewer":{name:"模块运行指标查看器",version:"1.0.0",apiVersion:1,permissions:["module.read"],dependencies:[],description:"查看模块调用次数、运行状态与耗时。",run:()=>renderModuleMetrics81()},
- "runtime.diagnostics.viewer":{name:"运行诊断查看器",version:"1.0.0",apiVersion:1,permissions:["runtime.read"],dependencies:["module.metrics.viewer"],description:"生成并显示本机脱敏运行诊断摘要。",run:()=>runDiagnosticReport79()}
+ "module.metrics.viewer":{name:"模块运行指标查看器",version:"1.0.0",apiVersion:1,permissions:["module.read"],dependencies:[],description:"查看模块调用次数、运行状态与耗时。",run:context=>context.module.readMetrics()},
+ "runtime.diagnostics.viewer":{name:"运行诊断查看器",version:"1.0.0",apiVersion:1,permissions:["runtime.read"],dependencies:["module.metrics.viewer"],description:"生成并显示本机脱敏运行诊断摘要。",run:context=>context.runtime.readDiagnostics()}
 };
+const JARVIS_PLUGIN_PERMISSION_ALLOWLIST_84=new Set(["module.read","runtime.read"]);
+function pluginManifestFingerprint84(id){
+ const p=JARVIS_PLUGIN_CATALOG_82[id];if(!p)return "";
+ const source=JSON.stringify({id,name:p.name,version:p.version,apiVersion:p.apiVersion,permissions:p.permissions,dependencies:p.dependencies,description:p.description});
+ let hash=2166136261;for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619)}
+ return "fnv1a32:"+((hash>>>0).toString(16).padStart(8,"0"));
+}
+function validatePluginManifest84(id){
+ const p=JARVIS_PLUGIN_CATALOG_82[id];if(!p)return {ok:false,reason:"插件不存在"};
+ if(typeof p.name!=="string"||typeof p.version!=="string"||!/^\\d+\\.\\d+\\.\\d+$/.test(p.version)||p.apiVersion!==1||!Array.isArray(p.permissions)||!Array.isArray(p.dependencies)||typeof p.run!=="function")return {ok:false,reason:"清单结构或版本字段无效"};
+ const unknown=p.permissions.filter(permission=>!JARVIS_PLUGIN_PERMISSION_ALLOWLIST_84.has(permission));
+ if(unknown.length)return {ok:false,reason:"权限超出白名单："+unknown.join("、")};
+ if(new Set(p.permissions).size!==p.permissions.length||new Set(p.dependencies).size!==p.dependencies.length)return {ok:false,reason:"权限或依赖存在重复项"};
+ if(p.dependencies.includes(id)||p.dependencies.some(dep=>!Object.prototype.hasOwnProperty.call(JARVIS_PLUGIN_CATALOG_82,dep)))return {ok:false,reason:"依赖清单无效"};
+ return {ok:true,reason:"清单结构、权限白名单与 API 版本检查通过"};
+}
+function createPluginCapabilityContext84(id,signal){
+ const permissions=JARVIS_PLUGIN_CATALOG_82[id].permissions;
+ const context={signal};
+ if(permissions.includes("module.read"))context.module=Object.freeze({readMetrics:()=>{if(signal.aborted)throw new Error("运行已取消");return renderModuleMetrics81()}});
+ if(permissions.includes("runtime.read"))context.runtime=Object.freeze({readDiagnostics:()=>{if(signal.aborted)throw new Error("运行已取消");return runDiagnosticReport79()}});
+ return Object.freeze(context);
+}
 function readPluginStates82(){
  try{const value=JSON.parse(localStorage.getItem(JARVIS_PLUGIN_STORE_82)||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{}}
  catch(error){return {}}
@@ -1198,13 +1221,14 @@ function approvePlugin82(id){
  if(!confirm("批准插件："+plugin.name+"\n版本："+plugin.version+"\n申请权限："+permissions+"\n\n权限仅限当前浏览器内的固定只读能力。是否批准？"))return;
  const states=readPluginStates82(),check=pluginDependencyCheck82(id,states);
  if(!check.ok){alert("无法批准："+check.reason+"。请先处理依赖。");return}
- states[id]={...states[id],installed:true,enabled:false,approved:true,version:plugin.version,installedAt:new Date().toISOString(),approvedAt:new Date().toISOString(),permissions:plugin.permissions.slice()};
+ const manifestCheck=validatePluginManifest84(id);if(!manifestCheck.ok){alert("插件清单检查失败："+manifestCheck.reason);return}
+ states[id]={...states[id],installed:true,enabled:false,approved:true,version:plugin.version,manifestFingerprint:pluginManifestFingerprint84(id),installedAt:new Date().toISOString(),approvedAt:new Date().toISOString(),permissions:plugin.permissions.slice()};
  if(savePluginStates82(states)){audit("plugin.approve","批准内置插件："+id);renderPluginManager82()}
 }
 function revokePlugin82(id){
  const states=readPluginStates82();if(!states[id])return;
  if(!confirm("撤销插件 "+id+" 的批准状态？"))return;
- states[id].approved=false;states[id].revokedAt=new Date().toISOString();
+ states[id].approved=false;states[id].enabled=false;states[id].revokedAt=new Date().toISOString();
  if(savePluginStates82(states)){audit("plugin.revoke","撤销插件批准："+id);renderPluginManager82()}
 }
 const jarvisPluginRuntime83={};
@@ -1213,7 +1237,8 @@ function installPlugin83(id){
  const states=readPluginStates82(),check=pluginDependencyCheck82(id,states);
  if(!check.ok){alert("安装前检查未通过："+check.reason);return}
  if(!confirm("安装内置插件："+plugin.name+"？安装只登记本机内置功能，不下载代码。"))return;
- states[id]={...states[id],installed:true,enabled:false,approved:false,version:plugin.version,installedAt:new Date().toISOString(),permissions:plugin.permissions.slice()};
+ const manifestCheck=validatePluginManifest84(id);if(!manifestCheck.ok){alert("插件清单检查失败："+manifestCheck.reason);return}
+ states[id]={...states[id],installed:true,enabled:false,approved:false,version:plugin.version,manifestFingerprint:pluginManifestFingerprint84(id),installedAt:new Date().toISOString(),permissions:plugin.permissions.slice()};
  if(savePluginStates82(states)){audit("plugin.install","安装内置插件："+id);renderPluginManager82()}
 }
 function uninstallPlugin83(id){
@@ -1234,24 +1259,30 @@ function setPluginEnabled83(id,enabled){
  if(!enabled)delete jarvisPluginRuntime83[id];
  if(savePluginStates82(states)){audit(enabled?"plugin.enable":"plugin.disable",(enabled?"启用":"停用")+"插件："+id);renderPluginManager82()}
 }
-function runPlugin82(id){
+async function runPlugin82(id){
  const plugin=JARVIS_PLUGIN_CATALOG_82[id],states=readPluginStates82(),state=states[id];
  if(!plugin||!state||state.installed!==true||state.approved!==true||state.enabled!==true){alert("插件未安装、未获批准或已停用。");return}
+ const manifestCheck=validatePluginManifest84(id);if(!manifestCheck.ok){alert("插件清单检查失败："+manifestCheck.reason);return}
  const check=pluginDependencyCheck82(id,states);if(!check.ok){alert("插件依赖检查失败："+check.reason);return}
- if(state.version!==plugin.version){alert("插件版本已变化，请重新审核并批准。");return}
+ if(state.version!==plugin.version||state.manifestFingerprint!==pluginManifestFingerprint84(id)){alert("插件清单或版本已变化，请重新审核并批准。");return}
  if(jarvisPluginRuntime83[id]?.running){alert("该插件正在运行，请勿重复启动。");return}
  const runtime=jarvisPluginRuntime83[id]||(jarvisPluginRuntime83[id]={running:false,runCount:0,lastRunAt:null,lastDurationMs:null,lastError:""});
- runtime.running=true;runtime.runCount++;const started=Date.now();
+ const controller=new AbortController(),started=Date.now();let timer=null;
+ runtime.running=true;runtime.runCount++;runtime.lastError="";
  try{
-  if(typeof plugin.run!=="function")throw new Error("插件入口不可用");
-  plugin.run();runtime.lastError="";runtime.lastRunAt=new Date().toISOString();runtime.lastDurationMs=Date.now()-started;
+  const context=createPluginCapabilityContext84(id,controller.signal);
+  const execution=Promise.resolve().then(()=>plugin.run(context));
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error("插件运行超过 5000 ms，已发出取消信号"))},5000)});
+  await Promise.race([execution,timeout]);
+  runtime.lastRunAt=new Date().toISOString();runtime.lastError="";
   audit("plugin.run","运行内置插件："+id);
  }catch(error){
   runtime.lastError=String(error&&error.message||error).slice(0,160);
-  try{recordRuntimeError("plugin:"+id,runtime.lastError,"plugin runtime 8.3")}catch(logError){}
-  alert("插件运行失败，已隔离本次调用："+runtime.lastError);
+  try{recordRuntimeError("plugin:"+id,runtime.lastError,"plugin runtime 8.4")}catch(logError){}
+  alert("插件运行未成功："+runtime.lastError);
  }finally{
-  runtime.running=false;
+  if(timer!==null)clearTimeout(timer);
+  runtime.lastDurationMs=Date.now()-started;runtime.running=false;
   renderPluginManager82();
  }
 }
@@ -1273,12 +1304,12 @@ function renderPluginManager82(){
   add("撤销权限",!approved,()=>revokePlugin82(id));
   add("启用",!installed||!approved||enabled||!check.ok,()=>setPluginEnabled83(id,true));
   add("停用",!enabled,()=>setPluginEnabled83(id,false));
-  add("运行",!enabled||!approved||!installed||!!runtime.running,()=>runPlugin82(id));
+  add("运行",!enabled||!approved||!installed||!!runtime.running,()=>{runPlugin82(id)});
   card.append(title,detail,status,actions);
   if(runtime.lastError){const error=document.createElement("p");error.className="muted";error.textContent="最近错误："+runtime.lastError;card.append(error)}
   host.append(card);
  });
- const note=document.createElement("p");note.className="muted";note.textContent="8.3 生命周期：安装、授权、启用、运行、停用、卸载彼此独立。运行入口仍是系统内置固定函数；这里的隔离是调用级状态与异常隔离，不是浏览器级安全沙盒，也不能中断已启动的异步任务。插件状态保存在本机独立键 jarvis_plugins_v1。";host.append(note);
+ const note=document.createElement("p");note.className="muted";note.textContent="8.4 运行边界：仅允许 module.read / runtime.read 白名单能力，通过冻结的能力上下文调用内置函数；运行最长等待 5000 ms，超时会发出 AbortSignal。清单指纹用于发现意外配置变化（非密码学签名）。浏览器主线程中的同步代码无法被强制中断，异步取消也依赖插件主动响应；这不是独立 Worker / iframe 安全沙盒。";host.append(note);
 }
 const JARVIS_MODULES_80={
  home:{label:"首页",run:()=>{updateOverview();renderSystemPulse()}},
