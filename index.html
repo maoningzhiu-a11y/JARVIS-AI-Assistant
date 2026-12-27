@@ -889,7 +889,7 @@ function updateHudClock(){const el=document.getElementById("hudClock");if(el)el.
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function showTab(name){
  ["home","chat","tasks","planner","report","memory","audit","security","settings"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
- document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#087ca9":"#10263c");
+ document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#70401f":"#242126");
  if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();if(name==="audit")renderAudit();if(name==="security"){renderPermissionCenter();runFullHealthCheck();}if(name==="settings")renderJarvisSettings();
 }
 function readDeviceProfile(){try{return JSON.parse(localStorage.getItem("jarvis_device_profile_v1")||"null")}catch(e){return null}}
