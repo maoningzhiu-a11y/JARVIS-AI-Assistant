@@ -179,13 +179,19 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div id="auditList" aria-live="polite"></div>
 </section>
 <section id="tab-security" class="panel hidden">
- <h3>系统权限中心 · JARVIS 3.1</h3>
+ <h3>系统权限中心 · JARVIS 3.2</h3>
  <p class="muted">权限遵循最小授权原则。当前版本只提供本机数据管理与 AI 建议，不具备后台自主执行外部操作的能力。</p>
  <div class="grid">
   <div class="card"><b>低风险 · 读取与建议</b><p>读取当前页面内本机任务数据用于统计；生成 AI 对话和计划建议。AI 请求会发送用户输入到已配置的后端。</p><span class="pill">按用户主动操作触发</span></div>
   <div class="card"><b>中风险 · 本机写入</b><p>创建、编辑任务，保存日报与记忆，保存计划草案。只在用户点击对应按钮后写入当前浏览器。</p><span class="pill">用户主动操作</span></div>
   <div class="card"><b>高风险 · 导出、覆盖与删除</b><p>删除记录、清空日志、导出个人数据、恢复备份覆盖本机数据。操作前显示确认提示。</p><span class="pill">二次确认</span></div>
  </div>
+ <h3>系统健康监控中心 · JARVIS 3.2</h3>
+ <p class="muted">只读检查本机数据结构、快照内容与浏览器存储状态。检测不会自动修复、覆盖或删除任何数据。</p>
+ <div class="row"><button class="secondary" onclick="runFullHealthCheck()">立即执行完整检查</button><span id="healthLastRun" class="muted">尚未执行</span></div>
+ <div id="healthSummary" class="card" aria-live="polite">等待手动检查。</div>
+ <div id="healthDetails" class="card" aria-live="polite"></div>
+ <div id="healthRecommendations" class="card" aria-live="polite"></div>
  <h3>当前授权状态</h3><div id="permissionStatus" class="card" aria-live="polite"></div>
  <h3>AI 任务风险评估</h3><p class="muted">计划批准前会检查涉及付款、账户、发送、公开发布、删除或凭据等敏感动作的步骤。命中时会提示你逐项确认；JARVIS 不会替你执行这些动作。</p><div id="riskPolicyList" class="card" aria-live="polite"></div>
  <h3>云端与设备权限</h3><div class="card"><p>云端账户：未配置</p><p>多设备同步：未实现</p><p>电脑 / 手机远程控制：未连接</p><p>后台常驻与定时自主执行：未实现</p></div>
@@ -255,7 +261,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 3.1 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 3.2 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -584,13 +590,55 @@ function renderAudit(){const host=document.getElementById("auditList");if(!host)
 function clearAudit(){if(!confirm("确定清空本机保存的全部操作记录？此操作不可撤销。"))return;if(writeStore(STORE.audit,[]))renderAudit()}
 function checkStorageHealth(){const specs=[[STORE.tasks,"array"],[STORE.reports,"object"],[STORE.memories,"array"],[STORE.plans,"array"],[STORE.audit,"array"]],problems=[];try{for(const [key,type] of specs){const raw=storageAdapter.get(key);if(raw===null)continue;const value=JSON.parse(raw);if(type==="array"&&!Array.isArray(value))problems.push(key+" 数据类型异常");if(type==="object"&&(!value||typeof value!=="object"||Array.isArray(value)))problems.push(key+" 数据类型异常")}}catch(e){problems.push("数据无法解析："+e.message)}const probe="__jarvis_health_probe__";try{storageAdapter.set(probe,"ok");if(storageAdapter.get(probe)!=="ok")problems.push("本机写入回读不一致")}catch(e){problems.push("本机写入测试失败："+e.message)}finally{try{storageAdapter.remove(probe)}catch(e){problems.push("临时检测键清理失败")}}return problems}
 function renderTaskRadar(){const host=document.getElementById("taskRadar");if(!host)return;host.replaceChildren();const open=readStore(STORE.tasks,[]).filter(t=>!t.done),counts=[["高优先级",open.filter(t=>t.priority==="high").length],["中优先级",open.filter(t=>(t.priority||"medium")==="medium").length],["低优先级",open.filter(t=>t.priority==="low").length],["未设置",open.filter(t=>!["high","medium","low"].includes(t.priority)).length]],max=Math.max(1,...counts.map(x=>x[1]));counts.forEach(([label,count])=>{const line=document.createElement("div");line.style.cssText="display:grid;grid-template-columns:76px 1fr 28px;gap:8px;align-items:center;margin:9px 0";const name=document.createElement("small");name.textContent=label;const track=document.createElement("div");track.style.cssText="height:9px;background:#10263c;border-radius:9px;overflow:hidden";const fill=document.createElement("div");fill.style.cssText="height:100%;width:"+(count/max*100)+"%;background:linear-gradient(90deg,#087ca9,#55dfff);border-radius:9px";track.append(fill);const value=document.createElement("b");value.textContent=count;value.style.cssText="font-size:12px;text-align:right;color:var(--cyan)";line.append(name,track,value);host.append(line)});const urgent=open.filter(t=>t.due&&t.due<=today()).sort((a,b)=>(a.due||"").localeCompare(b.due||"")).slice(0,3),note=document.createElement("p");note.className="muted";note.textContent=urgent.length?"优先关注："+urgent.map(t=>t.title+(t.due<today()?"（已逾期）":"（今天到期）")).join("；"):"当前没有逾期或今天到期的未完成任务。";host.append(note)}
+
+function inspectLocalData(){
+ const specs=[[STORE.tasks,"array"],[STORE.reports,"object"],[STORE.memories,"array"],[STORE.plans,"array"],[STORE.audit,"array"]];
+ const results=[];
+ specs.forEach(([key,type])=>{
+  let raw;try{raw=localStorage.getItem(key)}catch(e){results.push({name:key,ok:false,detail:"读取失败："+e.message});return}
+  if(raw===null){results.push({name:key,ok:true,detail:"尚无数据"});return}
+  try{const value=JSON.parse(raw),valid=type==="array"?Array.isArray(value):!!value&&typeof value==="object"&&!Array.isArray(value);results.push({name:key,ok:valid,detail:valid?"JSON 与顶层结构正常":"顶层数据类型不符合预期"})}
+  catch(e){results.push({name:key,ok:false,detail:"JSON 解析失败："+e.message})}
+ });
+ return results;
+}
+function inspectSnapshotIntegrity(){
+ let rows=[];const issues=[];
+ try{const raw=localStorage.getItem(SNAPSHOT_KEY);if(raw!==null){rows=JSON.parse(raw);if(!Array.isArray(rows))return {count:0,issues:["快照索引不是数组"],bytes:raw.length};}}
+ catch(e){return {count:0,issues:["快照索引 JSON 损坏："+e.message],bytes:0}}
+ rows.forEach((item,index)=>{
+  if(!item||typeof item!=="object"){issues.push("第 "+(index+1)+" 条：记录不是对象");return}
+  if(typeof item.id!=="string"||typeof item.key!=="string"||typeof item.raw!=="string"){issues.push("第 "+(index+1)+" 条：缺少必要字段");return}
+  if(item.raw.length>SNAPSHOT_MAX_BYTES){issues.push(item.id+"：快照正文超过单条大小限制")}
+  const result=validateSnapshotItem(item);if(!result.ok)issues.push(item.id+"："+result.message);
+ });
+ let bytes=0;try{bytes=new TextEncoder().encode(JSON.stringify(rows)).length}catch(e){}
+ return {count:rows.length,issues,bytes};
+}
+async function runFullHealthCheck(){
+ const summary=document.getElementById("healthSummary"),details=document.getElementById("healthDetails"),recommend=document.getElementById("healthRecommendations"),last=document.getElementById("healthLastRun");
+ if(summary)summary.textContent="正在进行只读检查……";
+ const data=inspectLocalData(),snap=inspectSnapshotIntegrity(),storageBytes=storageAdapter.estimate(Object.values(STORE))+snap.bytes;
+ let quotaText="浏览器配额接口不可用";
+ try{if(navigator.storage&&navigator.storage.estimate){const q=await navigator.storage.estimate();if(Number.isFinite(q.quota)&&Number.isFinite(q.usage)){const pct=q.quota?Math.round(q.usage/q.quota*100):0;quotaText="浏览器存储使用约 "+(q.usage/1048576).toFixed(2)+" / "+(q.quota/1048576).toFixed(2)+" MB（"+pct+"%）";if(pct>=85)storageWarning="浏览器存储使用率较高";else storageWarning=""}}}catch(e){quotaText="配额读取失败："+e.message}
+ const storageWarning=typeof storageWarning==="string"?storageWarning:"";
+ const cryptoOk=!!(window.crypto&&crypto.subtle&&window.TextEncoder),voiceOk=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+ const problems=[...data.filter(x=>!x.ok).map(x=>x.name+"："+x.detail),...snap.issues];
+ if(storageWarning)problems.push(storageWarning);
+ if(summary)summary.textContent=(problems.length?"发现 "+problems.length+" 项需要关注":"本机检查未发现结构性问题")+" · "+new Date().toLocaleString("zh-CN");
+ if(details){details.replaceChildren();const lines=[...data.map(x=>(x.ok?"✓ ":"⚠ ")+x.name+" — "+x.detail),"快照数量："+snap.count,"快照索引估算："+(snap.bytes/1024).toFixed(1)+" KB,"+quotaText,"localStorage 已知数据估算："+(storageBytes/1024).toFixed(1)+" KB","SHA-256 API："+(cryptoOk?"可用":"不可用"),"语音识别 API："+(voiceOk?"浏览器支持":"当前浏览器未检测到")];lines.concat(snap.issues.map(x=>"快照异常："+x)).forEach(line=>{const p=document.createElement("p");p.className="muted";p.textContent=line;details.append(p)})}
+ if(recommend){recommend.textContent=problems.length?"建议：先导出完整备份；针对异常数据逐项检查来源。不要直接删除损坏记录或覆盖原数据。修复前保留原始文件副本。":"建议：继续定期导出完整 JSON 备份。健康检查只覆盖当前浏览器可访问的数据，不代表云端或设备硬件状态。"}
+ if(last)last.textContent="检查时间："+new Date().toLocaleTimeString("zh-CN");
+ audit("system.health_check","执行本机只读健康检查："+(problems.length?"发现异常":"未发现异常"));
+}
+
 function renderSystemPulse(){const tasks=readStore(STORE.tasks,[]),plans=readStore(STORE.plans,[]),open=tasks.filter(t=>!t.done);document.getElementById("pulseOpen").textContent=open.length;document.getElementById("pulseOverdue").textContent=open.filter(t=>t.due&&t.due<today()).length;document.getElementById("pulsePlans").textContent=plans.filter(p=>p.status==="pending").length;let bytes=0;try{bytes=storageAdapter.estimate([STORE.tasks,STORE.reports,STORE.memories,STORE.plans,STORE.audit])}catch(e){storageAdapter.lastError="存储检查失败："+e.message}const health=checkStorageHealth();if(health.length)storageAdapter.lastError=health.join("；");else storageAdapter.lastError=null;document.getElementById("pulseStorage").textContent="本地数据估算："+Math.round(bytes/1024*10)/10+" KB · 健康检查："+(health.length?health.join("；"):"数据结构与读写测试正常")+" · 不代表云端同步";const state=storageAdapter.lastError?"需检查":"正常",storage=document.getElementById("hudStorageState"),status=document.getElementById("hudStatus");if(storage)storage.textContent=state;if(status)status.textContent=storageAdapter.lastError?storageAdapter.lastError:"本机数据接口正常 · "+tasks.length+" 项任务 · "+plans.length+" 项计划；尚未连接云端服务。";renderTaskRadar()}
 function updateHudClock(){const el=document.getElementById("hudClock");if(el)el.textContent=new Date().toLocaleTimeString("zh-CN",{hour12:false})}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function showTab(name){
  ["home","chat","tasks","planner","report","memory","audit","security"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
  document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#087ca9":"#10263c");
- if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();if(name==="audit")renderAudit();if(name==="security")renderPermissionCenter();
+ if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();if(name==="audit")renderAudit();if(name==="security"){renderPermissionCenter();runFullHealthCheck();}
 }
 function readDeviceProfile(){try{return JSON.parse(localStorage.getItem("jarvis_device_profile_v1")||"null")}catch(e){return null}}
 function renderDeviceProfile(){
