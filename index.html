@@ -159,6 +159,14 @@ body[data-assistant-state="listening"] .voice-reactor{box-shadow:0 0 54px #d38a3
 .voice-mode textarea{width:100%;max-width:760px;align-self:center;background:#151318;color:#f0dfc8;border:1px solid #78502f;border-radius:10px;padding:12px;min-height:90px}.voice-mode-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:16px 0}.voice-mode-controls button{min-height:46px}.voice-mode-foot{text-align:center;font-size:12px}
 @media(max-width:520px){.voice-mode{padding:14px}.voice-mode-controls{display:grid;grid-template-columns:1fr 1fr;width:100%}.voice-mode-controls button{width:100%}}@media(prefers-reduced-motion:reduce){.voice-reactor-ring{animation:none!important}}
 .voice-mode button:focus-visible,.voice-mode textarea:focus-visible{outline:2px solid #f0c27b;outline-offset:3px}
+
+/* JARVIS 4.3 · response progress feedback */
+.message-loading{position:relative;padding-right:44px!important}
+.message-loading:after{content:"";position:absolute;right:16px;top:50%;width:7px;height:7px;border-radius:50%;background:#e8b56e;box-shadow:12px 0 #e8b56e,24px 0 #e8b56e;transform:translateY(-50%);animation:jarvisDots 1s ease-in-out infinite}
+@keyframes jarvisDots{0%,80%,100%{opacity:.35}40%{opacity:1}}
+body[data-assistant-state="processing"] .voice-reactor{box-shadow:0 0 48px #d38a3b66,inset 0 0 42px #d38a3b33}
+body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3s linear infinite}
+@media(prefers-reduced-motion:reduce){.message-loading:after{animation:none}}
 </style>
 </head>
 <body>
@@ -1250,27 +1258,34 @@ function addMessage(text,kind,animate=true){
  wrap.appendChild(actions);chat.appendChild(wrap);if(animate)chat.scrollTop=chat.scrollHeight;return div;
 }
 async function copyChatText(value){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value)}else{const area=document.createElement("textarea");area.value=value;area.style.position="fixed";area.style.opacity="0";document.body.appendChild(area);area.select();const ok=document.execCommand("copy");area.remove();if(!ok)throw new Error("复制命令不可用")}setVoiceStatus("消息已复制。",false)}catch(e){setVoiceStatus("复制失败，请长按消息手动复制。",false)}}
-function stopGeneration(){if(!jarvisSending||!jarvisChatAbortController)return;jarvisChatAbortController.abort();const b=document.getElementById("stopGenerationBtn");if(b)b.disabled=true;document.getElementById("status").textContent="贾维斯：已请求停止本次 AI 生成。"}
+let jarvisChatAbortReason="";
+function stopGeneration(){if(!jarvisSending||!jarvisChatAbortController)return;jarvisChatAbortReason="user";jarvisChatAbortController.abort();const b=document.getElementById("stopGenerationBtn");if(b)b.disabled=true;document.getElementById("status").textContent="贾维斯：已请求停止本次 AI 生成。"}
+function retryChatRequest(value,userNode,loading){const input=document.getElementById("question");if(userNode&&userNode.parentElement)userNode.parentElement.remove();if(loading&&loading.parentElement)loading.parentElement.remove();input.value=value;input.focus();send()}
+function addRetryAction(loading,value,userNode){const btn=document.createElement("button");btn.type="button";btn.className="message-action";btn.textContent="重试本次请求";btn.setAttribute("aria-label","重试刚才失败的 AI 请求");btn.addEventListener("click",()=>retryChatRequest(value,userNode,loading),{once:true});if(loading&&loading.parentElement)loading.parentElement.appendChild(btn)}
 async function send(){
  const input=document.getElementById("question"),value=input.value.trim();if(!value||jarvisSending)return;
- jarvisSending=true;jarvisChatAbortController=new AbortController();setAssistantState("processing","AI 正在处理");input.disabled=true;document.getElementById("sendBtn").disabled=true;const stopBtn=document.getElementById("stopGenerationBtn");if(stopBtn)stopBtn.disabled=false;
- addMessage("你："+value,"user");input.value="";
+ jarvisSending=true;jarvisChatAbortController=new AbortController();jarvisChatAbortReason="";setAssistantState("processing","AI 正在处理");input.disabled=true;document.getElementById("sendBtn").disabled=true;const stopBtn=document.getElementById("stopGenerationBtn");if(stopBtn)stopBtn.disabled=false;
+ const userNode=addMessage("你："+value,"user");input.value="";
  jarvisMessages.push({role:"user",content:value});persistActiveSession();updateConversationState();
- const loading=addMessage("贾维斯：正在连接 AI 服务……","assistant");
+ const loading=addMessage("贾维斯：正在连接 AI 服务","assistant");loading.classList.add("message-loading");
+ let requestTimer=null;
  try{
   const outgoing=jarvisMessages.slice(-12);
   const prefs=readJarvisPreferences(),persona=personaInstruction(prefs);
   if(persona)outgoing.unshift({role:"system",content:persona});
   if(document.getElementById("attachTaskContext").checked){const tasks=readStore(STORE.tasks,[]),open=tasks.filter(t=>!t.done).slice(0,20),plans=readStore(STORE.plans,[]).filter(p=>p.status==="pending"||p.status==="approved").slice(0,5);const summary={openTasks:open.map(t=>({title:t.title,priority:t.priority||"medium",due:t.due||null})),pendingTaskCount:tasks.filter(t=>!t.done).length,plans:plans.map(p=>({goal:p.goal,status:p.status}))};outgoing.unshift({role:"system",content:"用户明确允许附加以下任务摘要。仅将其作为工作上下文，不推断摘要之外的私人信息：\\n"+JSON.stringify(summary)});}
+  requestTimer=setTimeout(()=>{if(jarvisChatAbortController&&!jarvisChatAbortController.signal.aborted){jarvisChatAbortReason="timeout";jarvisChatAbortController.abort()}},45000);
   const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:outgoing}),signal:jarvisChatAbortController.signal});
   const data=await response.json();
   if(!response.ok||!data.success||!data.reply)throw new Error(data.detail||data.error||"AI连接失败");
-  loading.textContent="贾维斯："+data.reply;jarvisMessages.push({role:"assistant",content:data.reply});persistActiveSession();updateConversationState();if(readJarvisPreferences().autoSpeak)speakText(data.reply);else setAssistantState("idle","核心待命");
+  loading.classList.remove("message-loading");loading.textContent="贾维斯："+data.reply;jarvisMessages.push({role:"assistant",content:data.reply});persistActiveSession();updateConversationState();if(readJarvisPreferences().autoSpeak)speakText(data.reply);else setAssistantState("idle","核心待命");
   document.getElementById("status").textContent="贾维斯：AI 服务已成功响应。";document.getElementById("aiState").textContent="AI 模型：最近一次请求已成功响应";audit("chat.success","AI 对话请求成功");
  }catch(error){
-  if(error&&error.name==="AbortError"){loading.textContent="贾维斯：本次生成已停止。你的问题已保留在会话中，可以继续追问。";document.getElementById("aiState").textContent="AI 模型：本次请求已由用户停止";setAssistantState("idle","核心待命");audit("chat.cancel","用户停止了 AI 生成");}
-  else{jarvisMessages.pop();persistActiveSession();updateConversationState();loading.textContent="贾维斯：连接失败，未能获得 AI 回复。原因："+error.message;document.getElementById("aiState").textContent="AI 模型：最近一次请求失败";setAssistantState("error","连接异常");audit("chat.failure","AI 对话请求失败");}
- }finally{jarvisSending=false;jarvisChatAbortController=null;input.disabled=false;document.getElementById("sendBtn").disabled=false;if(stopBtn)stopBtn.disabled=true;input.focus();if(document.body.dataset.assistantState==="error"){}else if(document.body.dataset.assistantState==="processing")setAssistantState("idle","核心待命")}
+  loading.classList.remove("message-loading");
+  if(error&&error.name==="AbortError"&&jarvisChatAbortReason==="user"){loading.textContent="贾维斯：本次生成已停止。你的问题已保留在会话中，可以继续追问。";document.getElementById("aiState").textContent="AI 模型：本次请求已由用户停止";setAssistantState("idle","核心待命");audit("chat.cancel","用户停止了 AI 生成");}
+  else if(error&&error.name==="AbortError"&&jarvisChatAbortReason==="timeout"){jarvisMessages.pop();persistActiveSession();updateConversationState();loading.textContent="贾维斯：请求等待超过 45 秒，已自动停止。你可以重试。";document.getElementById("aiState").textContent="AI 模型：请求超时";setAssistantState("error","请求超时");addRetryAction(loading,value,userNode);audit("chat.timeout","AI 请求超过 45 秒");}
+  else{jarvisMessages.pop();persistActiveSession();updateConversationState();loading.textContent="贾维斯：连接失败，未能获得 AI 回复。原因："+(error&&error.message?error.message:"未知错误");document.getElementById("aiState").textContent="AI 模型：最近一次请求失败";setAssistantState("error","连接异常");addRetryAction(loading,value,userNode);audit("chat.failure","AI 对话请求失败");}
+ }finally{if(requestTimer)clearTimeout(requestTimer);jarvisSending=false;jarvisChatAbortController=null;input.disabled=false;document.getElementById("sendBtn").disabled=false;if(stopBtn)stopBtn.disabled=true;input.focus();if(document.body.dataset.assistantState==="error"){}else if(document.body.dataset.assistantState==="processing")setAssistantState("idle","核心待命")}
 }
 document.getElementById("question").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
 document.getElementById("reportDate").value=today();document.getElementById("reportDate").addEventListener("change",generateReport);
@@ -1301,6 +1316,9 @@ function speakText(text){
 function speakLastReply(){const last=[...jarvisMessages].reverse().find(m=>m.role==="assistant");if(!last){setVoiceStatus("当前会话还没有 AI 回复。",false);return}speakText(last.content)}
 function stopSpeech(){if("speechSynthesis" in window)window.speechSynthesis.cancel();jarvisUtterance=null;const btn=document.getElementById("stopSpeechBtn");if(btn)btn.disabled=true;if(document.body.dataset.assistantState==="speaking")setAssistantState("idle","核心待命")}
 
+
+function updateNetworkStatus(){const online=navigator.onLine;const s=document.getElementById("status"),a=document.getElementById("aiState");if(!online){if(s)s.textContent="贾维斯：设备当前显示为离线状态。";if(a)a.textContent="网络状态：离线；本机任务和记忆仍可使用"}else{if(s)s.textContent="贾维斯：网络已恢复；AI 服务仍需实际请求验证。";if(a)a.textContent="网络状态：浏览器报告在线；AI 服务状态待请求验证"}}
+window.addEventListener("offline",updateNetworkStatus);window.addEventListener("online",updateNetworkStatus);
 initializeWorkspaces();showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();applyHudPreferences(readJarvisPreferences());
 setInterval(checkTaskReminders,60000);
 checkTaskReminders();
