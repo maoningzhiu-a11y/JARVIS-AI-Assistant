@@ -841,7 +841,7 @@ function inspectSnapshotIntegrity(){
  let bytes=0;try{bytes=new TextEncoder().encode(JSON.stringify(rows)).length}catch(e){}
  return {count:rows.length,issues,bytes};
 }
-async async function runFullHealthCheck(){
+async function runFullHealthCheck(){
  const summary=document.getElementById("healthSummary"),details=document.getElementById("healthDetails"),recommend=document.getElementById("healthRecommendations"),last=document.getElementById("healthLastRun");
  if(summary)summary.textContent="正在进行只读检查……";
  const data=inspectLocalData(),snap=inspectSnapshotIntegrity(),storageBytes=storageAdapter.estimate(Object.values(STORE))+snap.bytes;
