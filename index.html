@@ -415,6 +415,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div id="diagnosticsResults" class="card" aria-live="polite"></div>
  <div class="row"><button class="secondary" onclick="renderDiagnosticsHistory()">查看诊断历史</button><button class="secondary" onclick="exportDiagnosticsHistory()">导出诊断历史</button></div>
  <div id="diagnosticsHistory" class="card" aria-live="polite">暂无诊断历史。</div>
+ <h3>启动完整性巡检 · 9.8</h3>
+ <p class="muted">手动触发的只读检查：核对关键界面节点、核心功能入口、本机数据顶层结构和浏览器能力。不读取记录正文、不写入、不修复、不删除、不联网。</p>
+ <div class="row wrap"><button class="secondary" type="button" onclick="runStartupIntegrity98()">执行启动完整性巡检</button><button class="secondary" type="button" onclick="exportStartupIntegrity98()">导出巡检报告</button></div>
+ <div id="startupIntegrity98Summary" class="card muted" aria-live="polite">尚未执行 9.8 启动完整性巡检。</div>
+ <div id="startupIntegrity98Details" class="card muted" aria-live="polite"></div>
  <div class="row"><button class="secondary" id="probeBackendBtn" onclick="probeAIBackend()">测试 AI 后端连通性</button></div>
  <div id="backendProbeResult" class="card" aria-live="polite">仅在点击后向 /health 发送一次不含个人数据的 GET 请求。</div>
  <div id="healthRecommendations" class="card" aria-live="polite"></div>
@@ -1181,6 +1186,53 @@ async function runAutomatedDiagnostics(){
  if(host){host.replaceChildren();results.forEach(x=>{const p=document.createElement("p");p.className="muted";p.textContent=(x.ok?"✓ ":"⚠ ")+x.name+" — "+x.detail;host.append(p)})}
  renderDiagnosticsHistory();audit("system.diagnostics","执行只读自动诊断："+passed+"/"+results.length+" 项通过");
  if(button)button.disabled=false;return {passed,total:results.length,failed};
+}
+
+let startupIntegrity98Report=null;
+function runStartupIntegrity98(){
+ const summary=document.getElementById("startupIntegrity98Summary"),host=document.getElementById("startupIntegrity98Details");
+ if(!summary||!host)return;
+ host.replaceChildren();startupIntegrity98Report=null;
+ const rows=[],add=(name,ok,detail,level)=>rows.push({name,ok,detail,level:level||"检查"});
+ try{
+  const domIds=["question","sendBtn","chatMessages","taskList","todayTotal","todayDone","todayRate","healthSummary","diagnosticsSummary","runtimeErrorList"];
+  const missingDom=domIds.filter(id=>!document.getElementById(id));
+  add("关键界面节点",missingDom.length===0,missingDom.length?"缺少："+missingDom.join("、"):"关键交互与状态节点均可找到。");
+  const functions=["send","renderTasks","updateOverview","runAutomatedDiagnostics","validateBackup","verifyBackupIntegrity","runFullHealthCheck","runLaunchReadinessAudit90"];
+  const missingFunctions=functions.filter(name=>typeof window[name]!=="function");
+  add("核心功能入口",missingFunctions.length===0,missingFunctions.length?"缺少或不可访问："+missingFunctions.join("、"):"核心函数入口均可访问。");
+  let storageOk=true,storageDetail="浏览器本机存储可读取。";
+  try{void localStorage.length}catch(error){storageOk=false;storageDetail="读取失败："+String(error&&error.message||error)}
+  add("本机存储访问",storageOk,storageDetail);
+  const specs=[[STORE.tasks,"任务","array"],[STORE.reports,"日报","object"],[STORE.memories,"记忆","array"],[STORE.plans,"计划","array"],[STORE.audit,"操作记录","array"]];
+  specs.forEach(([key,label,type])=>{
+   try{
+    const raw=localStorage.getItem(key);
+    if(raw===null){add(label+"数据结构",true,"尚未创建数据键。","信息");return}
+    const value=JSON.parse(raw),ok=type==="array"?Array.isArray(value):!!value&&typeof value==="object"&&!Array.isArray(value);
+    add(label+"数据结构",ok,ok?"JSON 可解析且顶层类型正确。":"JSON 顶层类型不符合预期。");
+   }catch(error){add(label+"数据结构",false,"读取或解析失败："+String(error&&error.message||error))}
+  });
+  add("Web Crypto API",!!(window.crypto&&window.crypto.subtle),window.crypto&&window.crypto.subtle?"可用；不代表真实数据已加密。":"不可用；加密备份相关功能可能受限。",window.crypto&&window.crypto.subtle?"信息":"关注");
+  add("安全上下文",!!window.isSecureContext,window.isSecureContext?"当前处于安全上下文。":"当前不是安全上下文。",window.isSecureContext?"信息":"关注");
+  add("网络请求边界",true,"本次巡检没有发送网络请求。","信息");
+  add("自动修复边界",true,"本次巡检没有写入、删除或修复任何数据。","信息");
+ }catch(error){add("巡检执行过程",false,String(error&&error.message||error))}
+ const attention=rows.filter(row=>!row.ok&&row.level!=="信息").length;
+ const passed=rows.length-attention;
+ startupIntegrity98Report={version:"9.8",generatedAt:new Date().toISOString(),passed,total:rows.length,attention,checks:rows,limitations:["只检查本机结构和浏览器能力，不验证业务记录内容。","未进行真实浏览器或 Android 设备运行测试。","本巡检不是安全认证，不代表系统已具备上线条件。"]};
+ summary.textContent="巡检完成："+passed+"/"+rows.length+" 项通过 · 需关注 "+attention+" 项。此结果不代表已具备上线条件。";
+ rows.forEach(row=>{const p=document.createElement("p");p.className="muted";p.textContent=(row.ok?"✓ ":"⚠ ")+"["+row.level+"] "+row.name+"："+row.detail;host.append(p)});
+}
+function exportStartupIntegrity98(){
+ const status=document.getElementById("startupIntegrity98Summary");
+ if(!startupIntegrity98Report){if(status)status.textContent="请先执行启动完整性巡检，再导出报告。";return}
+ try{
+  const blob=new Blob([JSON.stringify(startupIntegrity98Report,null,2)],{type:"application/json;charset=utf-8"});
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="jarvis-startup-integrity-98.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  if(status)status.textContent="已导出 9.8 巡检报告；不包含业务记录正文。";
+ }catch(error){if(status)status.textContent="报告导出失败："+String(error&&error.message||error)}
 }
 
 function renderSystemPulse(){const tasks=readStore(STORE.tasks,[]),plans=readStore(STORE.plans,[]),open=tasks.filter(t=>!t.done);document.getElementById("pulseOpen").textContent=open.length;document.getElementById("pulseOverdue").textContent=open.filter(t=>t.due&&t.due<today()).length;document.getElementById("pulsePlans").textContent=plans.filter(p=>p.status==="pending").length;let bytes=0;try{bytes=storageAdapter.estimate([STORE.tasks,STORE.reports,STORE.memories,STORE.plans,STORE.audit])}catch(e){storageAdapter.lastError="存储检查失败："+e.message}const health=checkStorageHealth();if(health.length)storageAdapter.lastError=health.join("；");else storageAdapter.lastError=null;document.getElementById("pulseStorage").textContent="本地数据估算："+Math.round(bytes/1024*10)/10+" KB · 健康检查："+(health.length?health.join("；"):"数据结构与读写测试正常")+" · 不代表云端同步";const state=storageAdapter.lastError?"需检查":"正常",storage=document.getElementById("hudStorageState"),status=document.getElementById("hudStatus");if(storage)storage.textContent=state;if(status)status.textContent=storageAdapter.lastError?storageAdapter.lastError:"本机数据接口正常 · "+tasks.length+" 项任务 · "+plans.length+" 项计划；尚未连接云端服务。";renderTaskRadar()}
