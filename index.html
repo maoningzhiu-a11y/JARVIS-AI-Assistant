@@ -226,7 +226,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 <section id="jarvisGlobalSearchPanel" class="panel hidden" aria-live="polite"><div class="row" style="justify-content:space-between"><h3>搜索结果</h3><button type="button" class="secondary" onclick="closeJarvisGlobalSearch()">收起</button></div><div id="jarvisGlobalSearchResults"></div></section>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.5</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.6</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -449,6 +449,10 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p class="muted">检查当前浏览器中 JARVIS 相关存储键、数据体积与 JSON 可解析性。只读取键名和数据长度，不显示正文、不修改或删除任何数据，也不会上传。</p>
  <button class="secondary" type="button" onclick="runLocalDataSecurityAudit()">运行本机安全审计</button>
  <div id="localDataSecurityAudit" class="card muted" aria-live="polite">尚未执行。建议在启用任何本机加密存储前，先导出并妥善保管一份加密备份。</div>
+ <h3>加密迁移预检查 · 不执行迁移</h3>
+ <p class="muted">评估浏览器加密能力、核心数据可读性、JARVIS 存储完整性及可用空间信息。检查不会写入测试数据，不会启动加密或改变现有存储。</p>
+ <button class="secondary" type="button" onclick="runEncryptionMigrationPreflight()">运行迁移预检查</button>
+ <div id="encryptionMigrationPreflight" class="card muted" aria-live="polite">尚未执行。此检查仅用于判断是否具备进入后续设计/测试阶段的条件。</div>
  <h3>本机版本快照 · 自动恢复保护</h3>
  <p class="muted">每次任务、日报、计划或记忆发生变更前，系统会尝试保存该类别的上一版本。快照只在当前浏览器保存，最多保留 30 个；不包含权限授权设置，不会上传。</p>
  <div class="row"><select id="snapshotSelect" aria-label="选择本机版本快照"><option value="">暂无可用快照</option></select><button class="secondary" onclick="renderLocalSnapshots()">刷新快照</button></div>
@@ -467,7 +471,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 6.5 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 6.6 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1375,6 +1379,35 @@ async function decryptEncryptedBackup(envelope){
  const password=prompt("请输入此加密备份的密码：");if(password===null)throw new Error("已取消解密");if(!password)throw new Error("密码不能为空");
  try{const key=await deriveBackupKey(password,salt);const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode("JARVIS_ENCRYPTED_BACKUP_V1")},key,ciphertext);return JSON.parse(new TextDecoder().decode(plain))}
  catch(error){if(error&&error.name==="OperationError")throw new Error("密码错误，或加密备份已损坏/被篡改");throw error}
+}
+async function runEncryptionMigrationPreflight(){
+ const host=document.getElementById("encryptionMigrationPreflight");if(!host)return;
+ host.textContent="正在进行只读预检查…";
+ const checks=[];const add=(name,ok,detail)=>checks.push({name,ok:!!ok,detail});
+ try{
+  let storageOk=false,keys=[],jarvisKeys=[],parseErrors=[];
+  try{const n=localStorage.length;storageOk=true;for(let i=0;i<n;i++){const k=localStorage.key(i);if(k)keys.push(k)}}catch(e){add("本机存储可访问",false,"浏览器拒绝访问 localStorage："+e.message)}
+  if(storageOk)add("本机存储可访问",true,"可读取 "+keys.length+" 个存储键；未执行写入测试。");
+  jarvisKeys=keys.filter(k=>k.toLowerCase().includes("jarvis"));let bytes=0;
+  for(const key of jarvisKeys){try{const raw=localStorage.getItem(key);bytes+=window.TextEncoder?new TextEncoder().encode(raw||"").length:(raw||"").length*2;if(raw!==null){try{JSON.parse(raw)}catch(e){parseErrors.push(key)}}}catch(e){parseErrors.push(key)}}
+  add("JARVIS 存储键可枚举",jarvisKeys.length>0,"发现 "+jarvisKeys.length+" 个相关键，约 "+(bytes/1024).toFixed(1)+" KB。");
+  add("JARVIS JSON 解析",parseErrors.length===0,parseErrors.length?"有 "+parseErrors.length+" 个键无法按 JSON 解析；可能包含非 JSON 内容，需人工确认。":"所有非空 JARVIS 项均可按 JSON 解析（不代表语义正确）。");
+  const core=[["任务",STORE.tasks,Array.isArray],["日报",STORE.reports,v=>!!v&&typeof v==="object"&&!Array.isArray(v)],["记忆",STORE.memories,Array.isArray],["计划",STORE.plans,Array.isArray]];let coreOk=true;
+  core.forEach(([label,key,valid])=>{try{const raw=localStorage.getItem(key);if(raw===null){add(label+"数据",false,"未找到核心数据键 "+key+"；请确认是否为空库。");coreOk=false;return}const value=JSON.parse(raw);const ok=valid(value);add(label+"数据",ok,ok?"结构顶层类型符合当前格式。":"结构顶层类型与当前格式不符。");if(!ok)coreOk=false}catch(e){add(label+"数据",false,"读取或解析失败。");coreOk=false}});
+  const secure=!!(window.isSecureContext&&window.crypto&&crypto.subtle&&window.TextEncoder);
+  add("Web Crypto 安全环境",secure,secure?"安全上下文与 SubtleCrypto 可用。":"当前环境缺少安全上下文或 SubtleCrypto；不能启用基于 WebCrypto 的本机加密。");
+  const backup=!!(window.crypto&&crypto.subtle&&window.TextEncoder);
+  add("加密备份能力",backup,backup?"浏览器具备现有加密备份所需 API；仍需实际导出/恢复测试。":"现有加密备份 API 不可用。");
+  let quotaDetail="浏览器未提供存储空间估算接口。",quotaOk=false;
+  try{if(navigator.storage&&navigator.storage.estimate){const estimate=await navigator.storage.estimate();const usage=Number(estimate.usage)||0,quota=Number(estimate.quota)||0;quotaOk=quota>0;quotaDetail=quotaOk?"已用约 "+(usage/1048576).toFixed(2)+" MB / 估算配额 "+(quota/1048576).toFixed(2)+" MB。该数值为浏览器估算，不保证迁移所需空间。":"浏览器未返回有效配额。"}}catch(e){quotaDetail="空间估算失败："+e.message}
+  add("存储空间估算",quotaOk,quotaDetail);
+  add("迁移前核心数据检查",coreOk&&parseErrors.length===0,coreOk&&parseErrors.length===0?"核心四类数据顶层结构正常，且未发现 JSON 解析错误。":"存在缺失、结构不符或解析异常；暂不应执行迁移。");
+  const passed=checks.filter(x=>x.ok).length;host.textContent="";
+  const summary=document.createElement("p");summary.textContent="预检查完成："+passed+"/"+checks.length+" 项通过。"+(coreOk&&parseErrors.length===0&&secure?"可进入下一阶段的迁移设计与隔离测试；这不代表已获准或已执行迁移。":"暂不建议进入真实数据迁移。");host.appendChild(summary);
+  checks.forEach(x=>{const row=document.createElement("div");row.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=(x.ok?"✓ ":"⚠ ")+x.name;const detail=document.createElement("p");detail.className="muted";detail.textContent=x.detail;body.append(title,detail);row.appendChild(body);host.appendChild(row)});
+  const disclaimer=document.createElement("p");disclaimer.className="muted";disclaimer.textContent="本检查不会测试实际加密/解密、不会验证备份能否恢复，也不会检测浏览器扩展或恶意软件。存储配额仅为浏览器估算。所有数据仍按当前方式保存在 localStorage，未加密。";host.appendChild(disclaimer);
+  audit("security.encryption_preflight","运行加密迁移只读预检查："+passed+"/"+checks.length+" 项通过");
+ }catch(error){host.textContent="预检查失败："+error.message+"。未执行数据迁移或存储写入。"}
 }
 function runLocalDataSecurityAudit(){
  const host=document.getElementById("localDataSecurityAudit");if(!host)return;
