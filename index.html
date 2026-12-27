@@ -184,10 +184,23 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 .memory-timeline-item{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #49382d}
 .memory-timeline-item:last-child{border-bottom:0}.memory-timeline-item button{min-height:34px;padding:6px 9px;font-size:11px}
 @media(max-width:520px){.memory-graph-scroll{margin:0 -2px}.memory-timeline-item{flex-wrap:wrap}.memory-timeline-item button{width:100%}}
+
+/* JARVIS 6.0 · global local search */
+.global-search-bar{margin:10px 0;padding:12px;border-color:#70452d;background:linear-gradient(120deg,#191512,#101116)}
+.global-search-bar .row{align-items:stretch}.global-search-bar input{margin:0}
+#jarvisGlobalSearchPanel{margin:10px 0;max-height:62vh;overflow:auto;border-color:#95643e}
+.global-search-result{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid #49382d}
+.global-search-result:last-child{border-bottom:0}
+.global-search-result .body{flex:1;min-width:0}
+.global-search-result b{color:#f2c27a;overflow-wrap:anywhere}
+.global-search-result p{margin:4px 0;overflow-wrap:anywhere}
+.global-search-result button{flex:0 0 auto;min-height:36px;padding:7px 10px;font-size:11px}
+.global-search-type{font-size:10px;color:#c29a70;border:1px solid #70452d;border-radius:12px;padding:2px 7px;white-space:nowrap}
+@media(max-width:520px){.global-search-result{flex-wrap:wrap}.global-search-result button{width:100%}}
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 5.9</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.0</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -205,9 +218,15 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <button class="secondary" data-tab="security" onclick="showTab('security')">权限中心</button>
  <button class="secondary" data-tab="settings" onclick="showTab('settings')">设置中心</button>
 </nav>
+<div class="panel global-search-bar">
+ <label for="jarvisGlobalSearch">全局搜索 · 任务 / 计划 / 记忆 / 日报 / 操作记录</label>
+ <div class="row"><input id="jarvisGlobalSearch" type="search" maxlength="120" placeholder="输入关键词，搜索本机资料…" oninput="searchJarvisGlobal(this.value)" onkeydown="if(event.key==='Enter')searchJarvisGlobal(this.value,true)"><button type="button" onclick="searchJarvisGlobal(document.getElementById('jarvisGlobalSearch').value,true)">搜索</button></div>
+ <div class="muted" id="jarvisGlobalSearchStatus" aria-live="polite">只搜索当前浏览器本机数据，不会发送到 AI 后端。</div>
+</div>
+<section id="jarvisGlobalSearchPanel" class="panel hidden" aria-live="polite"><div class="row" style="justify-content:space-between"><h3>搜索结果</h3><button type="button" class="secondary" onclick="closeJarvisGlobalSearch()">收起</button></div><div id="jarvisGlobalSearchResults"></div></section>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 5.9</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.0</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -1021,6 +1040,23 @@ function checkTaskReminders(){
 
 function updateHudClock(){const el=document.getElementById("hudClock");if(el)el.textContent=new Date().toLocaleTimeString("zh-CN",{hour12:false})}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+
+function closeJarvisGlobalSearch(){const p=document.getElementById("jarvisGlobalSearchPanel");if(p)p.classList.add("hidden")}
+function searchJarvisGlobal(raw,forceOpen){
+ const q=String(raw||"").trim().toLocaleLowerCase(),panel=document.getElementById("jarvisGlobalSearchPanel"),host=document.getElementById("jarvisGlobalSearchResults"),status=document.getElementById("jarvisGlobalSearchStatus");if(!panel||!host||!status)return;
+ host.replaceChildren();if(!q){panel.classList.add("hidden");status.textContent="只搜索当前浏览器本机数据，不会发送到 AI 后端。";return}
+ const rows=[],contains=(...values)=>values.some(v=>String(v||"").toLocaleLowerCase().includes(q));
+ const add=(type,title,body,date,open)=>rows.push({type,title:String(title||"未命名记录"),body:String(body||""),date:String(date||""),open});
+ readStore(STORE.tasks,[]).forEach(t=>{if(contains(t.title,t.note,t.category,t.priority))add("任务",t.title,t.note,(t.due?"截止 "+t.due+" · ":"")+(t.done?"已完成":"未完成"),()=>{showTab("tasks");const x=document.getElementById("taskSearch");if(x){x.value=t.title||"";renderTasks()}})});
+ readStore(STORE.plans,[]).forEach(p=>{const steps=(p.steps||[]).map(x=>x.title).join(" ");if(contains(p.goal,p.risk,p.status,steps))add("计划",p.goal,steps||p.risk,p.status==="approved"?"已批准":p.status==="cancelled"?"已取消":"待审核",()=>{showTab("planner");const el=Array.from(document.querySelectorAll("#planList .task")).find(x=>x.textContent.includes(String(p.goal||"")));if(el)el.scrollIntoView({behavior:"smooth",block:"center"})})});
+ readStore(STORE.memories,[]).forEach(m=>{if(contains(m.title,m.content,m.category))add("记忆",m.title,m.content,(m.category||"常规")+" · "+(m.importance||3)+"星",()=>jumpToMemory(m.id))});
+ const reports=readStore(STORE.reports,{});Object.keys(reports).forEach(date=>{const r=reports[date]||{};if(contains(date,r.note))add("日报",date,r.note,r.updatedAt||"",()=>{showTab("report");const d=document.getElementById("reportDate");if(d)d.value=date;generateReport()})});
+ readStore(STORE.audit,[]).forEach(a=>{if(contains(a.description,a.action))add("操作记录",a.description,a.action,a.at||"",()=>showTab("audit"))});
+ rows.sort((a,b)=>{const exact=x=>x.title.toLocaleLowerCase()===q?1:0;return exact(b)-exact(a)||b.date.localeCompare(a.date)});const results=rows.slice(0,80);
+ status.textContent="找到 "+rows.length+" 条本机记录"+(rows.length>80?"（仅显示前 80 条）":"")+" · 搜索内容不会上传。";
+ if(!results.length){host.textContent="没有找到匹配记录。"}else results.forEach(item=>{const row=document.createElement("div");row.className="global-search-result";const type=document.createElement("span");type.className="global-search-type";type.textContent=item.type;const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=item.title;const snippet=document.createElement("p");snippet.className="muted";snippet.textContent=item.body.slice(0,220)+(item.body.length>220?"…":"");const meta=document.createElement("small");meta.className="muted";meta.textContent=item.date;body.append(title,snippet,meta);const button=document.createElement("button");button.className="secondary";button.textContent="打开";button.onclick=()=>{closeJarvisGlobalSearch();item.open()};row.append(type,body,button);host.append(row)});
+ if(forceOpen||q)panel.classList.remove("hidden");
+}
 function showTab(name){
  ["home","chat","tasks","planner","report","memory","audit","security","settings"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
  document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#70401f":"#242126");
