@@ -61,10 +61,66 @@ label{font-size:12px;color:#a8c7d9;display:block;margin-top:8px}
 footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 @media(min-width:700px){main{padding:22px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.chat{height:340px}}
 @media(max-width:420px){nav button{padding:10px 9px;font-size:12px}.grid{gap:8px}.status{padding:15px}}
+
+/* JARVIS 3.7 · simplified Iron Man-inspired interface */
+:root{--bg:#090b10;--panel:#15171d;--line:#49352a;--cyan:#f2b85b;--muted:#aaa39a;--green:#e7c27c;--amber:#ff8a58}
+body{background:radial-gradient(ellipse at 50% -24%,#40251d 0%,#111217 48%,#08090d 100%);color:#f4eee6}
+header.iron-header{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:10px 16px;border-bottom:1px solid #70452d;background:#0d0e12ed}
+.iron-brand{display:flex;align-items:center;gap:11px}
+.iron-mark{width:38px;height:38px;border:2px solid #e7a84d;border-radius:50%;display:grid;place-items:center;color:#ffd58c;font-size:21px;font-weight:800;box-shadow:0 0 12px #e68b3b66,inset 0 0 9px #e68b3b44}
+.iron-wordmark h1{font-size:20px;letter-spacing:3px;margin:0;color:#f6c779;text-shadow:0 0 12px #c36b2b66}
+.iron-wordmark .sub{font-size:9px;letter-spacing:1.2px;margin-top:3px;color:#b9a18a}
+.iron-wordmark .sub span{color:#e4a24d}
+.iron-live{display:flex;align-items:center;gap:7px;color:#c7b8a6;font-size:11px}
+.iron-live i{width:7px;height:7px;border-radius:50%;background:#e8b75f;box-shadow:0 0 9px #e8b75f;display:block}
+main{max-width:900px;padding:12px}
+.status{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;margin-bottom:12px;background:#17171b;border-color:#513b2b}
+.status .sub{display:none}.status .circle{width:42px;height:42px;min-width:42px;margin:0;border-color:#d99a49;box-shadow:0 0 12px #d99a4944}
+.status .circle span{font-size:19px;color:#f6c779}
+.status h2{font-size:14px;margin:0;color:#f6d5a1}
+.status p{font-size:11px;margin:3px 0 0}
+.status button{margin-left:auto;white-space:nowrap;background:#8d4c27;border-color:#d18a43}
+nav{top:59px;padding:9px 0;background:#0b0c10ed;gap:6px}
+nav button{flex:0 0 auto;padding:9px 12px;border-radius:7px;font-size:12px}
+button{background:linear-gradient(135deg,#a85b2c,#75401f);border-color:#c17a3d;color:#fff7ec}
+button.secondary{background:#242126;border-color:#594331;color:#e7d3bd}
+button.danger{background:#512b2a;border-color:#8a4a3d}
+.status,.panel,.card{background:linear-gradient(145deg,#1b1b20,#121318);border-color:#49382d;box-shadow:0 7px 22px #0005}
+.panel h3,.card b{color:#e8b66b}
+.circle{border-color:#dfa34f;box-shadow:0 0 20px #d18a4944,inset 0 0 16px #d18a4922}
+.circle span,.metric{color:#f2bd69}
+.chat{background:#0d0e12;border-color:#49382d}
+.msg{background:#29211c;color:#f4e7d8}
+.msg.user{background:#4a2e20}
+input,textarea,select{background:#17171c;border-color:#594332;color:#fff4e8}
+.pill{border-color:#9a673b;color:#e8c28e}
+.hud-shell{border-color:#9a5b30;background:linear-gradient(135deg,#2b201b,#15151a 65%,#29201b);box-shadow:0 0 22px #a85b2c22,inset 0 0 24px #c17a3d12}
+.hud-shell:after{background:linear-gradient(180deg,transparent,#f3b85b0a,transparent)}
+.hud-kicker{color:#e8b66b}
+.hud-orb{border-color:#e6a64f;box-shadow:0 0 0 7px #e6a64f0b,0 0 20px #d17b3b44}
+.hud-orb span{color:#f2bd69;text-shadow:0 0 12px #e6a64f}
+.hud-readout{border-left-color:#c17a3d}
+.hud-readout b{color:#ffe2b3}
+.hud-readout small{color:#b9a18a}
+@media(max-width:520px){
+ header.iron-header{padding:9px 12px}
+ .iron-mark{width:34px;height:34px}
+ .iron-wordmark h1{font-size:17px}
+ .iron-live{font-size:10px}
+ main{padding:9px}
+ nav{top:56px}
+ nav button{padding:9px 10px}
+ .status{gap:9px}
+ .status button{padding:9px 10px;font-size:11px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hud-orb{width:54px;height:54px}
+}
+@media(prefers-reduced-motion:reduce){.hud-shell:after,.hud-orb{animation:none}}
+
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 3.6</div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 3.7</div></div></div><div class="iron-live"><i></i><span>系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -84,7 +140,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </nav>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">Personal intelligence system · 3.4</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-orb"><span>◈</span></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 3.7</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-orb"><span>◈</span></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
