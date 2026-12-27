@@ -1273,7 +1273,8 @@ async async function runPlugin82(id){
  if(!plugin||!state||state.installed!==true||state.approved!==true||state.enabled!==true||state.quarantined===true){alert("插件未安装、未获批准、已停用或已隔离。");return}
  const manifestCheck=validatePluginManifest84(id);if(!manifestCheck.ok){alert("插件清单检查失败："+manifestCheck.reason);return}
  const check=pluginDependencyCheck82(id,states);if(!check.ok){alert("插件依赖检查失败："+check.reason);return}
- if(state.version!==plugin.version||state.manifestFingerprint!==pluginManifestFingerprint84(id)){alert("插件清单或版本已变化，请重新审核并批准。");return}\n const sha256=await pluginManifestSha256_85(id);if(!sha256||!state.manifestSha256||sha256!==state.manifestSha256){alert("插件 SHA-256 完整性校验失败，请卸载后重新安装并审核。");return}
+ if(state.version!==plugin.version||state.manifestFingerprint!==pluginManifestFingerprint84(id)){alert("插件清单或版本已变化，请重新审核并批准。");return}
+ const sha256=await pluginManifestSha256_85(id);if(!sha256||!state.manifestSha256||sha256!==state.manifestSha256){alert("插件 SHA-256 完整性校验失败，请卸载后重新安装并审核。");return}
  if(jarvisPluginRuntime83[id]?.running){alert("该插件正在运行，请勿重复启动。");return}
  const runtime=jarvisPluginRuntime83[id]||(jarvisPluginRuntime83[id]={running:false,runCount:0,lastRunAt:null,lastDurationMs:null,lastError:""});
  const controller=new AbortController(),started=Date.now();let timer=null;
@@ -1284,9 +1285,11 @@ async async function runPlugin82(id){
   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error("插件运行超过 5000 ms，已发出取消信号"))},5000)});
   await Promise.race([execution,timeout]);
   runtime.lastRunAt=new Date().toISOString();runtime.lastError="";
+  appendPluginHistory86(id,"success",Date.now()-started,"");
   audit("plugin.run","运行内置插件："+id);
  }catch(error){
   runtime.lastError=String(error&&error.message||error).slice(0,160);
+  appendPluginHistory86(id,"failed",Date.now()-started,runtime.lastError);
   const latest=readPluginStates82();if(latest[id]){latest[id].enabled=false;latest[id].quarantined=true;latest[id].quarantinedAt=new Date().toISOString();latest[id].quarantineReason=runtime.lastError.slice(0,120);savePluginStates82(latest)}
   try{recordRuntimeError("plugin:"+id,runtime.lastError,"plugin runtime 8.4")}catch(logError){}
   alert("插件运行未成功："+runtime.lastError);
