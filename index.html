@@ -63,7 +63,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.9</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 3.0</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -179,7 +179,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div id="auditList" aria-live="polite"></div>
 </section>
 <section id="tab-security" class="panel hidden">
- <h3>系统权限中心 · JARVIS 2.9</h3>
+ <h3>系统权限中心 · JARVIS 3.0</h3>
  <p class="muted">权限遵循最小授权原则。当前版本只提供本机数据管理与 AI 建议，不具备后台自主执行外部操作的能力。</p>
  <div class="grid">
   <div class="card"><b>低风险 · 读取与建议</b><p>读取当前页面内本机任务数据用于统计；生成 AI 对话和计划建议。AI 请求会发送用户输入到已配置的后端。</p><span class="pill">按用户主动操作触发</span></div>
@@ -242,11 +242,17 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div class="row"><select id="snapshotSelect" aria-label="选择本机版本快照"><option value="">暂无可用快照</option></select><button class="secondary" onclick="renderLocalSnapshots()">刷新快照</button></div>
  <p id="snapshotStatus" class="muted" aria-live="polite">正在读取本机快照…</p>
  <button class="secondary" onclick="restoreLocalSnapshot()">校验并恢复所选版本</button>
+ <div class="row"><button class="secondary" onclick="compareSelectedSnapshot()">比较所选版本与当前数据</button><button class="secondary" onclick="loadSnapshotRecords()">加载单条记录</button></div>
+ <label for="snapshotRecordSelect">选择要单独恢复的记录</label>
+ <select id="snapshotRecordSelect"><option value="">先加载快照记录</option></select>
+ <button class="secondary" onclick="restoreSelectedSnapshotRecord()">只恢复所选记录</button>
+ <div id="snapshotCompare" class="card muted" aria-live="polite">选择快照后可查看差异摘要。比较只在本机进行。</div>
+
  <button class="danger" onclick="clearLocalSnapshots()">清空快照历史</button>
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 2.9 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 3.0 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -451,6 +457,66 @@ function validateSnapshotItem(item){
  if(item.key===STORE.reports&&(!value||typeof value!=="object"||Array.isArray(value)))return {ok:false,message:"日报快照数据类型不正确。"};
  return {ok:true,value};
 }
+
+function snapshotRecordMap(key,value){
+ if(key===STORE.reports)return value&&typeof value==="object"&&!Array.isArray(value)?new Map(Object.keys(value).map(k=>[String(k),value[k]])):new Map();
+ if(Array.isArray(value))return new Map(value.filter(x=>x&&typeof x==="object").map((x,i)=>[String(x.id||x.date||("legacy-"+i)),x]));
+ return new Map();
+}
+function selectedSnapshotItem(){
+ const id=document.getElementById("snapshotSelect")?.value;
+ return readLocalSnapshots().find(x=>x.id===id)||null;
+}
+function snapshotLabel(key){return ({[STORE.tasks]:"任务",[STORE.reports]:"日报",[STORE.plans]:"计划",[STORE.memories]:"个人记忆"})[key]||"未知类别"}
+function compareSelectedSnapshot(){
+ const item=selectedSnapshotItem(),host=document.getElementById("snapshotCompare");if(!host)return;
+ if(!item){host.textContent="请先选择快照。";return}
+ const check=validateSnapshotItem(item);if(!check.ok){host.textContent="快照校验失败："+check.message;return}
+ let current;try{current=JSON.parse(localStorage.getItem(item.key)|| (item.key===STORE.reports?"{}":"[]"))}catch(e){host.textContent="当前数据无法解析："+e.message;return}
+ const before=snapshotRecordMap(item.key,check.value),after=snapshotRecordMap(item.key,current);
+ let added=0,removed=0,changed=0;
+ before.forEach((v,k)=>{if(!after.has(k))removed++;else if(JSON.stringify(v)!==JSON.stringify(after.get(k)))changed++});
+ after.forEach((v,k)=>{if(!before.has(k))added++});
+ host.textContent="版本差异（以快照为基准）：快照时间 "+item.createdAt+"；新增 "+added+" 条，删除 "+removed+" 条，内容变化 "+changed+" 条。比较使用记录 ID / 日期及 JSON 内容，不会修改数据。";
+}
+function loadSnapshotRecords(){
+ const item=selectedSnapshotItem(),select=document.getElementById("snapshotRecordSelect"),host=document.getElementById("snapshotCompare");if(!select)return;
+ select.replaceChildren();if(!item){select.add(new Option("请先选择快照",""));return}
+ const check=validateSnapshotItem(item);if(!check.ok){select.add(new Option("快照无效",""));if(host)host.textContent=check.message;return}
+ const map=snapshotRecordMap(item.key,check.value);
+ map.forEach((value,key)=>{const title=value&&(value.title||value.goal||value.date||value.note)||key;select.add(new Option(String(key)+" · "+String(title).slice(0,70),key))});
+ if(!map.size)select.add(new Option("该快照没有记录",""));
+ if(host)host.textContent="已加载 "+map.size+" 条记录。选择一条后可单独恢复。";
+}
+async function sha256Hex(value){
+ if(!window.crypto||!crypto.subtle||!window.TextEncoder)throw new Error("当前浏览器不支持 SHA-256 校验");
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+ return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function restoreSelectedSnapshotRecord(){
+ const item=selectedSnapshotItem(),recordId=document.getElementById("snapshotRecordSelect")?.value,host=document.getElementById("snapshotCompare");
+ if(!item||!recordId){alert("请先选择快照并加载一条记录。");return}
+ const check=validateSnapshotItem(item);if(!check.ok){alert("快照无效："+check.message);return}
+ const map=snapshotRecordMap(item.key,check.value);if(!map.has(recordId)){alert("快照中找不到该记录。");return}
+ const name=snapshotLabel(item.key);if(!confirm("只恢复「"+name+"」中的记录 "+recordId+"？若当前存在同 ID 记录将被替换；其他记录保持不变。恢复前会自动保存当前类别快照。"))return;
+ let current;try{current=JSON.parse(localStorage.getItem(item.key)||(item.key===STORE.reports?"{}":"[]"))}catch(e){alert("当前数据解析失败，已拒绝恢复。");return}
+ const currentMap=snapshotRecordMap(item.key,current),restored=map.get(recordId);
+ currentMap.set(recordId,restored);
+ let next;
+ if(item.key===STORE.reports){next=Object.fromEntries(currentMap)}else{next=Array.from(currentMap.values())}
+ const expected=JSON.stringify(next);
+ try{
+  const beforeHash=await sha256Hex(expected);
+  if(!writeStore(item.key,next)){alert("写入失败，未确认恢复。");return}
+  const actual=localStorage.getItem(item.key)||"";
+  const afterHash=await sha256Hex(actual);
+  if(beforeHash!==afterHash){if(host)host.textContent="警告：恢复后 SHA-256 不匹配，请立即导出备份并检查浏览器存储。";alert("恢复后完整性校验失败。");return}
+  audit("snapshot.restore.record","单条恢复"+name+"记录："+recordId,item.id);
+  if(host)host.textContent="单条记录已恢复，SHA-256 写入后校验通过。仅当前类别中的该记录被替换。";
+  renderLocalSnapshots();if(item.key===STORE.tasks){renderTasks();updateOverview()}if(item.key===STORE.plans)renderPlans();if(item.key===STORE.memories)renderMemories();if(item.key===STORE.reports)generateReport();
+ }catch(e){if(host)host.textContent="SHA-256 校验不可用，未能完成可信校验："+e.message;alert("校验不可用，无法确认恢复结果。")}
+}
+
 function restoreLocalSnapshot(){
  const id=document.getElementById("snapshotSelect")?.value;if(!id){alert("请先选择一个快照。");return}
  const item=readLocalSnapshots().find(x=>x.id===id);if(!item){alert("找不到所选快照，请刷新列表。");return}
