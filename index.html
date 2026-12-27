@@ -1296,6 +1296,40 @@ async async function runPlugin82(id){
   renderPluginManager82();
  }
 }
+const JARVIS_PLUGIN_HISTORY_STORE_86="jarvis_plugin_history_v1";
+function readPluginHistory86(){
+ try{const value=JSON.parse(localStorage.getItem(JARVIS_PLUGIN_HISTORY_STORE_86)||"[]");return Array.isArray(value)?value.filter(x=>x&&typeof x==="object").slice(0,100):[]}
+ catch(error){return []}
+}
+function appendPluginHistory86(id,status,durationMs,errorText){
+ const history=readPluginHistory86();
+ history.unshift({id,status,at:new Date().toISOString(),durationMs:Number.isFinite(durationMs)?durationMs:null,error:String(errorText||"").slice(0,120)});
+ try{localStorage.setItem(JARVIS_PLUGIN_HISTORY_STORE_86,JSON.stringify(history.slice(0,100)));return true}
+ catch(error){return false}
+}
+function getPluginHealth86(id){
+ const rows=readPluginHistory86().filter(row=>row.id===id);
+ if(!rows.length)return {count:0,score:null,success:0,failed:0};
+ const sample=rows.slice(0,20),success=sample.filter(row=>row.status==="success").length,failed=sample.length-success;
+ return {count:rows.length,score:Math.round(success/sample.length*100),success,failed};
+}
+function renderPluginHistory86(host){
+ const history=readPluginHistory86(),section=document.createElement("section");
+ const heading=document.createElement("b");heading.textContent="最近插件运行记录（最多保留 100 条）";section.append(heading);
+ Object.entries(JARVIS_PLUGIN_CATALOG_82).forEach(([id,plugin])=>{
+  const stats=getPluginHealth86(id),line=document.createElement("p");line.className="muted";
+  line.textContent=plugin.name+"："+stats.count+" 条记录 · "+(stats.score===null?"暂无评分":"近 "+Math.min(stats.count,20)+" 次成功率 "+stats.score+"%")+" · 成功 "+stats.success+" / 异常 "+stats.failed;
+  section.append(line);
+ });
+ history.slice(0,12).forEach(item=>{
+  const line=document.createElement("p");line.className="muted";
+  const name=JARVIS_PLUGIN_CATALOG_82[item.id]?.name||item.id;
+  line.textContent=item.at+" · "+name+" · "+(item.status==="success"?"成功":"异常")+" · "+(Number.isFinite(item.durationMs)?item.durationMs+" ms":"—")+(item.error?" · "+item.error:"");
+  section.append(line);
+ });
+ if(!history.length){const empty=document.createElement("p");empty.textContent="尚无插件运行记录。";section.append(empty)}
+ host.append(section);
+}
 function renderPluginManager82(){
  const host=document.getElementById("pluginManager82");if(!host)return;host.replaceChildren();
  const states=readPluginStates82();
@@ -1306,7 +1340,7 @@ function renderPluginManager82(){
   const title=document.createElement("b");title.textContent=plugin.name+" · v"+plugin.version;
   const detail=document.createElement("p");detail.className="muted";detail.textContent=plugin.description+" 权限："+plugin.permissions.join("、")+"；依赖："+(plugin.dependencies.join("、")||"无")+"；"+check.reason;
   const status=document.createElement("p");status.className="muted";status.textContent=(installed?"已安装":"未安装")+" · "+(approved?"已批准":"未批准")+" · "+(enabled?"已启用":"已停用")+" · "+(runtime.running?"运行中":runtime.lastError?"上次运行异常":"空闲")+(state.quarantined===true?" · 已隔离":"")+(runtime.lastDurationMs!=null?" · "+runtime.lastDurationMs+" ms":"");
-  const actions=document.createElement("div");actions.className="row";actions.style.flexWrap="wrap";
+  const actions=document.createElement("div");actions.className="row";actions.style.flexWrap="wrap";actions.style.gap="8px";
   const add=(label,disabled,handler)=>{const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;button.disabled=disabled;button.onclick=handler;actions.append(button)};
   add("安装",installed,()=>installPlugin83(id));
   add("卸载",!installed,()=>uninstallPlugin83(id));
@@ -1319,7 +1353,7 @@ function renderPluginManager82(){
   if(runtime.lastError){const error=document.createElement("p");error.className="muted";error.textContent="最近错误："+runtime.lastError;card.append(error)}
   host.append(card);
  });
- const note=document.createElement("p");note.className="muted";note.textContent="8.5 完整性与隔离：安装/批准时记录 SHA-256 清单摘要，运行前重新计算并比对；运行失败或超时后自动停用并隔离，需人工确认后才能重新启用。SHA-256 校验的是当前内置清单，不是代码签名、远程来源证明或独立安全沙盒。";host.append(note);
+ const note=document.createElement("p");note.className="muted";note.textContent="8.6 运行记录与健康概览：最多保存 100 条本机插件运行结果；健康百分比只按最近最多 20 条记录中的成功比例计算，不代表安全评级或整体可用性。运行记录保存在独立键 jarvis_plugin_history_v1。\n8.5 完整性与隔离：安装/批准时记录 SHA-256 清单摘要，运行前重新计算并比对；运行失败或超时后自动停用并隔离，需人工确认后才能重新启用。SHA-256 校验的是当前内置清单，不是代码签名、远程来源证明或独立安全沙盒。";host.append(note);
 }
 const JARVIS_MODULES_80={
  home:{label:"首页",run:()=>{updateOverview();renderSystemPulse()}},
