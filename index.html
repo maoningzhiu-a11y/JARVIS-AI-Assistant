@@ -1287,7 +1287,7 @@ function setPluginEnabled83(id,enabled){
  if(!enabled)delete jarvisPluginRuntime83[id];
  if(savePluginStates82(states)){audit(enabled?"plugin.enable":"plugin.disable",(enabled?"启用":"停用")+"插件："+id);renderPluginManager82()}
 }
-async function runPlugin82(id){
+async async function runPlugin82(id){
  const plugin=JARVIS_PLUGIN_CATALOG_82[id],states=readPluginStates82(),state=states[id];
  if(!plugin||!state||state.installed!==true||state.approved!==true||state.enabled!==true||state.quarantined===true){alert("插件未安装、未获批准、已停用或已隔离。");return}
  const manifestCheck=validatePluginManifest84(id);if(!manifestCheck.ok){alert("插件清单检查失败："+manifestCheck.reason);return}
@@ -1297,6 +1297,7 @@ async function runPlugin82(id){
  if(jarvisPluginRuntime83[id]?.running){alert("该插件正在运行，请勿重复启动。");return}
  const runtime=jarvisPluginRuntime83[id]||(jarvisPluginRuntime83[id]={running:false,runCount:0,lastRunAt:null,lastDurationMs:null,lastError:""});
  const controller=new AbortController(),started=Date.now();let timer=null;
+ runtime.controller=controller;
  runtime.running=true;runtime.runCount++;runtime.lastError="";
  try{
   const context=createPluginCapabilityContext84(id,controller.signal);
@@ -1314,7 +1315,7 @@ async function runPlugin82(id){
   alert("插件运行未成功："+runtime.lastError);
  }finally{
   if(timer!==null)clearTimeout(timer);
-  runtime.lastDurationMs=Date.now()-started;runtime.running=false;
+  runtime.lastDurationMs=Date.now()-started;runtime.running=false;delete runtime.controller;
   renderPluginManager82();
  }
 }
@@ -1494,6 +1495,62 @@ function applyPluginImport87(){
  }
 }
 
+
+function emergencyStopAllPlugins89(){
+ const states=readPluginStates82(),ids=Object.keys(JARVIS_PLUGIN_CATALOG_82).filter(id=>states[id]&&states[id].enabled===true);
+ if(!ids.length){alert("当前没有已启用的插件。");return}
+ if(!confirm("紧急停用将关闭全部已启用插件，并向正在运行的插件发出取消信号。不会删除配置或撤销已批准权限。部分同步代码无法被强制中断。是否继续？"))return;
+ if(!createPluginSnapshot88("紧急停用全部插件前"))return;
+ let aborted=0;
+ Object.keys(JARVIS_PLUGIN_CATALOG_82).forEach(id=>{
+  const runtime=jarvisPluginRuntime83[id];
+  if(runtime&&runtime.running&&runtime.controller){try{runtime.controller.abort();aborted++}catch(error){}}
+  if(states[id]){states[id].enabled=false;states[id].enabledAt=null;states[id].emergencyStoppedAt=new Date().toISOString()}
+ });
+ if(savePluginStates82(states)){
+  audit("plugin.emergency_stop","紧急停用全部插件；发出取消信号："+aborted);
+  const status=document.getElementById("pluginSecurity89Status");
+  if(status)status.textContent="已停用全部插件；向 "+aborted+" 个运行实例发出取消信号。取消能否生效取决于插件是否响应 AbortSignal。";
+  renderPluginManager82();
+ }
+}
+function renderPluginSecurityCenter89(host){
+ const section=document.createElement("section");
+ const title=document.createElement("h3");title.textContent="插件安全中心 · 8.9";section.append(title);
+ const states=readPluginStates82(),ids=Object.keys(JARVIS_PLUGIN_CATALOG_82);
+ const installed=ids.filter(id=>states[id]?.installed===true).length;
+ const approved=ids.filter(id=>states[id]?.approved===true).length;
+ const enabled=ids.filter(id=>states[id]?.enabled===true).length;
+ const quarantined=ids.filter(id=>states[id]?.quarantined===true).length;
+ const running=ids.filter(id=>jarvisPluginRuntime83[id]?.running===true).length;
+ const summary=document.createElement("p");summary.className="muted";
+ summary.textContent="内置插件："+ids.length+" · 已安装："+installed+" · 已批准："+approved+" · 已启用："+enabled+" · 正在运行："+running+" · 已隔离："+quarantined;
+ section.append(summary);
+ const emergency=document.createElement("button");emergency.type="button";emergency.className="secondary";emergency.textContent="紧急停用全部插件";emergency.disabled=enabled===0;emergency.onclick=emergencyStopAllPlugins89;section.append(emergency);
+ const matrix=document.createElement("div");matrix.className="task";matrix.style.display="block";
+ const heading=document.createElement("b");heading.textContent="权限与状态清单";matrix.append(heading);
+ ids.forEach(id=>{
+  const plugin=JARVIS_PLUGIN_CATALOG_82[id],state=states[id]||{},runtime=jarvisPluginRuntime83[id]||{};
+  const line=document.createElement("p");line.className="muted";
+  line.textContent=plugin.name+" · 权限："+(plugin.permissions.join("、")||"无")+" · "+(state.installed===true?"已安装":"未安装")+" / "+(state.approved===true?"已批准":"未批准")+" / "+(state.enabled===true?"已启用":"已停用")+" · "+(state.quarantined===true?"隔离":"未隔离")+" · "+(runtime.running?"运行中":"空闲");
+  matrix.append(line);
+ });
+ section.append(matrix);
+ const failures=readPluginHistory86().filter(row=>row.status==="failed").slice(0,5);
+ const failedHeading=document.createElement("b");failedHeading.textContent="最近异常（最多 5 条）";section.append(failedHeading);
+ if(!failures.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="暂无插件运行异常记录。";section.append(empty)}
+ failures.forEach(row=>{
+  const line=document.createElement("p");line.className="muted";
+  line.textContent=row.at+" · "+(JARVIS_PLUGIN_CATALOG_82[row.id]?.name||row.id)+" · "+String(row.error||"运行异常").slice(0,120);
+  section.append(line);
+ });
+ const snapshots=readPluginSnapshots88(),snap=document.createElement("p");snap.className="muted";
+ snap.textContent="配置快照："+snapshots.length+" / 20 · 最近快照："+(snapshots[0]?.createdAt||"无");
+ section.append(snap);
+ const status=document.createElement("p");status.id="pluginSecurity89Status";status.className="muted";status.setAttribute("aria-live","polite");status.textContent="安全中心只汇总本机插件配置与运行记录，不代表独立安全审计或沙盒隔离。";section.append(status);
+ host.append(section);
+}
+
 function renderPluginManager82(){
  const host=document.getElementById("pluginManager82");if(!host)return;host.replaceChildren();
  const states=readPluginStates82();
@@ -1525,6 +1582,7 @@ function renderPluginManager82(){
  renderPluginSnapshotStatus88();
 
  const note=document.createElement("p");note.className="muted";note.textContent="8.6 运行记录与健康概览：最多保存 100 条本机插件运行结果；健康百分比只按最近最多 20 条记录中的成功比例计算，不代表安全评级或整体可用性。运行记录保存在独立键 jarvis_plugin_history_v1。\n8.5 完整性与隔离：安装/批准时记录 SHA-256 清单摘要，运行前重新计算并比对；运行失败或超时后自动停用并隔离，需人工确认后才能重新启用。SHA-256 校验的是当前内置清单，不是代码签名、远程来源证明或独立安全沙盒。";host.append(note);
+ renderPluginSecurityCenter89(host);
 }
 const JARVIS_MODULES_80={
  home:{label:"首页",run:()=>{updateOverview();renderSystemPulse()}},
