@@ -293,6 +293,7 @@ function writeStore(key,value){
   storageAdapter.set(key,JSON.stringify(value));
   if(previous!==null)recordSyncChanges(key,previous,value);
   else if(syncTrackedType(key))recordSyncChanges(key,Array.isArray(value)?[]:{},value);
+  renderSyncChangeStatus();
   return true
  }catch(e){storageAdapter.lastError="写入失败："+e.message;alert("本机存储失败，可能是浏览器空间不足或权限受限。原数据未主动清除。");return false}
 }
