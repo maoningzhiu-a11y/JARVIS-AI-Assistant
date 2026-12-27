@@ -63,7 +63,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.8</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.9</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -179,7 +179,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div id="auditList" aria-live="polite"></div>
 </section>
 <section id="tab-security" class="panel hidden">
- <h3>系统权限中心 · JARVIS 2.8</h3>
+ <h3>系统权限中心 · JARVIS 2.9</h3>
  <p class="muted">权限遵循最小授权原则。当前版本只提供本机数据管理与 AI 建议，不具备后台自主执行外部操作的能力。</p>
  <div class="grid">
   <div class="card"><b>低风险 · 读取与建议</b><p>读取当前页面内本机任务数据用于统计；生成 AI 对话和计划建议。AI 请求会发送用户输入到已配置的后端。</p><span class="pill">按用户主动操作触发</span></div>
@@ -237,9 +237,16 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div class="row"><button onclick="exportBackup()">导出完整备份</button><button class="secondary" onclick="document.getElementById('backupFile').click()">从备份恢复</button></div>
  <input id="backupFile" type="file" accept="application/json,.json" class="hidden" onchange="importBackupFile(event)">
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
+ <h3>本机版本快照 · 自动恢复保护</h3>
+ <p class="muted">每次任务、日报、计划或记忆发生变更前，系统会尝试保存该类别的上一版本。快照只在当前浏览器保存，最多保留 30 个；不包含权限授权设置，不会上传。</p>
+ <div class="row"><select id="snapshotSelect" aria-label="选择本机版本快照"><option value="">暂无可用快照</option></select><button class="secondary" onclick="renderLocalSnapshots()">刷新快照</button></div>
+ <p id="snapshotStatus" class="muted" aria-live="polite">正在读取本机快照…</p>
+ <button class="secondary" onclick="restoreLocalSnapshot()">校验并恢复所选版本</button>
+ <button class="danger" onclick="clearLocalSnapshots()">清空快照历史</button>
+
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 2.8 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 2.9 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -407,6 +414,7 @@ function renderSyncPreview(){
 function writeStore(key,value){
  try{
   const previousRaw=storageAdapter.get(key),previous=previousRaw===null?null:JSON.parse(previousRaw);
+  if(previousRaw!==null&&syncTrackedType(key)&&previousRaw!==JSON.stringify(value))createLocalSnapshot(key,previousRaw);
   storageAdapter.set(key,JSON.stringify(value));
   if(previous!==null)recordSyncChanges(key,previous,value);
   else if(syncTrackedType(key))recordSyncChanges(key,Array.isArray(value)?[]:{},value);
@@ -414,6 +422,51 @@ function writeStore(key,value){
   return true
  }catch(e){storageAdapter.lastError="写入失败："+e.message;alert("本机存储失败，可能是浏览器空间不足或权限受限。原数据未主动清除。");return false}
 }
+
+const SNAPSHOT_KEY="jarvis_local_snapshots_v1";
+const SNAPSHOT_LIMIT=30;
+const SNAPSHOT_MAX_BYTES=1500000;
+function createLocalSnapshot(key,raw){
+ const type=syncTrackedType(key);if(!type||typeof raw!=="string")return false;
+ try{
+  const item={id:uid(),key,type,createdAt:new Date().toISOString(),raw};
+  if(new TextEncoder().encode(raw).length>SNAPSHOT_MAX_BYTES){const el=document.getElementById("snapshotStatus");if(el)el.textContent="本次数据过大，未创建自动快照；建议先导出完整备份。";return false}
+  const rows=JSON.parse(localStorage.getItem(SNAPSHOT_KEY)||"[]");if(!Array.isArray(rows))throw new Error("快照索引格式异常");
+  rows.unshift(item);localStorage.setItem(SNAPSHOT_KEY,JSON.stringify(rows.slice(0,SNAPSHOT_LIMIT)));
+  return true;
+ }catch(e){const el=document.getElementById("snapshotStatus");if(el)el.textContent="快照保存失败："+e.message+"。原数据变更仍会按原流程处理，请先导出完整备份。";return false}
+}
+function readLocalSnapshots(){try{const rows=JSON.parse(localStorage.getItem(SNAPSHOT_KEY)||"[]");return Array.isArray(rows)?rows.filter(x=>x&&typeof x.id==="string"&&typeof x.key==="string"&&typeof x.raw==="string"):[]}catch(e){return []}}
+function renderLocalSnapshots(){
+ const select=document.getElementById("snapshotSelect"),status=document.getElementById("snapshotStatus");if(!select||!status)return;
+ const rows=readLocalSnapshots();select.replaceChildren();
+ if(!rows.length){const option=document.createElement("option");option.value="";option.textContent="暂无可用快照";select.append(option);status.textContent="本机没有可用快照。";return}
+ rows.forEach(x=>{const option=document.createElement("option");option.value=x.id;option.textContent=x.createdAt+" · "+({[STORE.tasks]:"任务",[STORE.reports]:"日报",[STORE.plans]:"计划",[STORE.memories]:"个人记忆"}[x.key]||"未知类别");select.append(option)});
+ status.textContent="共 "+rows.length+" 个本机快照 · 最多保留 "+SNAPSHOT_LIMIT+" 个 · 只保存单一类别的变更前版本。";
+}
+function validateSnapshotItem(item){
+ if(!item||!Object.values(STORE).includes(item.key)||typeof item.raw!=="string")return {ok:false,message:"快照记录字段无效。"};
+ let value;try{value=JSON.parse(item.raw)}catch(e){return {ok:false,message:"快照 JSON 无法解析。"}}
+ if(item.key===STORE.tasks||item.key===STORE.memories||item.key===STORE.plans){if(!Array.isArray(value))return {ok:false,message:"快照数据类型不正确。"}}
+ if(item.key===STORE.reports&&(!value||typeof value!=="object"||Array.isArray(value)))return {ok:false,message:"日报快照数据类型不正确。"};
+ return {ok:true,value};
+}
+function restoreLocalSnapshot(){
+ const id=document.getElementById("snapshotSelect")?.value;if(!id){alert("请先选择一个快照。");return}
+ const item=readLocalSnapshots().find(x=>x.id===id);if(!item){alert("找不到所选快照，请刷新列表。");return}
+ const check=validateSnapshotItem(item);if(!check.ok){alert("恢复已拒绝："+check.message);return}
+ const name=({[STORE.tasks]:"任务",[STORE.reports]:"日报",[STORE.plans]:"计划",[STORE.memories]:"个人记忆"})[item.key];
+ if(!confirm("即将用 "+item.createdAt+" 的快照恢复「"+name+"」。当前该类别数据会先自动快照，再被所选版本替换。其他类别和授权设置不变。是否继续？"))return;
+ if(!writeStore(item.key,check.value)){alert("恢复失败，当前数据未确认写入。");return}
+ audit("snapshot.restore","恢复本机"+name+"快照",item.id);
+ const status=document.getElementById("snapshotStatus");if(status)status.textContent="已恢复"+name+"快照："+item.createdAt+"。当前版本已在恢复前另存为快照。";
+ renderLocalSnapshots();if(item.key===STORE.tasks){renderTasks();updateOverview()}if(item.key===STORE.plans)renderPlans();if(item.key===STORE.memories)renderMemories();if(item.key===STORE.reports)generateReport();
+}
+function clearLocalSnapshots(){
+ if(!confirm("确定清空本机全部版本快照？这不会删除任务、日报、计划或记忆，但快照无法恢复。"))return;
+ try{localStorage.removeItem(SNAPSHOT_KEY);audit("snapshot.clear","清空本机版本快照");renderLocalSnapshots()}catch(e){alert("清空失败："+e.message)}
+}
+
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function audit(action,description,entityId){const rows=readStore(STORE.audit,[]);rows.unshift({id:uid(),at:new Date().toISOString(),action,description:String(description||"").slice(0,160),entityId:entityId||null});writeStore(STORE.audit,rows.slice(0,300))}
 function exportAudit(){const payload={format:"JARVIS_AUDIT_LOG",schemaVersion:1,exportedAt:new Date().toISOString(),entries:readStore(STORE.audit,[])};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-audit-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);audit("audit.export","导出操作记录");}
@@ -771,7 +824,7 @@ function voice(){
  try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false)}
 }
 function stopVoice(){if(!jarvisRecognition)return;setVoiceStatus("正在停止……",false);try{jarvisRecognition.stop()}catch(e){jarvisRecognition=null;setVoiceStatus("已停止。",false)}}
-showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();updateHudClock();updateConversationState();setInterval(updateHudClock,1000);
+showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();updateHudClock();updateConversationState();renderLocalSnapshots();setInterval(updateHudClock,1000);
 </script>
 </body>
 </html>
