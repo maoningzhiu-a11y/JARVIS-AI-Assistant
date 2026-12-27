@@ -566,6 +566,19 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
    <button class="secondary" type="button" onclick="runFinalMigrationCheck96()">运行最终只读检查</button>
   </div>
   <div id="migrationFinalCheck96" class="card muted" aria-live="polite">尚未运行最终只读检查。</div>
+  <h4>迁移安全复核 · JARVIS 9.7</h4>
+  <p class="muted">下方核对仅代表人工自述，刷新后清空，不证明备份存在或恢复成功。</p>
+  <div class="card">
+   <label><input id="migrationEvidence97a" type="checkbox"> 备份副本保存在独立设备或介质。</label>
+   <label><input id="migrationEvidence97b" type="checkbox"> 至少两份副本分开存放。</label>
+   <label><input id="migrationEvidence97c" type="checkbox"> 密码与备份文件分开保管。</label>
+   <label><input id="migrationEvidence97d" type="checkbox"> 已在隔离设备完成解密与 SHA-256 核验。</label>
+   <label><input id="migrationEvidence97e" type="checkbox"> 已实际恢复并抽查关键记录。</label>
+   <label><input id="migrationEvidence97f" type="checkbox"> 已记录恢复步骤和回退方案。</label>
+  </div>
+  <div class="row wrap"><button class="secondary" type="button" onclick="runMigrationSafetyReview97()">生成安全复核报告</button><button class="secondary" type="button" onclick="confirmMigrationReview97()">确认已审阅</button><button class="secondary" type="button" onclick="exportMigrationSafetyReview97()">导出报告</button></div>
+  <div id="migrationSafetyReview97" class="card muted" aria-live="polite">尚未生成报告。</div>
+  <div id="migrationReviewConfirmation97" class="muted" aria-live="polite">审阅确认仅在当前页面内存中有效。</div>
   <div class="card muted"><strong>9.4安全边界：</strong>只保存迁移计划元数据到独立键 jarvis_migration_plan_v94；不保存备份内容、密码、恢复密钥或业务正文。正式迁移阶段永久锁定，本版本不执行真实迁移、加密切换或数据回滚。</div>
 
   <h4>离线恢复准备清单 · JARVIS 9.2</h4>
@@ -3481,6 +3494,60 @@ function runFinalMigrationCheck96(){
   const note=document.createElement("p");note.className="muted";note.textContent="本检查仅读取独立迁移计划和审批元数据及浏览器能力，不读取任务、日报、记忆或计划正文，不写入本机存储，不发网络请求。";output.append(note);
  }catch(error){const p=document.createElement("p");p.textContent="最终检查失败："+String(error&&error.message||error);output.append(p)}
 }
+let migrationReview97Snapshot=null;
+let migrationReview97Confirmed=false;
+function runMigrationSafetyReview97(){
+ const out=document.getElementById("migrationSafetyReview97");if(!out)return;out.replaceChildren();migrationReview97Snapshot=null;migrationReview97Confirmed=false;
+ const rows=[];const add=(level,label,detail)=>rows.push({level,label,detail});
+ try{
+  const raw=localStorage.getItem(MIGRATION_PLAN_KEY_94),approvalRaw=localStorage.getItem(MIGRATION_APPROVAL_KEY_95);
+  let plan=null,valid=false,approval=null,approved=false;
+  try{plan=raw?JSON.parse(raw):null;valid=!!(plan&&plan.version===1&&Array.isArray(plan.stages)&&plan.stages.length===MIGRATION_STAGES_94.length)}catch(e){}
+  if(!valid)add("高风险","迁移计划","计划不存在或结构无效。");
+  else{
+   add("信息","迁移计划","结构可读取，阶段状态仍是用户自述。");
+   const stages=normalizeMigrationPlan94(plan).stages.filter(x=>x.id!=="execute");
+   const required=["backup","integrity","recovery","diff","rollback"];
+   const missing=required.filter(id=>!stages.some(x=>x.id===id&&x.status==="已完成"));
+   if(missing.length)add("高风险","准备阶段",missing.length+" 个准备阶段未完成。");
+   else add("信息","准备阶段","五阶段均标记为用户自述完成。");
+   const fingerprint=JSON.stringify(stages.map(x=>({id:x.id,status:x.status})));
+   try{approval=approvalRaw?JSON.parse(approvalRaw):null;approved=!!(approval&&approval.version===2&&approval.planFingerprint===fingerprint&&Date.parse(approval.expiresAt)>Date.now()&&Date.parse(approval.approvedAt)<=Date.now())}catch(e){}
+  }
+  if(!approved)add("高风险","审批有效性","审批缺失、过期或计划状态指纹不匹配。");else add("信息","审批有效性","审批记录有效，但不构成迁移许可。");
+  if(!(window.crypto&&window.crypto.subtle))add("高风险","Web Crypto","浏览器加密接口不可用。");else add("信息","Web Crypto","接口可用，不代表备份已加密。");
+  if(!window.isSecureContext)add("高风险","安全上下文","当前页面不是安全上下文。");else add("信息","安全上下文","安全上下文可用。");
+  const ids=["migrationEvidence97a","migrationEvidence97b","migrationEvidence97c","migrationEvidence97d","migrationEvidence97e","migrationEvidence97f"];
+  const count=ids.filter(id=>document.getElementById(id)&&document.getElementById(id).checked).length;
+  if(count<6)add("中风险","人工恢复核对", "已勾选 "+count+"/6 项；未勾选项目仍需人工处理。");
+  else add("信息","人工恢复核对","六项已勾选，未经过系统验证。");
+  add("低风险","审阅确认","确认仅保存在本页面会话，刷新后清除。");
+  add("信息","正式迁移","执行阶段仍锁定，无执行入口。");
+  const rank={"高风险":0,"中风险":1,"低风险":2,"信息":3};
+  const highest=rows.reduce((best,row)=>rank[row.level]<rank[best]?row.level:best,"信息");
+  migrationReview97Snapshot={version:1,generatedAt:new Date().toISOString(),highestRisk:highest,checks:rows,manualItemsChecked:count,manualItemsTotal:6,notice:"用户自述并非机器认证；本报告不能证明备份文件存在、独立副本已保存、密码保管正确或恢复成功。"};
+  rows.forEach(row=>{const p=document.createElement("p");p.textContent="["+row.level+"] "+row.label+"："+row.detail;out.append(p)});
+  const end=document.createElement("strong");end.textContent="最高风险："+highest+"。不授权迁移。";out.append(end);
+  const note=document.createElement("p");note.className="muted";note.textContent=migrationReview97Snapshot.notice;out.append(note);
+ }catch(error){const p=document.createElement("p");p.textContent="检查失败："+String(error&&error.message||error);out.append(p)}
+}
+function confirmMigrationReview97(){
+ const status=document.getElementById("migrationReviewConfirmation97");
+ if(!migrationReview97Snapshot){if(status)status.textContent="请先生成报告。";return}
+ if(!confirm("确认已审阅本次安全复核报告？这不是迁移许可。"))return;
+ migrationReview97Confirmed=true;if(status)status.textContent="已确认审阅（仅当前页面会话有效，不构成迁移授权）。";
+}
+function exportMigrationSafetyReview97(){
+ const status=document.getElementById("migrationReviewConfirmation97");
+ if(!migrationReview97Snapshot){if(status)status.textContent="请先生成报告。";return}
+ try{
+  const report={...migrationReview97Snapshot,reviewConfirmed:migrationReview97Confirmed,notice:"不含备注、密码、密钥或业务数据；人工自述不构成验证，正式迁移仍锁定。"};
+  const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="jarvis-migration-safety-review-97.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  if(status)status.textContent="已导出脱敏报告，不包含备注、密码、密钥或业务数据。";
+ }catch(error){if(status)status.textContent="导出失败："+String(error&&error.message||error)}
+}
+
 function exportRecoveryPlan92(){
  const status=document.getElementById("recoveryPlan92Status");
  const lines=[
