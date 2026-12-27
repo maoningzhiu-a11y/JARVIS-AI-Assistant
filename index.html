@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.2</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.3</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -226,7 +226,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 <section id="jarvisGlobalSearchPanel" class="panel hidden" aria-live="polite"><div class="row" style="justify-content:space-between"><h3>搜索结果</h3><button type="button" class="secondary" onclick="closeJarvisGlobalSearch()">收起</button></div><div id="jarvisGlobalSearchResults"></div></section>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.2</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.3</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -931,19 +931,31 @@ function renderDiagnosticsHistory(){
  }
  rows.slice(0,20).forEach(x=>{const p=document.createElement("p");p.className="muted";p.textContent=(x.at||"")+" · "+(x.passed||0)+"/"+(x.total||0)+" 项通过 · "+(x.failed||0)+" 项需关注";host.append(p)});
 }
+async function readBackendHealthResponse(response){
+ const raw=await response.text();
+ if(raw.length>16000)throw new Error("健康端点响应超过 16 KB 安全上限");
+ let data=null;
+ if(raw.trim()){try{data=JSON.parse(raw)}catch(e){throw new Error("健康端点返回的内容不是有效 JSON")}}
+ return {ok:response.ok,status:response.status,data};
+}
 async function probeAIBackend(){
  const button=document.getElementById("probeBackendBtn"),host=document.getElementById("backendProbeResult");
- if(button)button.disabled=true;if(host)host.textContent="正在测试 /health（最多等待 8 秒）……";
+ if(button)button.disabled=true;
+ if(host)host.textContent="正在测试 /health（最多等待 8 秒）……";
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000),started=performance.now();
  try{
+  if(!navigator.onLine)throw new Error("设备当前离线，未发起请求");
   const url=JARVIS_API.replace(/\/chat(?:\?.*)?$/,"/health");
   const response=await fetch(url,{method:"GET",cache:"no-store",signal:controller.signal});
-  const elapsed=Math.round(performance.now()-started);
-  if(host)host.textContent="后端探测完成："+(response.ok?"HTTP "+response.status+" · ":"HTTP "+response.status+"（接口返回非成功状态）· ")+elapsed+" ms。此结果仅证明 /health 的 HTTP 可达性，不代表聊天模型可用。";
-  audit("backend.probe","手动执行 AI 后端健康探测："+response.status);
+  const result=await readBackendHealthResponse(response),elapsed=Math.round(performance.now()-started);
+  let detail=result.ok?"健康路由已响应（HTTP "+result.status+"）":"健康路由返回 HTTP "+result.status+"（非成功状态）";
+  if(result.data&&typeof result.data.status==="string")detail+=" · 状态："+result.data.status.slice(0,80);
+  if(result.data&&typeof result.data.version==="string")detail+=" · 版本："+result.data.version.slice(0,40);
+  if(host)host.textContent=detail+" · "+elapsed+" ms · "+new Date().toLocaleString()+"。注意：这只验证 /health 路由，聊天 /chat 与模型能力仍未验证；本次没有发送聊天内容。";
+  audit("backend.probe","手动执行 AI 后端健康探测："+result.status);
  }catch(error){
   const elapsed=Math.round(performance.now()-started);
-  if(host)host.textContent=(error&&error.name==="AbortError"?"探测超时（8 秒）。":"探测失败："+(error&&error.message?error.message:"网络错误"))+" · "+elapsed+" ms。请确认 Worker 已部署 /health；此探测不会发送聊天内容。";
+  if(host)host.textContent=(error&&error.name==="AbortError"?"探测超时（8 秒）。":"探测失败："+(error&&error.message?error.message:"网络或跨域错误"))+" · "+elapsed+" ms · "+new Date().toLocaleString()+"。未发送聊天内容。";
   audit("backend.probe.failure","AI 后端健康探测失败");
  }finally{clearTimeout(timer);if(button)button.disabled=false}
 }
@@ -1649,17 +1661,18 @@ async function checkBackendHealth(){
  const btn=document.getElementById("backendHealthBtn"),out=document.getElementById("backendHealth");
  if(!out||!btn)return;
  if(!navigator.onLine){out.textContent="AI 后端检测：设备离线，未发起检测。";return}
- btn.disabled=true;out.textContent="AI 后端检测：正在检查服务端健康端点……";
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+ btn.disabled=true;out.textContent="AI 后端检测：正在检查 /health（最多 8 秒）……";
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000),started=performance.now();
  try{
-  const url=JARVIS_API.replace(/\/chat$/,"/health");
+  const url=JARVIS_API.replace(/\/chat(?:\?.*)?$/,"/health");
   const response=await fetch(url,{method:"GET",cache:"no-store",signal:controller.signal});
-  if(!response.ok){out.textContent="AI 后端检测：健康端点返回 HTTP "+response.status+"。这不等同于对话接口不可用；请以实际对话请求为准。";return}
-  let detail="服务端健康端点已响应（HTTP "+response.status+"）。";
-  try{const data=await response.json();if(data&&typeof data.status==="string")detail+=" 状态："+data.status;if(data&&typeof data.version==="string")detail+=" 版本："+data.version}catch(e){}
-  out.textContent="AI 后端检测："+detail;
+  const result=await readBackendHealthResponse(response),elapsed=Math.round(performance.now()-started);
+  let detail=result.ok?"健康路由已响应（HTTP "+result.status+"）":"健康路由返回 HTTP "+result.status+"（非成功状态）";
+  if(result.data&&typeof result.data.status==="string")detail+=" · 状态："+result.data.status.slice(0,80);
+  if(result.data&&typeof result.data.version==="string")detail+=" · 版本："+result.data.version.slice(0,40);
+  out.textContent="AI 后端检测："+detail+" · "+elapsed+" ms · "+new Date().toLocaleString()+"。仅证明 /health 路由状态；聊天 /chat 与模型能力尚未验证。";
  }catch(error){
-  out.textContent=error&&error.name==="AbortError"?"AI 后端检测：8 秒内未响应，检测已超时。":"AI 后端检测：无法访问健康端点（"+(error&&error.message?error.message:"网络或跨域错误")+"）。健康端点可能未部署；可再尝试实际对话。";
+  out.textContent=(error&&error.name==="AbortError"?"AI 后端检测：8 秒内未响应，检测已超时。":"AI 后端检测：无法完成检查（"+(error&&error.message?error.message:"网络或跨域错误")+"）。")+" · "+new Date().toLocaleString()+"。未发送聊天内容。";
  }finally{clearTimeout(timer);btn.disabled=false}
 }
 function stopGeneration(){if(!jarvisSending||!jarvisChatAbortController)return;jarvisChatAbortReason="user";jarvisChatAbortController.abort();const b=document.getElementById("stopGenerationBtn");if(b)b.disabled=true;document.getElementById("status").textContent="贾维斯：已请求停止本次 AI 生成。"}
