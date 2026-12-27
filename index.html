@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.4</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.5</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -226,7 +226,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 <section id="jarvisGlobalSearchPanel" class="panel hidden" aria-live="polite"><div class="row" style="justify-content:space-between"><h3>搜索结果</h3><button type="button" class="secondary" onclick="closeJarvisGlobalSearch()">收起</button></div><div id="jarvisGlobalSearchResults"></div></section>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.4</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 6.5</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -445,6 +445,10 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p class="muted">加密备份使用 AES-GCM 与 PBKDF2 派生密钥。密码只在本次操作中使用，不会保存在系统中。请妥善保管密码；遗失后无法解密。</p>
  <input id="backupFile" type="file" accept="application/json,.json" class="hidden" onchange="importBackupFile(event)">
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
+ <h3>本机数据安全审计 · 只读检查</h3>
+ <p class="muted">检查当前浏览器中 JARVIS 相关存储键、数据体积与 JSON 可解析性。只读取键名和数据长度，不显示正文、不修改或删除任何数据，也不会上传。</p>
+ <button class="secondary" type="button" onclick="runLocalDataSecurityAudit()">运行本机安全审计</button>
+ <div id="localDataSecurityAudit" class="card muted" aria-live="polite">尚未执行。建议在启用任何本机加密存储前，先导出并妥善保管一份加密备份。</div>
  <h3>本机版本快照 · 自动恢复保护</h3>
  <p class="muted">每次任务、日报、计划或记忆发生变更前，系统会尝试保存该类别的上一版本。快照只在当前浏览器保存，最多保留 30 个；不包含权限授权设置，不会上传。</p>
  <div class="row"><select id="snapshotSelect" aria-label="选择本机版本快照"><option value="">暂无可用快照</option></select><button class="secondary" onclick="renderLocalSnapshots()">刷新快照</button></div>
@@ -463,7 +467,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 6.4 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 6.5 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1371,6 +1375,38 @@ async function decryptEncryptedBackup(envelope){
  const password=prompt("请输入此加密备份的密码：");if(password===null)throw new Error("已取消解密");if(!password)throw new Error("密码不能为空");
  try{const key=await deriveBackupKey(password,salt);const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode("JARVIS_ENCRYPTED_BACKUP_V1")},key,ciphertext);return JSON.parse(new TextDecoder().decode(plain))}
  catch(error){if(error&&error.name==="OperationError")throw new Error("密码错误，或加密备份已损坏/被篡改");throw error}
+}
+function runLocalDataSecurityAudit(){
+ const host=document.getElementById("localDataSecurityAudit");if(!host)return;
+ const known=new Set(Object.values(STORE));
+ const rows=[];let totalBytes=0,jarvisBytes=0,invalidJson=0,jarvisKeys=0;
+ try{
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i);if(!key)continue;
+   const raw=localStorage.getItem(key)||"";
+   const bytes=window.TextEncoder?new TextEncoder().encode(raw).length:raw.length*2;
+   totalBytes+=bytes;
+   const isJarvis=key.toLowerCase().startsWith("jarvis_")||key.toLowerCase().includes("jarvis");
+   if(!isJarvis)continue;
+   jarvisKeys++;jarvisBytes+=bytes;
+   let parseState="非 JSON / 未检查";
+   try{JSON.parse(raw);parseState="JSON 可解析"}catch(e){parseState="非 JSON 或格式异常";invalidJson++}
+   const category=known.has(key)?"核心业务数据":/audit|log|history|version|snapshot|sync|device|workspace|session|diagnostic|error|permission|auth|conflict/i.test(key)?"辅助记录 / 状态":"其他 JARVIS 数据";
+   rows.push({key,bytes,category,parseState});
+  }
+  rows.sort((a,b)=>b.bytes-a.bytes);
+  const fmt=n=>n<1024?n+" B":(n/1024).toFixed(1)+" KB";
+  const escapeHtml=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const table=rows.slice(0,30).map(x=>"<div class='task'><div class='body'><b>"+escapeHtml(x.key)+"</b><p class='muted'>"+escapeHtml(x.category)+" · "+fmt(x.bytes)+" · "+escapeHtml(x.parseState)+"</p></div></div>").join("");
+  host.textContent="";
+  const summary=document.createElement("p");summary.textContent="审计完成（只读）：JARVIS 存储键 "+jarvisKeys+" 个，合计 "+fmt(jarvisBytes)+"；当前浏览器全部站点存储合计约 "+fmt(totalBytes)+"；JARVIS 项中 JSON 解析异常/非 JSON "+invalidJson+" 个。";
+  const note=document.createElement("p");note.className="muted";note.textContent="注意：JSON 可解析不代表内容安全或已加密；本审计不读取/展示数据正文，不验证数据语义，不检测浏览器扩展、恶意软件或操作系统访问权限。";
+  host.appendChild(summary);host.appendChild(note);
+  rows.slice(0,30).forEach(x=>{const item=document.createElement("div");item.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=x.key;const detail=document.createElement("p");detail.className="muted";detail.textContent=x.category+" · "+fmt(x.bytes)+" · "+x.parseState;body.append(title,detail);item.appendChild(body);host.appendChild(item)});
+  if(rows.length>30){const more=document.createElement("p");more.className="muted";more.textContent="另有 "+(rows.length-30)+" 个 JARVIS 键未展开；统计已包含全部键。";host.appendChild(more)}
+  const footer=document.createElement("p");footer.className="muted";footer.textContent="检查时间："+new Date().toLocaleString()+"。未修改任何存储数据。";host.appendChild(footer);
+  audit("security.local_audit","运行本机数据安全只读审计：检查 "+jarvisKeys+" 个 JARVIS 键");
+ }catch(error){host.textContent="审计失败："+error.message+"。未主动修改或清理数据。"}
 }
 async function exportBackup(){
  const status=document.getElementById("backupStatus");
