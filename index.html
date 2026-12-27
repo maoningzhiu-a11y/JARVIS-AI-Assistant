@@ -1384,8 +1384,9 @@ function buildChatContext(messages,maxMessages=12,maxChars=22000,maxPerMessage=6
  return {messages:selected,truncated,characters:selected.reduce((n,m)=>n+m.content.length,0)};
 }
 function selectRelevantMemories(query,memories,maxItems=5,maxChars=3500){
- const terms=String(query||"").toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu)||[];
- const unique=[...new Set(terms)].slice(0,80);if(!unique.length)return [];
+ const chunks=String(query||"").toLocaleLowerCase().match(/[\\p{Script=Han}]+|[\\p{L}\\p{N}]+/gu)||[];
+ const terms=chunks.flatMap(part=>/^[\\p{Script=Han}]+$/u.test(part)?(part.length===1?[part]:Array.from({length:part.length-1},(_,i)=>part.slice(i,i+2))):[part]);
+ const unique=[...new Set(terms.filter(term=>term.length>=2||/^[\\p{Script=Han}]$/u.test(term)))].slice(0,80);if(!unique.length)return [];
  const ranked=(Array.isArray(memories)?memories:[]).filter(m=>m&&typeof m.title==="string"&&typeof m.content==="string").map((m,index)=>{
   const title=m.title.toLocaleLowerCase(),content=m.content.toLocaleLowerCase();
   const score=unique.reduce((n,term)=>n+(title.includes(term)?4:0)+(content.includes(term)?1:0),0);
