@@ -398,6 +398,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div id="encryptionMigrationPreviewSummary" class="card muted" aria-live="polite">尚未运行。预演结果只保留在当前页面，刷新后清空。</div>
  <div id="encryptionMigrationPreviewDetails" class="card muted" aria-live="polite"></div>
  <div class="card muted"><strong>执行门槛：</strong>即使结构检查全部通过，也不会显示“可迁移”。目前没有经核验的离线加密备份与恢复演练证据；正式迁移必须另行完成备份、恢复验证、密钥恢复设计，并取得你的明确授权。</div>
+ <h3>上线验收与可靠性门槛 · JARVIS 9.0</h3>
+ <p class="muted">汇总本机数据、快照、插件和运行错误状态，并明确列出尚未完成的真实环境验收。此检查只读，不发送网络请求、不修改或上传数据；它不是“已可上线”的自动认证。</p>
+ <button class="secondary" type="button" onclick="runLaunchReadinessAudit90()">执行上线准备检查</button>
+ <div id="launchReadiness90Summary" class="card muted" aria-live="polite">尚未执行上线准备检查。</div>
+ <div id="launchReadiness90Details" class="card muted" aria-live="polite"></div>
  <h3>系统健康监控中心 · JARVIS 3.6</h3>
  <p class="muted">只读检查本机数据结构、快照内容与浏览器存储状态。检测不会自动修复、覆盖或删除任何数据。</p>
  <div class="row"><button class="secondary" onclick="runFullHealthCheck()">立即执行完整检查</button><span id="healthLastRun" class="muted">尚未执行</span></div>
@@ -3078,6 +3083,49 @@ function stopSpeech(){if("speechSynthesis" in window)window.speechSynthesis.canc
 
 function updateNetworkStatus(){const online=navigator.onLine;const s=document.getElementById("status"),a=document.getElementById("aiState");if(!online){if(s)s.textContent="贾维斯：设备当前显示为离线状态。";if(a)a.textContent="网络状态：离线；本机任务和记忆仍可使用"}else{if(s)s.textContent="贾维斯：网络已恢复；AI 服务仍需实际请求验证。";if(a)a.textContent="网络状态：浏览器报告在线；AI 服务状态待请求验证"}}
 window.addEventListener("offline",updateNetworkStatus);window.addEventListener("online",updateNetworkStatus);
+
+async function runLaunchReadinessAudit90(){
+ const summary=document.getElementById("launchReadiness90Summary"),details=document.getElementById("launchReadiness90Details");
+ if(!summary||!details)return;
+ summary.textContent="正在执行本机只读检查……";details.replaceChildren();
+ const rows=[],add=(status,label,detail)=>rows.push({status,label,detail});
+ try{
+  const data=inspectLocalData(),badData=data.filter(x=>!x.ok);
+  add(badData.length?"关注":"通过","核心本机数据结构",badData.length?badData.map(x=>x.name+"："+x.detail).join("；"):"任务、日报、记忆、计划及审计键的 JSON/顶层结构检查通过；未初始化数据键不视为损坏。");
+ }catch(error){add("关注","核心本机数据结构","检查失败："+String(error.message||error))}
+ try{
+  const snap=inspectSnapshotIntegrity();
+  add(snap.issues.length?"关注":"通过","本机快照索引",snap.issues.length?snap.issues.join("；"):"快照索引结构检查通过；当前 "+snap.count+" 条，约 "+Math.round(snap.bytes/1024*10)/10+" KB。");
+ }catch(error){add("关注","本机快照索引","检查失败："+String(error.message||error))}
+ try{
+  const states=readPluginStates82(),ids=Object.keys(JARVIS_PLUGIN_CATALOG_82);
+  const installed=ids.filter(id=>states[id]?.installed===true),enabled=ids.filter(id=>states[id]?.enabled===true);
+  const unapproved=enabled.filter(id=>states[id]?.approved!==true),quarantined=ids.filter(id=>states[id]?.quarantined===true);
+  const drift=getPluginCatalogDrift88().filter(x=>x.drift);
+  const issue=unapproved.length||quarantined.length||drift.length;
+  add(issue?"关注":"通过","插件配置与清单", "已安装 "+installed.length+" 个；已启用 "+enabled.length+" 个；启用但未批准 "+unapproved.length+" 个；隔离 "+quarantined.length+" 个；目录差异 "+drift.length+" 个。");
+ }catch(error){add("关注","插件配置与清单","检查失败："+String(error.message||error))}
+ try{
+  const errors=readRuntimeErrors();
+  add(errors.length?"关注":"通过","本机运行错误记录","当前保留 "+errors.length+" 条错误记录；记录数量不等同于当前故障数量。");
+ }catch(error){add("关注","本机运行错误记录","读取失败："+String(error.message||error))}
+ add("未完成","真实数据加密","当前真实业务数据仍使用浏览器本机存储；独立加密实验与加密备份不等于全量数据加密。");
+ add("未完成","多设备同步与后台常驻","尚未实现经验证的多设备云同步或 24 小时后台常驻服务。");
+ add("人工验收","AI 后端与模型","本检查不发送请求。请单独手动检测 /health，并另行验证 /chat、模型响应、超时与错误处理；/health 成功不代表聊天可用。");
+ add("人工验收","真实备份恢复演练","虚拟样本测试不等于真实备份恢复。上线前应使用备份副本在隔离环境完成恢复与数据核对。");
+ add("人工验收","Android 与浏览器兼容","需要在目标 Android 设备、实际浏览器及桌面浏览器完成界面、文件选择、下载、存储和关键流程测试。");
+ let quota="浏览器存储配额接口不可用";
+ try{if(navigator.storage&&navigator.storage.estimate){const q=await navigator.storage.estimate();if(Number.isFinite(q.usage)&&Number.isFinite(q.quota))quota="浏览器存储估算 "+(q.usage/1048576).toFixed(2)+" / "+(q.quota/1048576).toFixed(2)+" MB（"+(q.quota?Math.round(q.usage/q.quota*100):0)+"%）"}}catch(error){quota="配额读取失败："+String(error.message||error)}
+ add("信息","浏览器存储空间",quota+"；该估算不代表数据已备份。");
+ const attention=rows.filter(x=>x.status==="关注").length,unfinished=rows.filter(x=>x.status==="未完成"||x.status==="人工验收").length;
+ summary.textContent="检查完成："+rows.length+" 项 · 需关注 "+attention+" 项 · 尚待完成/人工验收 "+unfinished+" 项。当前不能据此判定已具备正式上线条件。";
+ rows.forEach(row=>{
+  const p=document.createElement("p");p.className="muted";
+  const tag=row.status==="通过"?"✓":row.status==="关注"?"⚠":"○";
+  p.textContent=tag+" ["+row.status+"] "+row.label+"： "+row.detail;details.append(p);
+ });
+}
+
 function runStartupStep(name,callback){
  try{callback();return true}catch(error){
   try{recordRuntimeError("startup:"+name,error&&error.message?error.message:String(error),"startup isolation")}
