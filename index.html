@@ -1182,7 +1182,7 @@ function pluginManifestFingerprint84(id){
 }
 function validatePluginManifest84(id){
  const p=JARVIS_PLUGIN_CATALOG_82[id];if(!p)return {ok:false,reason:"插件不存在"};
- if(typeof p.name!=="string"||typeof p.version!=="string"||!/^\\d+\\.\\d+\\.\\d+$/.test(p.version)||p.apiVersion!==1||!Array.isArray(p.permissions)||!Array.isArray(p.dependencies)||typeof p.run!=="function")return {ok:false,reason:"清单结构或版本字段无效"};
+ if(typeof p.name!=="string"||typeof p.version!=="string"||!/^\d+\.\d+\.\d+$/.test(p.version)||p.apiVersion!==1||!Array.isArray(p.permissions)||!Array.isArray(p.dependencies)||typeof p.run!=="function")return {ok:false,reason:"清单结构或版本字段无效"};
  const unknown=p.permissions.filter(permission=>!JARVIS_PLUGIN_PERMISSION_ALLOWLIST_84.has(permission));
  if(unknown.length)return {ok:false,reason:"权限超出白名单："+unknown.join("、")};
  if(new Set(p.permissions).size!==p.permissions.length||new Set(p.dependencies).size!==p.dependencies.length)return {ok:false,reason:"权限或依赖存在重复项"};
