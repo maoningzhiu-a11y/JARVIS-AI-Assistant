@@ -619,9 +619,8 @@ async function runFullHealthCheck(){
  const summary=document.getElementById("healthSummary"),details=document.getElementById("healthDetails"),recommend=document.getElementById("healthRecommendations"),last=document.getElementById("healthLastRun");
  if(summary)summary.textContent="正在进行只读检查……";
  const data=inspectLocalData(),snap=inspectSnapshotIntegrity(),storageBytes=storageAdapter.estimate(Object.values(STORE))+snap.bytes;
- let quotaText="浏览器配额接口不可用";
+ let quotaText="浏览器配额接口不可用",storageWarning="";
  try{if(navigator.storage&&navigator.storage.estimate){const q=await navigator.storage.estimate();if(Number.isFinite(q.quota)&&Number.isFinite(q.usage)){const pct=q.quota?Math.round(q.usage/q.quota*100):0;quotaText="浏览器存储使用约 "+(q.usage/1048576).toFixed(2)+" / "+(q.quota/1048576).toFixed(2)+" MB（"+pct+"%）";if(pct>=85)storageWarning="浏览器存储使用率较高";else storageWarning=""}}}catch(e){quotaText="配额读取失败："+e.message}
- const storageWarning=typeof storageWarning==="string"?storageWarning:"";
  const cryptoOk=!!(window.crypto&&crypto.subtle&&window.TextEncoder),voiceOk=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
  const problems=[...data.filter(x=>!x.ok).map(x=>x.name+"："+x.detail),...snap.issues];
  if(storageWarning)problems.push(storageWarning);
