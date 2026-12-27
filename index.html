@@ -3215,7 +3215,6 @@ async function runMigrationCompare93(){
   const estimate=document.createElement("p");estimate.className="muted";
   estimate.textContent="备份数据 JSON 约 "+(totalBytes/1024).toFixed(1)+" KB；按 128 KiB/批估算约 "+batches+" 批。此为容量模拟参数，不是实际迁移性能或浏览器配额保证。";details.append(estimate);
   summary.textContent="只读差异比较完成。未写入、覆盖、删除或迁移任何数据。数量差异需要人工解释，不能自动判定哪一侧正确。";
-  audit("migration.compare93","只读比较备份与当前数据；估算批次 "+batches);
  }catch(error){summary.textContent="比较失败："+String(error&&error.message||error)+"。未修改任何数据。"}
 }
 function runMigrationRollbackDrill93(){
@@ -3229,7 +3228,6 @@ function runMigrationRollbackDrill93(){
   if(simulatedFailure)original.forEach((value,key)=>working.set(key,value));
   if(JSON.stringify(Array.from(working.entries()))!==before)throw new Error("虚拟样本回滚后与原始状态不一致");
   summary.textContent="虚拟回滚演练通过：模拟变更失败后，内存 Map 已恢复原始虚拟数据。未读取或写入真实 localStorage，也未执行真实迁移。";
-  audit("migration.rollback.drill93","使用内存虚拟样本完成回滚模拟");
  }catch(error){summary.textContent="虚拟回滚演练失败："+String(error&&error.message||error)}
 }
 
