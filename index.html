@@ -123,6 +123,8 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <label style="display:flex;gap:8px;align-items:center"><input id="attachTaskContext" type="checkbox" style="width:auto;min-height:0;margin:0">发送本次任务摘要给 AI（默认关闭；不包含任务说明、日报或个人记忆）</label>
  <p class="muted">勾选后，仅本次请求附加未完成任务的名称、优先级、截止日期及近期计划目标；内容会发送到已配置的 AI 后端。</p>
  <p class="muted">AI 对话依赖已部署的后端服务；任务与记忆功能可在本机独立使用。</p>
+ <div class="row"><button class="secondary" onclick="exportConversation()">导出本次对话</button><button class="danger" onclick="clearConversation()">清空本次对话</button></div>
+ <p class="muted" id="conversationState" aria-live="polite">对话仅保存在当前页面会话中；刷新页面后不会自动恢复。</p>
 </section>
 <section id="tab-tasks" class="panel hidden">
  <h3>自主任务中心</h3>
@@ -462,12 +464,15 @@ function renderMemories(){
  if(!items.length){host.textContent="暂无记忆记录。";return}
  items.forEach(m=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=m.title;title.style.color="var(--cyan)";const content=document.createElement("p");content.className="muted";content.textContent=m.content;const date=document.createElement("small");date.className="muted";const cats={general:"常规",preference:"偏好",project:"项目",reference:"参考资料",reminder:"提醒"};date.textContent=(cats[m.category]||"旧记录 · 未分类")+" · "+new Date(m.createdAt).toLocaleString();body.append(title,content,date);const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>{if(confirm("确定删除这条记忆？")){writeStore(STORE.memories,readStore(STORE.memories,[]).filter(x=>x.id!==m.id));renderMemories()}};el.append(body,del);host.append(el)})
 }
+function updateConversationState(){const el=document.getElementById("conversationState");if(el)el.textContent="当前会话："+jarvisMessages.length+" 条消息 · 请求最多携带最近 12 条对话；任务摘要仅在单次勾选时发送。"}
+function exportConversation(){if(!jarvisMessages.length){alert("当前没有可导出的对话内容。");return}if(!confirm("导出文件将包含本次会话中的用户消息和 AI 回复。请确认你愿意将这些内容保存到设备。"))return;const payload={format:"JARVIS_CONVERSATION",schemaVersion:1,exportedAt:new Date().toISOString(),messages:jarvisMessages};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-conversation-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);audit("chat.export","用户主动导出本次对话");}
+function clearConversation(){if(jarvisSending){alert("当前请求尚未结束，请稍后再清空。");return}if(!confirm("确定清空当前页面中的全部对话？此操作不会删除任务、计划、日报或个人记忆。"))return;jarvisMessages=[];const chat=document.getElementById("chat");chat.replaceChildren();const welcome=document.createElement("div");welcome.className="msg assistant";welcome.textContent="贾维斯：当前会话已清空，可以开始新的对话。";chat.append(welcome);updateConversationState();audit("chat.clear","清空当前会话");}
 function addMessage(text,kind){const chat=document.getElementById("chat");const div=document.createElement("div");div.className="msg "+kind;div.textContent=text;chat.appendChild(div);chat.scrollTop=chat.scrollHeight;return div}
 async function send(){
  const input=document.getElementById("question"),value=input.value.trim();if(!value||jarvisSending)return;
  jarvisSending=true;input.disabled=true;document.getElementById("sendBtn").disabled=true;
  addMessage("你："+value,"user");input.value="";
- jarvisMessages.push({role:"user",content:value});
+ jarvisMessages.push({role:"user",content:value});updateConversationState();
  const loading=addMessage("贾维斯：正在连接 AI 服务……","assistant");
  try{
   const outgoing=jarvisMessages.slice(-12);
@@ -475,10 +480,10 @@ async function send(){
   const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:outgoing})});
   const data=await response.json();
   if(!response.ok||!data.success||!data.reply)throw new Error(data.detail||data.error||"AI连接失败");
-  loading.textContent="贾维斯："+data.reply;jarvisMessages.push({role:"assistant",content:data.reply});
+  loading.textContent="贾维斯："+data.reply;jarvisMessages.push({role:"assistant",content:data.reply});if(jarvisMessages.length>12)jarvisMessages=jarvisMessages.slice(-12);updateConversationState();
   document.getElementById("status").textContent="贾维斯：AI 服务已成功响应。";document.getElementById("aiState").textContent="AI 模型：最近一次请求已成功响应";audit("chat.success","AI 对话请求成功");
  }catch(error){
-  jarvisMessages.pop();loading.textContent="贾维斯：连接失败，未能获得 AI 回复。原因："+error.message;
+  jarvisMessages.pop();updateConversationState();loading.textContent="贾维斯：连接失败，未能获得 AI 回复。原因："+error.message;
   document.getElementById("aiState").textContent="AI 模型：最近一次请求失败";audit("chat.failure","AI 对话请求失败");
  }finally{jarvisSending=false;input.disabled=false;document.getElementById("sendBtn").disabled=false;input.focus()}
 }
@@ -497,7 +502,7 @@ function voice(){
  try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false)}
 }
 function stopVoice(){if(!jarvisRecognition)return;setVoiceStatus("正在停止……",false);try{jarvisRecognition.stop()}catch(e){jarvisRecognition=null;setVoiceStatus("已停止。",false)}}
-showTab("home");updateOverview();renderSystemPulse();renderTasks();updateHudClock();setInterval(updateHudClock,1000);
+showTab("home");updateOverview();renderSystemPulse();renderTasks();updateHudClock();updateConversationState();setInterval(updateHudClock,1000);
 </script>
 </body>
 </html>
