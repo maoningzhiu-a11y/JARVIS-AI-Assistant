@@ -137,10 +137,21 @@ body[data-assistant-state="processing"] .iron-live i,body[data-assistant-state="
 @media(prefers-reduced-motion:no-preference){body[data-assistant-state="processing"] .core-ring-a{animation:coreSpin 2.4s linear infinite}body[data-assistant-state="listening"] .core-ring-b{animation:coreSpin 3s linear infinite reverse}}
 @keyframes coreSpin{to{transform:rotate(385deg)}}
 
+
+/* JARVIS 3.9 · compact message actions */
+.message-wrap{display:flex;flex-direction:column;align-items:stretch;max-width:100%;margin:8px 0}
+.message-wrap .msg{margin:0;max-width:100%}
+.message-actions{display:flex;gap:6px;justify-content:flex-end;padding:4px 3px 0}
+.message-action{min-height:32px;padding:5px 10px;border-radius:6px;background:#242126;border:1px solid #594331;color:#d9c2a5;font-size:11px}
+.message-action:active{background:#4a3020}
+.message-action:focus-visible{outline:2px solid #e7b66b;outline-offset:2px}
+#chat{scroll-behavior:smooth;overscroll-behavior:contain}
+@media(max-width:520px){.message-action{min-height:36px;padding:6px 12px}.message-actions{gap:8px}}
+
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 3.8</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 3.9</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -160,7 +171,7 @@ body[data-assistant-state="processing"] .iron-live i,body[data-assistant-state="
 </nav>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 3.8</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 3.9</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -1196,7 +1207,7 @@ function saveWorkspaceState(){try{localStorage.setItem(JARVIS_WORKSPACE_KEY,JSON
 function activeWorkspace(){return jarvisWorkspaceState.workspaces.find(w=>w.id===jarvisWorkspaceState.activeWorkspaceId)||jarvisWorkspaceState.workspaces[0]}
 function activeSession(){const w=activeWorkspace();return w.sessions.find(c=>c.id===jarvisWorkspaceState.activeSessionId)||w.sessions[0]}
 function persistActiveSession(){if(!jarvisWorkspaceState)return;const w=activeWorkspace(),c=activeSession();if(!w||!c)return;c.messages=jarvisMessages.slice(-200);c.updatedAt=new Date().toISOString();if(c.title==="新会话"){const first=jarvisMessages.find(m=>m.role==="user");if(first)c.title=String(first.content).slice(0,36)}saveWorkspaceState();renderSessionList()}
-function renderChatMessages(){const host=document.getElementById("chat");if(!host)return;host.replaceChildren();if(!jarvisMessages.length){const welcome=document.createElement("div");welcome.className="msg assistant";welcome.textContent="贾维斯：系统已就绪。你可以输入问题或工作指令。";host.append(welcome);return}jarvisMessages.forEach(m=>{const node=document.createElement("div");node.className="msg "+(m.role==="user"?"user":"assistant");node.textContent=(m.role==="user"?"你：":"贾维斯：")+String(m.content||"");host.append(node)});host.scrollTop=host.scrollHeight}
+function renderChatMessages(){const host=document.getElementById("chat");if(!host)return;host.replaceChildren();if(!jarvisMessages.length){const welcome=document.createElement("div");welcome.className="msg assistant";welcome.textContent="贾维斯：系统已就绪。你可以输入问题或工作指令。";host.append(welcome);return}jarvisMessages.forEach(m=>addMessage((m.role==="user"?"你：":"贾维斯：")+String(m.content||""),m.role==="user"?"user":"assistant",false));host.scrollTop=host.scrollHeight}
 function renderWorkspaceControls(){const select=document.getElementById("workspaceSelect");if(!select)return;select.replaceChildren();jarvisWorkspaceState.workspaces.forEach(w=>{const o=document.createElement("option");o.value=w.id;o.textContent=w.name;select.append(o)});select.value=jarvisWorkspaceState.activeWorkspaceId;const status=document.getElementById("workspaceStatus"),w=activeWorkspace(),c=activeSession();if(status)status.textContent="当前空间："+w.name+" · 当前会话："+(c?c.title:"无")+" · 本机保存，不自动上传。";renderSessionList()}
 function renderSessionList(){const host=document.getElementById("sessionList");if(!host||!jarvisWorkspaceState)return;host.replaceChildren();const w=activeWorkspace(),query=(document.getElementById("sessionSearch")?.value||"").trim().toLowerCase();const rows=w.sessions.slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).filter(c=>!query||(c.title+" "+c.messages.map(m=>m.content||"").join(" ")).toLowerCase().includes(query));if(!rows.length){host.textContent="没有匹配的历史会话。";return}rows.forEach(c=>{const row=document.createElement("div");row.className="row";row.style.margin="6px 0";const open=document.createElement("button");open.className=c.id===jarvisWorkspaceState.activeSessionId?"":"secondary";open.textContent=(c.title||"未命名会话")+" · "+c.messages.length+" 条";open.style.flex="1";open.onclick=()=>switchSession(c.id);const remove=document.createElement("button");remove.className="danger";remove.textContent="删除";remove.onclick=()=>deleteChatSession(c.id);row.append(open,remove);host.append(row)})}
 function switchSession(id){if(jarvisSending){alert("当前 AI 请求尚未结束，请稍后切换。");return}const w=activeWorkspace(),c=w.sessions.find(x=>x.id===id);if(!c)return;jarvisWorkspaceState.activeSessionId=id;jarvisMessages=c.messages.slice(-200);saveWorkspaceState();renderChatMessages();renderWorkspaceControls();updateConversationState();audit("chat.session.switch","切换本机会话："+c.title)}
@@ -1209,7 +1220,17 @@ function initializeWorkspaces(){jarvisWorkspaceState=loadWorkspaceState();const 
 function updateConversationState(){const el=document.getElementById("conversationState");if(el)el.textContent="当前会话："+jarvisMessages.length+" 条消息 · 本地最多保留 200 条消息/会话；AI 请求最多携带最近 12 条对话；任务摘要仅在单次勾选时发送。"}
 function exportConversation(){if(!jarvisMessages.length){alert("当前没有可导出的对话内容。");return}if(!confirm("导出文件将包含本次会话中的用户消息和 AI 回复。请确认你愿意将这些内容保存到设备。"))return;const payload={format:"JARVIS_CONVERSATION",schemaVersion:1,exportedAt:new Date().toISOString(),messages:jarvisMessages};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-conversation-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);audit("chat.export","用户主动导出本次对话");}
 function clearConversation(){if(jarvisSending){alert("当前请求尚未结束，请稍后再清空。");return}if(!confirm("确定清空当前页面中的全部对话？此操作不会删除任务、计划、日报或个人记忆。"))return;jarvisMessages=[];persistActiveSession();const chat=document.getElementById("chat");chat.replaceChildren();const welcome=document.createElement("div");welcome.className="msg assistant";welcome.textContent="贾维斯：当前会话已清空，可以开始新的对话。";chat.append(welcome);updateConversationState();audit("chat.clear","清空当前会话");}
-function addMessage(text,kind){const chat=document.getElementById("chat");const div=document.createElement("div");div.className="msg "+kind;div.textContent=text;chat.appendChild(div);chat.scrollTop=chat.scrollHeight;return div}
+function addMessage(text,kind,animate=true){
+ const chat=document.getElementById("chat"),wrap=document.createElement("div"),div=document.createElement("div");
+ wrap.className="message-wrap";div.className="msg "+kind;div.textContent=text;wrap.appendChild(div);
+ const actions=document.createElement("div");actions.className="message-actions";
+ const copy=document.createElement("button");copy.type="button";copy.className="message-action";copy.textContent="复制";copy.setAttribute("aria-label","复制这条消息");copy.onclick=()=>copyChatText(div.textContent);
+ actions.appendChild(copy);
+ if(kind==="assistant"){const speak=document.createElement("button");speak.type="button";speak.className="message-action";speak.textContent="朗读";speak.setAttribute("aria-label","朗读这条 AI 回复");speak.onclick=()=>speakText(div.textContent.replace(/^贾维斯：/,""));actions.appendChild(speak)}
+ if(kind==="user"){const reuse=document.createElement("button");reuse.type="button";reuse.className="message-action";reuse.textContent="重新编辑";reuse.setAttribute("aria-label","将这条消息放回输入框");reuse.onclick=()=>{const input=document.getElementById("question");input.value=div.textContent.replace(/^你：/,"");input.focus()};actions.appendChild(reuse)}
+ wrap.appendChild(actions);chat.appendChild(wrap);if(animate)chat.scrollTop=chat.scrollHeight;return div;
+}
+async function copyChatText(value){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value)}else{const area=document.createElement("textarea");area.value=value;area.style.position="fixed";area.style.opacity="0";document.body.appendChild(area);area.select();const ok=document.execCommand("copy");area.remove();if(!ok)throw new Error("复制命令不可用")}setVoiceStatus("消息已复制。",false)}catch(e){setVoiceStatus("复制失败，请长按消息手动复制。",false)}}
 async function send(){
  const input=document.getElementById("question"),value=input.value.trim();if(!value||jarvisSending)return;
  jarvisSending=true;setAssistantState("processing","AI 正在处理");input.disabled=true;document.getElementById("sendBtn").disabled=true;
