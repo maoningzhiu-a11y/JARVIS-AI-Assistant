@@ -63,7 +63,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 3.1</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 3.4</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -79,10 +79,11 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <button class="secondary" data-tab="memory" onclick="showTab('memory')">个人记忆</button>
  <button class="secondary" data-tab="audit" onclick="showTab('audit')">操作记录</button>
  <button class="secondary" data-tab="security" onclick="showTab('security')">权限中心</button>
+ <button class="secondary" data-tab="settings" onclick="showTab('settings')">设置中心</button>
 </nav>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">Personal intelligence system · 2.0</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-orb"><span>◈</span></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">Personal intelligence system · 3.4</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-orb"><span>◈</span></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -181,15 +182,35 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <div class="row"><button class="secondary" onclick="renderRuntimeErrors()">刷新错误</button><button class="secondary" onclick="exportRuntimeErrors()">导出错误报告</button><button class="danger" onclick="clearRuntimeErrors()">清空错误记录</button></div>
  <div id="runtimeErrorList" aria-live="polite"></div>
 </section>
+<section id="tab-settings" class="panel hidden">
+ <h3>JARVIS 个性化控制中心 · 3.4</h3>
+ <p class="muted">设置只保存在当前浏览器，不会修改任务、计划、记忆或历史数据。</p>
+ <div class="card"><h4>助理人格</h4>
+ <label for="assistantPersona">助理角色</label><select id="assistantPersona"><option value="professional">专业高效 · 清晰、准确、重视执行</option><option value="friendly">亲切伙伴 · 自然、耐心、鼓励式</option><option value="concise">极简指挥 · 先结论、少废话</option><option value="analytical">深度分析 · 结构化分析、列出风险</option></select>
+ <label for="assistantTone">回答风格</label><select id="assistantTone"><option value="balanced">平衡</option><option value="formal">正式</option><option value="warm">温和</option><option value="direct">直接</option></select>
+ <label for="assistantLanguage">默认回复语言</label><select id="assistantLanguage"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="auto">跟随用户语言</option></select>
+ <button onclick="saveJarvisPreferences()">保存助理偏好</button></div>
+ <div class="card"><h4>界面显示</h4>
+ <label for="hudAccent">HUD 强调色</label><select id="hudAccent"><option value="cyan">科技青</option><option value="blue">深空蓝</option><option value="violet">星际紫</option><option value="green">能量绿</option></select>
+ <label for="hudDensity">界面密度</label><select id="hudDensity"><option value="comfortable">舒适</option><option value="compact">紧凑</option></select>
+ <button class="secondary" onclick="saveJarvisPreferences()">应用界面设置</button></div>
+ <div class="card"><h4>快捷指令中心</h4><p class="muted">点击只会填入智能对话框；是否发送仍由你决定。</p>
+ <div class="row"><button class="secondary" onclick="useQuickCommand('请总结我当前未完成的任务，并按优先级给出今天的行动建议。')">今日任务简报</button><button class="secondary" onclick="useQuickCommand('请把一个目标拆解成步骤并指出风险；先给建议，不要自动创建或执行任务。')">目标拆解</button></div>
+ <div class="row"><button class="secondary" onclick="useQuickCommand('请根据我提供的内容整理工作日报草稿，不要虚构事实。')">日报草稿</button><button class="secondary" onclick="useQuickCommand('请检查我当前计划中可能存在的风险、依赖和遗漏。')">计划风险检查</button></div></div>
+ <div class="card"><h4>任务到期提醒</h4><p class="muted">只在此页面打开且浏览器允许通知时检查。浏览器关闭、系统休眠或权限被拒绝时，不能保证提醒送达。</p>
+ <label><input id="taskReminderEnabled" type="checkbox" style="width:auto;min-height:0;margin-right:8px">启用任务到期提醒</label>
+ <div class="row"><button class="secondary" onclick="enableTaskReminders()">启用并申请通知权限</button><button class="secondary" onclick="testTaskReminder()">发送测试提醒</button></div>
+ <p id="reminderStatus" class="muted" aria-live="polite">读取提醒状态中…</p><div id="reminderPreview" class="muted" aria-live="polite"></div></div>
+</section>
 <section id="tab-security" class="panel hidden">
- <h3>系统权限中心 · JARVIS 3.3</h3>
+ <h3>系统权限中心 · JARVIS 3.4</h3>
  <p class="muted">权限遵循最小授权原则。当前版本只提供本机数据管理与 AI 建议，不具备后台自主执行外部操作的能力。</p>
  <div class="grid">
   <div class="card"><b>低风险 · 读取与建议</b><p>读取当前页面内本机任务数据用于统计；生成 AI 对话和计划建议。AI 请求会发送用户输入到已配置的后端。</p><span class="pill">按用户主动操作触发</span></div>
   <div class="card"><b>中风险 · 本机写入</b><p>创建、编辑任务，保存日报与记忆，保存计划草案。只在用户点击对应按钮后写入当前浏览器。</p><span class="pill">用户主动操作</span></div>
   <div class="card"><b>高风险 · 导出、覆盖与删除</b><p>删除记录、清空日志、导出个人数据、恢复备份覆盖本机数据。操作前显示确认提示。</p><span class="pill">二次确认</span></div>
  </div>
- <h3>系统健康监控中心 · JARVIS 3.3</h3>
+ <h3>系统健康监控中心 · JARVIS 3.4</h3>
  <p class="muted">只读检查本机数据结构、快照内容与浏览器存储状态。检测不会自动修复、覆盖或删除任何数据。</p>
  <div class="row"><button class="secondary" onclick="runFullHealthCheck()">立即执行完整检查</button><span id="healthLastRun" class="muted">尚未执行</span></div>
  <div id="healthSummary" class="card" aria-live="polite">等待手动检查。</div>
@@ -706,12 +727,72 @@ async function runFullHealthCheck(){
 }
 
 function renderSystemPulse(){const tasks=readStore(STORE.tasks,[]),plans=readStore(STORE.plans,[]),open=tasks.filter(t=>!t.done);document.getElementById("pulseOpen").textContent=open.length;document.getElementById("pulseOverdue").textContent=open.filter(t=>t.due&&t.due<today()).length;document.getElementById("pulsePlans").textContent=plans.filter(p=>p.status==="pending").length;let bytes=0;try{bytes=storageAdapter.estimate([STORE.tasks,STORE.reports,STORE.memories,STORE.plans,STORE.audit])}catch(e){storageAdapter.lastError="存储检查失败："+e.message}const health=checkStorageHealth();if(health.length)storageAdapter.lastError=health.join("；");else storageAdapter.lastError=null;document.getElementById("pulseStorage").textContent="本地数据估算："+Math.round(bytes/1024*10)/10+" KB · 健康检查："+(health.length?health.join("；"):"数据结构与读写测试正常")+" · 不代表云端同步";const state=storageAdapter.lastError?"需检查":"正常",storage=document.getElementById("hudStorageState"),status=document.getElementById("hudStatus");if(storage)storage.textContent=state;if(status)status.textContent=storageAdapter.lastError?storageAdapter.lastError:"本机数据接口正常 · "+tasks.length+" 项任务 · "+plans.length+" 项计划；尚未连接云端服务。";renderTaskRadar()}
+
+const JARVIS_PREFS_KEY="jarvis_preferences_v1";
+const JARVIS_REMINDER_SENT_KEY="jarvis_reminder_sent_v1";
+function readJarvisPreferences(){
+ const defaults={persona:"professional",tone:"balanced",language:"zh-CN",accent:"cyan",density:"comfortable",reminders:false};
+ try{return {...defaults,...JSON.parse(localStorage.getItem(JARVIS_PREFS_KEY)||"{}")}}catch(e){return defaults}
+}
+function personaInstruction(p){
+ const roles={professional:"专业高效：表达清晰准确，优先给出可执行步骤。",friendly:"亲切伙伴：自然耐心，鼓励但不夸大。",concise:"极简指挥：先给结论，尽量简洁。",analytical:"深度分析：结构化分析，说明依据、假设和风险。"};
+ const tones={balanced:"平衡语气",formal:"正式语气",warm:"温和语气",direct:"直接语气"};
+ const langs={"zh-CN":"使用简体中文回复。",en:"Use English in replies.",auto:"跟随用户本次使用的语言回复。"};
+ return "遵循用户偏好，但不得违反安全、隐私与真实性要求："+(roles[p.persona]||roles.professional)+" "+(tones[p.tone]||tones.balanced)+" "+(langs[p.language]||langs["zh-CN"])+" 不要声称完成未实际执行的操作。";
+}
+function applyHudPreferences(p){
+ const colors={cyan:"#55dfff",blue:"#65aaff",violet:"#b89aff",green:"#54e8a4"};
+ document.documentElement.style.setProperty("--cyan",colors[p.accent]||colors.cyan);
+ document.body.classList.toggle("jarvis-compact",p.density==="compact");
+}
+function renderJarvisSettings(){
+ const p=readJarvisPreferences();
+ [["assistantPersona",p.persona],["assistantTone",p.tone],["assistantLanguage",p.language],["hudAccent",p.accent],["hudDensity",p.density]].forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=value});
+ const enabled=document.getElementById("taskReminderEnabled");if(enabled)enabled.checked=!!p.reminders;
+ applyHudPreferences(p);renderReminderStatus();
+}
+function saveJarvisPreferences(){
+ const p={persona:document.getElementById("assistantPersona").value,tone:document.getElementById("assistantTone").value,language:document.getElementById("assistantLanguage").value,accent:document.getElementById("hudAccent").value,density:document.getElementById("hudDensity").value,reminders:!!document.getElementById("taskReminderEnabled").checked};
+ try{localStorage.setItem(JARVIS_PREFS_KEY,JSON.stringify(p));applyHudPreferences(p);audit("settings.save","保存个性化设置");renderReminderStatus();alert("JARVIS 偏好设置已保存在本机。")}catch(e){alert("设置保存失败："+e.message)}
+}
+function useQuickCommand(command){
+ showTab("chat");const input=document.getElementById("question");input.value=command;input.focus();
+}
+function renderReminderStatus(){
+ const host=document.getElementById("reminderStatus"),preview=document.getElementById("reminderPreview");if(!host)return;
+ const p=readJarvisPreferences(),permission=("Notification" in window)?Notification.permission:"unsupported";
+ host.textContent="提醒开关："+(p.reminders?"已启用":"关闭")+" · 浏览器通知权限："+permission;
+ if(preview){const rows=readStore(STORE.tasks,[]).filter(t=>!t.done&&t.due).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,8);preview.textContent=rows.length?"近期到期任务："+rows.map(t=>t.due+" "+t.title).join("；"):"目前没有设置截止日期的未完成任务。"}
+}
+async function enableTaskReminders(){
+ if(!("Notification" in window)){alert("当前浏览器不支持系统通知。你仍可在任务中心查看到期任务。");return}
+ try{const permission=await Notification.requestPermission();if(permission!=="granted"){alert("通知权限未获批准。不会启用系统通知。");return}
+ const p=readJarvisPreferences();p.reminders=true;localStorage.setItem(JARVIS_PREFS_KEY,JSON.stringify(p));
+ const box=document.getElementById("taskReminderEnabled");if(box)box.checked=true;
+ renderReminderStatus();checkTaskReminders();audit("reminder.enable","启用任务到期提醒");
+ }catch(e){alert("启用提醒失败："+e.message)}
+}
+function testTaskReminder(){
+ if(!("Notification" in window)||Notification.permission!=="granted"){alert("请先启用提醒并允许浏览器通知。");return}
+ new Notification("JARVIS 提醒测试",{body:"通知权限正常。实际任务提醒仅在本页面运行时检查。"});
+}
+function checkTaskReminders(){
+ const p=readJarvisPreferences();if(!p.reminders||!("Notification" in window)||Notification.permission!=="granted")return;
+ const now=today(),rows=readStore(STORE.tasks,[]).filter(t=>!t.done&&t.due&&t.due<=now);
+ let sent={};try{sent=JSON.parse(localStorage.getItem(JARVIS_REMINDER_SENT_KEY)||"{}")}catch(e){}
+ rows.forEach(t=>{const stamp=now+":"+t.id;if(sent[stamp])return;
+ try{new Notification(t.due<now?"JARVIS 任务逾期提醒":"JARVIS 任务到期提醒",{body:t.title+" · 截止日期："+t.due});sent[stamp]=true}catch(e){}
+ });
+ try{const keys=Object.keys(sent).sort().slice(-300),compact={};keys.forEach(k=>compact[k]=true);localStorage.setItem(JARVIS_REMINDER_SENT_KEY,JSON.stringify(compact))}catch(e){}
+ renderReminderStatus();
+}
+
 function updateHudClock(){const el=document.getElementById("hudClock");if(el)el.textContent=new Date().toLocaleTimeString("zh-CN",{hour12:false})}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function showTab(name){
- ["home","chat","tasks","planner","report","memory","audit","security"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
+ ["home","chat","tasks","planner","report","memory","audit","security","settings"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
  document.querySelectorAll("nav button").forEach(b=>b.style.background=b.dataset.tab===name?"#087ca9":"#10263c");
- if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();if(name==="audit")renderAudit();if(name==="security"){renderPermissionCenter();runFullHealthCheck();}
+ if(name==="tasks")renderTasks();if(name==="planner")renderPlans();if(name==="report")generateReport();if(name==="memory")renderMemories();if(name==="audit")renderAudit();if(name==="security"){renderPermissionCenter();runFullHealthCheck();}if(name==="settings")renderJarvisSettings();
 }
 function readDeviceProfile(){try{return JSON.parse(localStorage.getItem("jarvis_device_profile_v1")||"null")}catch(e){return null}}
 function renderDeviceProfile(){
@@ -1030,6 +1111,8 @@ async function send(){
  const loading=addMessage("贾维斯：正在连接 AI 服务……","assistant");
  try{
   const outgoing=jarvisMessages.slice(-12);
+  const prefs=readJarvisPreferences(),persona=personaInstruction(prefs);
+  if(persona)outgoing.unshift({role:"system",content:persona});
   if(document.getElementById("attachTaskContext").checked){const tasks=readStore(STORE.tasks,[]),open=tasks.filter(t=>!t.done).slice(0,20),plans=readStore(STORE.plans,[]).filter(p=>p.status==="pending"||p.status==="approved").slice(0,5);const summary={openTasks:open.map(t=>({title:t.title,priority:t.priority||"medium",due:t.due||null})),pendingTaskCount:tasks.filter(t=>!t.done).length,plans:plans.map(p=>({goal:p.goal,status:p.status}))};outgoing.unshift({role:"system",content:"用户明确允许附加以下任务摘要。仅将其作为工作上下文，不推断摘要之外的私人信息：\\n"+JSON.stringify(summary)});}
   const response=await fetch(JARVIS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:outgoing})});
   const data=await response.json();
@@ -1056,7 +1139,10 @@ function voice(){
  try{r.start()}catch(e){jarvisRecognition=null;setVoiceStatus("无法启动识别："+e.message,false)}
 }
 function stopVoice(){if(!jarvisRecognition)return;setVoiceStatus("正在停止……",false);try{jarvisRecognition.stop()}catch(e){jarvisRecognition=null;setVoiceStatus("已停止。",false)}}
-showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();window.addEventListener("error",event=>recordRuntimeError("javascript",event.message,event.filename+":"+event.lineno));
+showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();applyHudPreferences(readJarvisPreferences());
+setInterval(checkTaskReminders,60000);
+checkTaskReminders();
+window.addEventListener("error",event=>recordRuntimeError("javascript",event.message,event.filename+":"+event.lineno));
 window.addEventListener("unhandledrejection",event=>recordRuntimeError("promise",event.reason&&event.reason.message?event.reason.message:String(event.reason),"unhandledrejection"));
 updateHudClock();updateConversationState();renderLocalSnapshots();setInterval(updateHudClock,1000);
 </script>
