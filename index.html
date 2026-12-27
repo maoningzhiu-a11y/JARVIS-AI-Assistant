@@ -548,6 +548,17 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <div id="migrationPlan94Summary" class="card muted" aria-live="polite">计划尚未读取。所有阶段默认为“未开始”。</div>
   <div id="migrationPlan94Stages" class="card"></div>
   <div id="migrationPlan94Status" class="muted" aria-live="polite">尚未保存任何迁移计划。</div>
+  <h4>审批门槛与风险报告 · JARVIS 9.5</h4>
+  <p class="muted">审批前必须将前五个准备阶段标记为“已完成”，且不存在阻塞阶段。该状态是用户自述，不能代替独立验证。审批记录只保存时间和阶段状态摘要，不会启动迁移。</p>
+  <div class="row wrap">
+   <button class="secondary" type="button" onclick="refreshMigrationGate95()">检查审批门槛</button>
+   <button class="secondary" type="button" onclick="recordMigrationApproval95()">记录用户审批</button>
+   <button class="danger" type="button" onclick="revokeMigrationApproval95()">撤销审批记录</button>
+   <button class="secondary" type="button" onclick="exportMigrationRisk95()">导出风险报告</button>
+  </div>
+  <div id="migrationGate95Summary" class="card muted" aria-live="polite">尚未检查审批门槛。</div>
+  <div id="migrationGate95Details" class="card muted" aria-live="polite"></div>
+  <div id="migrationApproval95Status" class="muted" aria-live="polite">尚无审批记录。</div>
   <div class="card muted"><strong>9.4安全边界：</strong>只保存迁移计划元数据到独立键 jarvis_migration_plan_v94；不保存备份内容、密码、恢复密钥或业务正文。正式迁移阶段永久锁定，本版本不执行真实迁移、加密切换或数据回滚。</div>
 
   <h4>离线恢复准备清单 · JARVIS 9.2</h4>
@@ -3322,6 +3333,64 @@ function exportMigrationPlan94(){
  }catch(error){if(status)status.textContent="导出失败："+String(error&&error.message||error)}
 }
 
+
+const MIGRATION_APPROVAL_KEY_95="jarvis_migration_approval_v95";
+function migrationGateReport95(){
+ const plan=migrationPlanDraft94||normalizeMigrationPlan94(JSON.parse(localStorage.getItem(MIGRATION_PLAN_KEY_94)||"null"));
+ const required=MIGRATION_STAGES_94.filter(stage=>["backup","integrity","recovery","diff","rollback"].includes(stage.id));
+ const rows=required.map(stage=>({id:stage.id,title:stage.title,status:plan.stages.find(x=>x.id===stage.id)?.status||"未开始"}));
+ const blocked=rows.filter(row=>row.status==="阻塞");
+ const incomplete=rows.filter(row=>row.status!=="已完成");
+ return {rows,blocked,incomplete,ready:incomplete.length===0&&blocked.length===0};
+}
+function refreshMigrationGate95(){
+ const summary=document.getElementById("migrationGate95Summary"),details=document.getElementById("migrationGate95Details"),approval=document.getElementById("migrationApproval95Status");
+ if(!summary||!details||!approval)return;
+ try{
+  renderMigrationPlan94();
+  const gate=migrationGateReport95(),saved=localStorage.getItem(MIGRATION_APPROVAL_KEY_95);
+  details.replaceChildren();
+  gate.rows.forEach(row=>{const p=document.createElement("p");p.textContent=row.title+"："+row.status+(row.status==="已完成"?"（用户自述）":"");details.append(p)});
+  summary.textContent=gate.ready?"审批门槛满足：前五个准备阶段均为用户自述完成；仍需人工判断风险。":"审批被拦截：还有 "+gate.incomplete.length+" 个准备阶段未完成，其中阻塞 "+gate.blocked.length+" 个。";
+  if(saved){const record=JSON.parse(saved);approval.textContent="已有审批记录："+(record.approvedAt||"时间未知")+"。该记录仅代表用户决定，不是迁移许可或系统验证。"}
+  else approval.textContent="尚无审批记录。";
+ }catch(error){summary.textContent="门槛检查失败："+String(error&&error.message||error);details.replaceChildren();approval.textContent="审批状态无法确认。"}
+}
+function recordMigrationApproval95(){
+ const status=document.getElementById("migrationApproval95Status");
+ try{
+  renderMigrationPlan94();const gate=migrationGateReport95();
+  if(!gate.ready){refreshMigrationGate95();if(status)status.textContent="未记录审批：前五个准备阶段必须全部标记为用户自述完成，且不能有阻塞项。";return}
+  if(!confirm("确认记录你对迁移准备工作的审批？这只保存审批决定和阶段状态摘要，不执行迁移，也不证明准备工作真实完成。"))return;
+  const record={version:1,approvedAt:new Date().toISOString(),stageStatuses:gate.rows.map(row=>({id:row.id,status:row.status}))};
+  localStorage.setItem(MIGRATION_APPROVAL_KEY_95,JSON.stringify(record));
+  const check=JSON.parse(localStorage.getItem(MIGRATION_APPROVAL_KEY_95)||"null");
+  if(!check||check.version!==1||check.approvedAt!==record.approvedAt||!Array.isArray(check.stageStatuses)||check.stageStatuses.length!==5)throw new Error("审批记录回读校验失败");
+  if(status)status.textContent="用户审批记录已保存并回读验证。它不是正式迁移授权，正式迁移仍锁定。";
+  refreshMigrationGate95();
+ }catch(error){if(status)status.textContent="审批记录保存失败："+String(error&&error.message||error)}
+}
+function revokeMigrationApproval95(){
+ const status=document.getElementById("migrationApproval95Status");
+ if(!confirm("确定撤销本机审批记录？只删除独立审批键，不修改迁移计划或业务数据。"))return;
+ try{localStorage.removeItem(MIGRATION_APPROVAL_KEY_95);if(localStorage.getItem(MIGRATION_APPROVAL_KEY_95)!==null)throw new Error("删除后回读仍存在");if(status)status.textContent="审批记录已撤销并确认删除。";refreshMigrationGate95()}
+ catch(error){if(status)status.textContent="撤销失败："+String(error&&error.message||error)}
+}
+function exportMigrationRisk95(){
+ const status=document.getElementById("migrationApproval95Status");
+ try{
+  renderMigrationPlan94();const gate=migrationGateReport95(),record=JSON.parse(localStorage.getItem(MIGRATION_APPROVAL_KEY_95)||"null");
+  const report={version:1,generatedAt:new Date().toISOString(),readiness:gate.ready?"用户自述准备阶段完成":"准备阶段未完成",stages:gate.rows.map(row=>({stage:row.title,status:row.status==="已完成"?"用户自述完成":row.status})),risks:[
+   "阶段状态由用户自行填写，系统未独立验证实际备份、恢复或差异结果。",
+   "当前浏览器本机存储可能因清理、设备故障或浏览器配置变化而丢失。",
+   "真实数据尚未完成正式加密迁移；本报告不证明数据已加密。",
+   "多设备同步、事务级回滚和独立恢复验证仍需另行实施。",
+   "正式迁移在当前版本中永久锁定，不提供执行入口。"
+  ],approval:record?{recorded:true,approvedAt:record.approvedAt,note:"仅为用户审批记录，不构成迁移许可。"}:{recorded:false},notice:"报告不含阶段备注、备份正文、密码、恢复密钥或业务数据。"};
+  const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="jarvis-migration-risk-report-95.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  if(status)status.textContent="已导出脱敏风险报告；未执行迁移。";
+ }catch(error){if(status)status.textContent="风险报告导出失败："+String(error&&error.message||error)}
+}
 function exportRecoveryPlan92(){
  const status=document.getElementById("recoveryPlan92Status");
  const lines=[
