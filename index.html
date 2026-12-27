@@ -172,7 +172,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 5.5</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 5.6</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -192,7 +192,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </nav>
 <section id="tab-home">
  <div class="panel hud-shell">
-  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 5.5</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
+  <div class="row" style="justify-content:space-between;align-items:center;position:relative;z-index:1"><div><div class="hud-kicker">PERSONAL INTELLIGENCE SYSTEM · 5.6</div><h2 style="letter-spacing:2px;margin:8px 0">J.A.R.V.I.S</h2><p class="muted" style="margin:0">个人智能中枢 · 本地运行模式</p></div><div class="hud-core-wrap" aria-label="JARVIS 核心状态"><div class="hud-orb"><span class="core-ring core-ring-a"></span><span class="core-ring core-ring-b"></span><span class="core-reactor">J</span></div><div class="core-caption" id="coreState">核心待命</div></div></div>
   <div class="grid" style="position:relative;z-index:1;margin-bottom:4px"><div class="hud-readout"><b id="hudClock">--:--:--</b><small>本机时间</small></div><div class="hud-readout"><b id="hudRuntime">LOCAL</b><small>运行模式 · 非云端状态</small></div><div class="hud-readout"><b id="hudStorageState">检查中</b><small>本机存储状态</small></div></div>
   <p id="hudStatus" class="muted" style="position:relative;z-index:1;margin-bottom:0">系统已启动，等待状态检查。</p>
  </div>
@@ -290,7 +290,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <label for="memoryCategoryFilter">按分类筛选</label><select id="memoryCategoryFilter" onchange="renderMemories()"><option value="all">全部分类</option><option value="general">常规</option><option value="preference">偏好</option><option value="project">项目</option><option value="reference">参考资料</option><option value="reminder">提醒</option><option value="legacy">旧记录（未分类）</option></select>
  <label for="memoryImportanceFilter">按重要程度筛选</label><select id="memoryImportanceFilter" onchange="renderMemories()"><option value="all">全部等级</option><option value="5">5 · 核心</option><option value="4">4 · 重要</option><option value="3">3 · 普通</option><option value="2">2 · 较低</option><option value="1">1 · 低</option></select>
  <label for="memoryExpiryFilter">到期状态</label><select id="memoryExpiryFilter" onchange="renderMemories()"><option value="all">全部状态</option><option value="active">未到期</option><option value="soon">7 天内到期</option><option value="expired">已到期</option><option value="none">未设置到期日</option></select>
- <div id="memoryList"></div>
+ <div class="card" id="memoryInsights" aria-live="polite"></div><div id="memoryList"></div>
 </section>
 <section id="tab-audit" class="panel hidden">
  <h3>安全操作记录</h3>
@@ -1318,7 +1318,7 @@ function addMemory(){
  if(!title||!content){alert("请填写标题和内容。");return}
  const a=readStore(STORE.memories,[]),duplicates=findMemoryDuplicates(title,content,a);
  if(duplicates.length&&!confirm("发现 "+duplicates.length+" 条可能重复的记忆（标题相同/相近或内容相同）。仍然保存为新记录吗？\n\n不会自动覆盖或合并旧记录。"))return;
- a.unshift({id:uid(),title,content,category,importance,expiresAt,createdAt:new Date().toISOString()});
+ a.unshift({id:uid(),title,content,category,importance,expiresAt,relatedTaskIds:[],relatedPlanIds:[],createdAt:new Date().toISOString()});
  if(writeStore(STORE.memories,a)){audit("memory.create",duplicates.length?"新增记忆（存在重复提示）："+title:"新增记忆："+title);document.getElementById("memoryTitle").value="";document.getElementById("memoryContent").value="";document.getElementById("memoryImportance").value="3";document.getElementById("memoryExpiresAt").value="";renderMemories()}
 }
 const JARVIS_MEMORY_VERSIONS_KEY="jarvis_memory_versions_v1";
@@ -1330,7 +1330,7 @@ function saveMemoryVersion(memory){
  const all=readMemoryVersions();if(all===null)return false;
  try{
   const list=Array.isArray(all[memory.id])?all[memory.id]:[];
-  list.push({memoryId:memory.id,title:String(memory.title||""),content:String(memory.content||""),category:memory.category||"general",importance:Math.max(1,Math.min(5,Number(memory.importance)||3)),expiresAt:memory.expiresAt||null,createdAt:memory.createdAt||"",updatedAt:memory.updatedAt||"",snapshotAt:new Date().toISOString()});
+  list.push({memoryId:memory.id,title:String(memory.title||""),content:String(memory.content||""),category:memory.category||"general",importance:Math.max(1,Math.min(5,Number(memory.importance)||3)),expiresAt:memory.expiresAt||null,relatedTaskIds:Array.isArray(memory.relatedTaskIds)?memory.relatedTaskIds:[],relatedPlanIds:Array.isArray(memory.relatedPlanIds)?memory.relatedPlanIds:[],createdAt:memory.createdAt||"",updatedAt:memory.updatedAt||"",snapshotAt:new Date().toISOString()});
   all[memory.id]=list.slice(-10);
   const serialized=JSON.stringify(all);localStorage.setItem(JARVIS_MEMORY_VERSIONS_KEY,serialized);
   return localStorage.getItem(JARVIS_MEMORY_VERSIONS_KEY)===serialized;
@@ -1346,7 +1346,7 @@ function showMemoryHistory(id){
  if(!confirm("是否恢复这个历史版本？恢复前会先保存当前版本，原历史不会被删除。"))return;
  const memories=readStore(STORE.memories,[]),index=memories.findIndex(m=>m&&m.id===id);if(index<0){alert("当前记忆已不存在，无法恢复。");return}
  const current=memories[index];if(!saveMemoryVersion(current)){alert("当前版本保护失败（可能是本机存储空间不足），已中止恢复，原记忆未修改。");return}
- const restored={...current,title:selected.title,content:selected.content,category:selected.category||current.category||"general",importance:Math.max(1,Math.min(5,Number(selected.importance)||3)),expiresAt:selected.expiresAt||null,createdAt:selected.createdAt||current.createdAt,updatedAt:new Date().toISOString()};
+ const restored={...current,title:selected.title,content:selected.content,category:selected.category||current.category||"general",importance:Math.max(1,Math.min(5,Number(selected.importance)||3)),expiresAt:selected.expiresAt||null,relatedTaskIds:Array.isArray(selected.relatedTaskIds)?selected.relatedTaskIds:(current.relatedTaskIds||[]),relatedPlanIds:Array.isArray(selected.relatedPlanIds)?selected.relatedPlanIds:(current.relatedPlanIds||[]),createdAt:selected.createdAt||current.createdAt,updatedAt:new Date().toISOString()};
  memories[index]=restored;
  if(writeStore(STORE.memories,memories)){audit("memory.restore","恢复记忆历史版本："+restored.title,id);renderMemories();alert("历史版本已恢复。")}
 }
@@ -1364,12 +1364,34 @@ function editMemory(id){
  memories[index]=updated;
  if(writeStore(STORE.memories,memories)){audit("memory.update","编辑记忆："+nextTitle,id);renderMemories()}
 }
+function memoryConflictPairs(){return [["不是","是"],["未完成","已完成"],["未启用","已启用"],["禁用","启用"],["关闭","开启"],["不支持","支持"],["没有","有"]]}
+function detectMemoryConflicts(memories){const rows=[];(Array.isArray(memories)?memories:[]).forEach((a,i)=>{for(let j=i+1;j<memories.length;j++){const b=memories[j];if(!a||!b||normalizeMemoryText(a.title)!==normalizeMemoryText(b.title))continue;const x=normalizeMemoryText(a.content),y=normalizeMemoryText(b.content);if(memoryConflictPairs().some(([n,p])=>(x.includes(normalizeMemoryText(n))&&y.includes(normalizeMemoryText(p)))||(y.includes(normalizeMemoryText(n))&&x.includes(normalizeMemoryText(p)))))rows.push({a,b})}});return rows}
+function manageMemoryLinks(id){
+ const memories=readStore(STORE.memories,[]),memory=memories.find(m=>m&&m.id===id);if(!memory)return;
+ const tasks=readStore(STORE.tasks,[]),plans=readStore(STORE.plans,[]);
+ const taskMenu=tasks.length?tasks.map((t,i)=>(i+1)+". "+t.title+(t.done?"（已完成）":"")).join("\n"):"暂无任务";
+ const planMenu=plans.length?plans.map((p,i)=>(i+1)+". "+p.goal).join("\n"):"暂无计划";
+ const taskChoice=prompt("关联任务：输入序号，多个用英文逗号分隔；留空清除关联。\n"+taskMenu+"\n\n当前关联："+(memory.relatedTaskIds||[]).map(id=>tasks.find(t=>t.id===id)?.title||"已删除任务").join("、"),"");if(taskChoice===null)return;
+ const planChoice=prompt("关联计划：输入序号，多个用英文逗号分隔；留空清除关联。\n"+planMenu+"\n\n当前关联："+(memory.relatedPlanIds||[]).map(id=>plans.find(p=>p.id===id)?.goal||"已删除计划").join("、"),"");if(planChoice===null)return;
+ const parse=(v,items)=>!v.trim()?[]:[...new Set(v.split(",").map(x=>Number(x.trim())).filter(n=>Number.isInteger(n)&&n>=1&&n<=items.length).map(n=>items[n-1].id))];
+ if(!saveMemoryVersion(memory)){alert("历史版本保护失败，关联未修改。");return}
+ const i=memories.findIndex(m=>m.id===id);memories[i]={...memory,relatedTaskIds:parse(taskChoice,tasks),relatedPlanIds:parse(planChoice,plans),updatedAt:new Date().toISOString()};
+ if(writeStore(STORE.memories,memories)){audit("memory.links","更新记忆关联："+memory.title,id);renderMemories()}
+}
+function renderMemoryInsights(memories){
+ const host=document.getElementById("memoryInsights");if(!host)return;host.replaceChildren();
+ const conflicts=detectMemoryConflicts(memories),tasks=new Set(),plans=new Set();memories.forEach(m=>{(m.relatedTaskIds||[]).forEach(x=>tasks.add(x));(m.relatedPlanIds||[]).forEach(x=>plans.add(x))});
+ const h=document.createElement("b");h.textContent="记忆关系与一致性";h.style.color="var(--cyan)";
+ const p=document.createElement("p");p.className="muted";p.textContent="记忆 "+memories.length+" 条 · 关联任务 "+tasks.size+" 项 · 关联计划 "+plans.size+" 项 · 疑似冲突 "+conflicts.length+" 组";host.append(h,p);
+ if(conflicts.length){const w=document.createElement("p");w.className="muted";w.style.color="var(--amber)";w.textContent="需要人工核对（相同标题且出现相反状态词）："+conflicts.slice(0,4).map(x=>"「"+x.a.title+"」").join("、")+(conflicts.length>4?" 等":"")+"。系统不会自动合并或覆盖。";host.append(w)}
+ const note=document.createElement("p");note.className="muted";note.textContent="使用每条记忆的「关联」按钮连接任务和计划；关联仅保存本机记录 ID。";host.append(note)
+}
 function renderMemories(){
- const q=document.getElementById("memorySearch").value.trim().toLowerCase(),category=document.getElementById("memoryCategoryFilter").value,importanceFilter=document.getElementById("memoryImportanceFilter").value,expiryFilter=document.getElementById("memoryExpiryFilter").value;const host=document.getElementById("memoryList");host.replaceChildren();
+ const q=document.getElementById("memorySearch").value.trim().toLowerCase(),category=document.getElementById("memoryCategoryFilter").value,importanceFilter=document.getElementById("memoryImportanceFilter").value,expiryFilter=document.getElementById("memoryExpiryFilter").value;const host=document.getElementById("memoryList");host.replaceChildren();const allMemories=readStore(STORE.memories,[]);renderMemoryInsights(allMemories);
  const todayDate=new Date();todayDate.setHours(0,0,0,0);const expiryState=m=>{if(!m.expiresAt)return "none";const d=new Date(m.expiresAt+"T00:00:00");if(Number.isNaN(d.getTime()))return "none";if(d<todayDate)return "expired";const days=Math.ceil((d-todayDate)/86400000);return days<=7?"soon":"active"};
- const items=readStore(STORE.memories,[]).filter(m=>(m.title+" "+m.content).toLowerCase().includes(q)).filter(m=>category==="all"||(category==="legacy"?!m.category:(m.category||"general")===category)).filter(m=>importanceFilter==="all"?true:String(m.importance||3)===importanceFilter).filter(m=>expiryFilter==="all"||expiryState(m)===expiryFilter).sort((a,b)=>(Number(b.importance)||3)-(Number(a.importance)||3));
+ const items=allMemories.filter(m=>(m.title+" "+m.content).toLowerCase().includes(q)).filter(m=>category==="all"||(category==="legacy"?!m.category:(m.category||"general")===category)).filter(m=>importanceFilter==="all"?true:String(m.importance||3)===importanceFilter).filter(m=>expiryFilter==="all"||expiryState(m)===expiryFilter).sort((a,b)=>(Number(b.importance)||3)-(Number(a.importance)||3));
  if(!items.length){host.textContent="暂无记忆记录。";return}
- items.forEach(m=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=m.title;title.style.color="var(--cyan)";const content=document.createElement("p");content.className="muted";content.textContent=m.content;const date=document.createElement("small");date.className="muted";const cats={general:"常规",preference:"偏好",project:"项目",reference:"参考资料",reminder:"提醒"};const expiryLabel=m.expiresAt?" · 到期："+m.expiresAt+(expiryState(m)==="expired"?"（已到期）":expiryState(m)==="soon"?"（7天内）":""):" · 无到期日";date.textContent=(cats[m.category]||"旧记录 · 未分类")+" · 重要程度："+("★".repeat(Math.max(1,Math.min(5,Number(m.importance)||3))))+expiryLabel+" · 创建："+new Date(m.createdAt).toLocaleString()+(m.updatedAt?" · 更新："+new Date(m.updatedAt).toLocaleString():"");body.append(title,content,date);const actions=document.createElement("div");actions.className="row";const edit=document.createElement("button");edit.className="secondary";edit.textContent="编辑";edit.onclick=()=>editMemory(m.id);const history=document.createElement("button");history.className="secondary";history.textContent="历史/撤销";history.onclick=()=>showMemoryHistory(m.id);const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>{if(confirm("确定删除这条记忆？此操作不可撤销。")){const remaining=readStore(STORE.memories,[]).filter(x=>x.id!==m.id);if(writeStore(STORE.memories,remaining)){audit("memory.delete","删除记忆："+m.title,m.id);renderMemories()}}};actions.append(edit,history,del);el.append(body,actions);host.append(el)})
+ items.forEach(m=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=m.title;title.style.color="var(--cyan)";const content=document.createElement("p");content.className="muted";content.textContent=m.content;const date=document.createElement("small");date.className="muted";const cats={general:"常规",preference:"偏好",project:"项目",reference:"参考资料",reminder:"提醒"};const expiryLabel=m.expiresAt?" · 到期："+m.expiresAt+(expiryState(m)==="expired"?"（已到期）":expiryState(m)==="soon"?"（7天内）":""):" · 无到期日";date.textContent=(cats[m.category]||"旧记录 · 未分类")+" · 重要程度："+("★".repeat(Math.max(1,Math.min(5,Number(m.importance)||3))))+expiryLabel+" · 创建："+new Date(m.createdAt).toLocaleString()+(m.updatedAt?" · 更新："+new Date(m.updatedAt).toLocaleString():"");body.append(title,content,date);const relatedTasks=(m.relatedTaskIds||[]).map(id=>readStore(STORE.tasks,[]).find(t=>t.id===id)?.title||"任务已删除"),relatedPlans=(m.relatedPlanIds||[]).map(id=>readStore(STORE.plans,[]).find(p=>p.id===id)?.goal||"计划已删除");if(relatedTasks.length||relatedPlans.length){const links=document.createElement("p");links.className="muted";links.textContent="关联："+[...relatedTasks,...relatedPlans].join(" · ");body.append(links)}const actions=document.createElement("div");actions.className="row";const link=document.createElement("button");link.className="secondary";link.textContent="关联";link.onclick=()=>manageMemoryLinks(m.id);const edit=document.createElement("button");edit.className="secondary";edit.textContent="编辑";edit.onclick=()=>editMemory(m.id);const history=document.createElement("button");history.className="secondary";history.textContent="历史/撤销";history.onclick=()=>showMemoryHistory(m.id);const del=document.createElement("button");del.className="danger";del.textContent="删除";del.onclick=()=>{if(confirm("确定删除这条记忆？此操作不可撤销。")){const remaining=readStore(STORE.memories,[]).filter(x=>x.id!==m.id);if(writeStore(STORE.memories,remaining)){audit("memory.delete","删除记忆："+m.title,m.id);renderMemories()}}};actions.append(link,edit,history,del);el.append(body,actions);host.append(el)})
 }
 
 const JARVIS_WORKSPACE_KEY="jarvis_workspace_state_v1";
