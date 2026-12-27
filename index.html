@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.5</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 6.7</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -453,6 +453,10 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p class="muted">评估浏览器加密能力、核心数据可读性、JARVIS 存储完整性及可用空间信息。检查不会写入测试数据，不会启动加密或改变现有存储。</p>
  <button class="secondary" type="button" onclick="runEncryptionMigrationPreflight()">运行迁移预检查</button>
  <div id="encryptionMigrationPreflight" class="card muted" aria-live="polite">尚未执行。此检查仅用于判断是否具备进入后续设计/测试阶段的条件。</div>
+ <h3>隔离加密演练 · 仅虚拟样本</h3>
+ <p class="muted">此功能只在独立测试键中保存一段虚拟样本的 AES-GCM 密文，不读取或加密任务、日报、记忆、计划及其他真实数据。密码不会保存。它不是正式登录锁，也不是全盘加密。</p>
+ <div class="row"><button type="button" onclick="createEncryptionPoc()">创建隔离加密样本</button><button type="button" class="secondary" onclick="verifyEncryptionPoc()">验证解密</button><button type="button" class="danger" onclick="clearEncryptionPoc()">清理测试样本</button></div>
+ <div id="encryptionPocStatus" class="card muted" aria-live="polite">尚未创建隔离测试样本。此操作不会触碰现有业务数据。</div>
  <h3>本机版本快照 · 自动恢复保护</h3>
  <p class="muted">每次任务、日报、计划或记忆发生变更前，系统会尝试保存该类别的上一版本。快照只在当前浏览器保存，最多保留 30 个；不包含权限授权设置，不会上传。</p>
  <div class="row"><select id="snapshotSelect" aria-label="选择本机版本快照"><option value="">暂无可用快照</option></select><button class="secondary" onclick="renderLocalSnapshots()">刷新快照</button></div>
@@ -471,7 +475,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 6.6 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 6.7 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1380,6 +1384,62 @@ async function decryptEncryptedBackup(envelope){
  try{const key=await deriveBackupKey(password,salt);const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode("JARVIS_ENCRYPTED_BACKUP_V1")},key,ciphertext);return JSON.parse(new TextDecoder().decode(plain))}
  catch(error){if(error&&error.name==="OperationError")throw new Error("密码错误，或加密备份已损坏/被篡改");throw error}
 }
+
+const JARVIS_ENCRYPTION_POC_KEY="jarvis_secure_poc_v1";
+const JARVIS_ENCRYPTION_POC_AAD="JARVIS_ISOLATED_POC_V1";
+const JARVIS_ENCRYPTION_POC_SAMPLE={purpose:"JARVIS isolated encryption proof of concept",sample:"This is synthetic test data only.",schemaVersion:1};
+function encryptionPocStatus(message){const host=document.getElementById("encryptionPocStatus");if(host)host.textContent=message}
+function requirePocCrypto(){if(!window.isSecureContext||!window.crypto||!crypto.subtle||!window.TextEncoder||!window.TextDecoder)throw new Error("当前环境不支持安全 Web Crypto；请使用 HTTPS 或可信本机环境。")}
+async function createEncryptionPoc(){
+ try{
+  requirePocCrypto();
+  if(localStorage.getItem(JARVIS_ENCRYPTION_POC_KEY)!==null)throw new Error("隔离样本已存在。请先验证或清理，避免覆盖已有密文。");
+  const password=prompt("为虚拟测试样本设置密码（至少 12 个字符）。密码不会保存：");if(password===null)return;
+  if(password.length<12)throw new Error("密码至少需要 12 个字符。");
+  const confirmation=prompt("请再次输入测试密码：");if(confirmation===null)return;if(password!==confirmation)throw new Error("两次密码不一致。");
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await deriveBackupKey(password,salt);
+  const plain=new TextEncoder().encode(JSON.stringify(JARVIS_ENCRYPTION_POC_SAMPLE));
+  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_ENCRYPTION_POC_AAD)},key,plain);
+  const envelope={format:"JARVIS_ENCRYPTION_POC",version:1,algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:JARVIS_BACKUP_KDF_ITERATIONS,salt:bytesToBase64(salt),iv:bytesToBase64(iv),ciphertext:bytesToBase64(new Uint8Array(cipher)),createdAt:new Date().toISOString()};
+  const check=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_ENCRYPTION_POC_AAD)},key,cipher);
+  const restored=new TextDecoder().decode(check);
+  if(restored!==JSON.stringify(JARVIS_ENCRYPTION_POC_SAMPLE))throw new Error("正确密码回读校验不一致；未保存测试密文。");
+  try{const wrongKey=await deriveBackupKey(password+"-wrong",salt);await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_ENCRYPTION_POC_AAD)},wrongKey,cipher);throw new Error("错误密码竟然通过认证，演练中止。")}catch(e){if(e&&e.message==="错误密码竟然通过认证，演练中止。")throw e;if(e&&e.name!=="OperationError")throw e}
+  localStorage.setItem(JARVIS_ENCRYPTION_POC_KEY,JSON.stringify(envelope));
+  const saved=JSON.parse(localStorage.getItem(JARVIS_ENCRYPTION_POC_KEY)||"null");
+  if(!saved||saved.format!=="JARVIS_ENCRYPTION_POC"||saved.ciphertext!==envelope.ciphertext)throw new Error("测试密文写入回读失败；请检查隔离测试键。");
+  audit("security.encryption_poc.create","创建隔离加密演练样本（仅虚拟数据）");
+  encryptionPocStatus("隔离演练成功：虚拟样本已用 AES-256-GCM 加密并只保存密文；正确密码解密校验通过，错误密码认证被拒绝。密码与明文样本未写入本机存储。真实业务数据未读取、未修改、未加密。");
+ }catch(error){encryptionPocStatus("隔离演练失败："+error.message+"。未启动真实数据迁移。")}
+}
+async function verifyEncryptionPoc(){
+ try{
+  requirePocCrypto();
+  const envelope=JSON.parse(localStorage.getItem(JARVIS_ENCRYPTION_POC_KEY)||"null");
+  if(!envelope||envelope.format!=="JARVIS_ENCRYPTION_POC"||envelope.version!==1||envelope.algorithm!=="AES-256-GCM"||envelope.kdf!=="PBKDF2-SHA256"||envelope.iterations!==JARVIS_BACKUP_KDF_ITERATIONS)throw new Error("未找到有效隔离样本，或其格式/参数不受支持。");
+  const salt=base64ToBytes(envelope.salt),iv=base64ToBytes(envelope.iv),cipher=base64ToBytes(envelope.ciphertext);
+  if(salt.length!==16||iv.length!==12||cipher.length<17||cipher.length>4096)throw new Error("隔离密文长度异常。");
+  const password=prompt("输入创建隔离样本时设置的密码：");if(password===null)return;if(!password)throw new Error("密码不能为空。");
+  const key=await deriveBackupKey(password,salt);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_ENCRYPTION_POC_AAD)},key,cipher);
+  const value=JSON.parse(new TextDecoder().decode(plain));
+  if(value.purpose!==JARVIS_ENCRYPTION_POC_SAMPLE.purpose||value.sample!==JARVIS_ENCRYPTION_POC_SAMPLE.sample||value.schemaVersion!==1)throw new Error("解密结果与预期虚拟样本不一致。");
+  audit("security.encryption_poc.verify","验证隔离加密样本解密成功");
+  encryptionPocStatus("解密验证通过：密码正确，虚拟样本内容匹配。仅验证隔离测试数据，不代表真实业务数据已加密。");
+ }catch(error){encryptionPocStatus(error&&error.name==="OperationError"?"解密验证失败：密码错误或测试密文损坏。原密文未修改。":"解密验证失败："+error.message+"。原密文未修改。")}
+}
+function clearEncryptionPoc(){
+ try{
+  if(localStorage.getItem(JARVIS_ENCRYPTION_POC_KEY)===null){encryptionPocStatus("当前没有隔离测试样本。");return}
+  if(!confirm("仅删除独立的隔离加密测试样本 jarvis_secure_poc_v1？不会删除任何任务、日报、记忆、计划、备份或其他 JARVIS 数据。"))return;
+  localStorage.removeItem(JARVIS_ENCRYPTION_POC_KEY);
+  if(localStorage.getItem(JARVIS_ENCRYPTION_POC_KEY)!==null)throw new Error("删除后回读仍发现测试键。");
+  audit("security.encryption_poc.clear","清理隔离加密演练样本");
+  encryptionPocStatus("隔离测试样本已清理并回读确认。其他 JARVIS 数据未触碰。");
+ }catch(error){encryptionPocStatus("清理失败："+error.message)}
+}
+
 async function runEncryptionMigrationPreflight(){
  const host=document.getElementById("encryptionMigrationPreflight");if(!host)return;
  host.textContent="正在进行只读预检查…";
