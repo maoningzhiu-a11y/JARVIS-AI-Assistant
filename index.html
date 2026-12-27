@@ -200,7 +200,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 </style>
 </head>
 <body>
-<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 8.0</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
+<header class="iron-header"><div class="iron-brand"><div class="iron-mark" aria-hidden="true">J</div><div class="iron-wordmark"><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL AI SYSTEM <span>·</span> 8.1</div></div></div><div class="iron-live" id="ironLive"><i></i><span id="ironLiveText">系统待命</span></div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -477,6 +477,9 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <input id="backupDrillFile" type="file" accept="application/json,.json" class="hidden" onchange="runBackupRecoveryDrill(event)">
  <div id="backupRecoveryDrillSummary" class="card muted" aria-live="polite">尚未执行。验证结果只显示在当前页面，不保存备份内容。</div>
  <div id="backupRecoveryDrillDetails" class="card muted" aria-live="polite"></div>
+ <h3>模块事件与运行指标 · 8.1</h3>
+ <p class="muted">记录模块启动、成功和失败事件；显示最近运行次数、最近耗时及最近 12 条事件。历史仅保存在当前页面内存，刷新后清空，不包含模块数据正文。</p>
+ <div id="moduleMetrics81" class="card muted" aria-live="polite">尚无模块运行事件。</div>
  <h3>模块化运行控制台 · 8.0</h3>
  <p class="muted">将常用页面刷新动作纳入独立模块边界。模块失败会单独记录，不阻断其他模块；可按需手动重试。状态只保存在当前页面内存中，刷新页面后重新检测。</p>
  <button class="secondary" type="button" onclick="renderModuleControlCenter80()">刷新模块状态</button>
@@ -1172,15 +1175,32 @@ const JARVIS_MODULES_80={
  settings:{label:"设置中心",run:()=>renderJarvisSettings()}
 };
 const jarvisModuleStates80={};
+const jarvisModuleRunHistory81=[];
+const JARVIS_MODULE_EVENTS_81={started:"module.started",succeeded:"module.succeeded",failed:"module.failed"};
+const jarvisModuleEventListeners81=new Map();
+function subscribeJarvisModuleEvent81(eventName,listener){
+ if(!Object.values(JARVIS_MODULE_EVENTS_81).includes(eventName)||typeof listener!=="function")return ()=>{};
+ const listeners=jarvisModuleEventListeners81.get(eventName)||new Set();listeners.add(listener);jarvisModuleEventListeners81.set(eventName,listeners);
+ return ()=>listeners.delete(listener);
+}
+function emitJarvisModuleEvent81(eventName,payload){
+ const entry={event:eventName,at:new Date().toISOString(),module:payload.module,status:payload.status,durationMs:payload.durationMs??null};
+ jarvisModuleRunHistory81.unshift(entry);if(jarvisModuleRunHistory81.length>40)jarvisModuleRunHistory81.length=40;
+ const listeners=jarvisModuleEventListeners81.get(eventName);if(listeners)listeners.forEach(listener=>{try{listener({...entry})}catch(error){}});
+}
 function runJarvisModule80(name){
  const module=JARVIS_MODULES_80[name];if(!module)return false;
- const state=jarvisModuleStates80[name]||(jarvisModuleStates80[name]={status:"未运行",at:null,error:""});
+ const state=jarvisModuleStates80[name]||(jarvisModuleStates80[name]={status:"未运行",at:null,error:"",runCount:0,durationMs:null});
+ const started=Date.now();state.status="运行中";state.startedAt=new Date(started).toISOString();state.runCount=(state.runCount||0)+1;
+ emitJarvisModuleEvent81(JARVIS_MODULE_EVENTS_81.started,{module:name,status:"运行中"});
  try{
-  module.run();state.status="正常";state.at=new Date().toISOString();state.error="";
+  module.run();state.status="正常";state.at=new Date().toISOString();state.error="";state.durationMs=Date.now()-started;
+  emitJarvisModuleEvent81(JARVIS_MODULE_EVENTS_81.succeeded,{module:name,status:state.status,durationMs:state.durationMs});
   renderModuleControlCenter80();return true;
  }catch(error){
-  state.status="异常";state.at=new Date().toISOString();state.error=String(error&&error.message||error).slice(0,180);
-  try{recordRuntimeError("module:"+name,state.error,"module boundary 8.0")}catch(logError){}
+  state.status="异常";state.at=new Date().toISOString();state.error=String(error&&error.message||error).slice(0,180);state.durationMs=Date.now()-started;
+  emitJarvisModuleEvent81(JARVIS_MODULE_EVENTS_81.failed,{module:name,status:state.status,durationMs:state.durationMs});
+  try{recordRuntimeError("module:"+name,state.error,"module boundary 8.1")}catch(logError){}
   renderModuleControlCenter80();return false;
  }
 }
@@ -1190,17 +1210,28 @@ function retryJarvisModule80(name){
  const host=document.getElementById("moduleControlCenter80");
  if(host){const note=document.createElement("p");note.textContent=JARVIS_MODULES_80[name].label+"："+(ok?"重试完成。":"重试失败；其他模块不受本次调用影响。");host.append(note)}
 }
+function renderModuleMetrics81(){
+ const host=document.getElementById("moduleMetrics81");if(!host)return;host.replaceChildren();
+ const names=Object.keys(JARVIS_MODULES_80);
+ const total=names.reduce((n,name)=>n+Number(jarvisModuleStates80[name]?.runCount||0),0);
+ const failed=names.reduce((n,name)=>n+(jarvisModuleStates80[name]?.status==="异常"?1:0),0);
+ const summary=document.createElement("p");summary.textContent="累计调用 "+total+" 次 · 当前异常模块 "+failed+" 个 · 最近事件 "+jarvisModuleRunHistory81.length+" 条";host.append(summary);
+ names.forEach(name=>{const state=jarvisModuleStates80[name];if(!state)return;const line=document.createElement("p");line.className="muted";line.textContent=JARVIS_MODULES_80[name].label+"：调用 "+(state.runCount||0)+" 次 · 最近耗时 "+(Number.isFinite(state.durationMs)?state.durationMs+" ms":"—");host.append(line)});
+ jarvisModuleRunHistory81.slice(0,12).forEach(event=>{const line=document.createElement("p");line.className="muted";line.textContent=event.at+" · "+(JARVIS_MODULES_80[event.module]?.label||event.module)+" · "+event.event+(Number.isFinite(event.durationMs)?" · "+event.durationMs+" ms":"");host.append(line)});
+ if(!jarvisModuleRunHistory81.length){const empty=document.createElement("p");empty.textContent="切换页面或点击模块重试后，将在这里显示运行事件。";host.append(empty)}
+}
 function renderModuleControlCenter80(){
  const host=document.getElementById("moduleControlCenter80");if(!host)return;
  host.replaceChildren();
  Object.keys(JARVIS_MODULES_80).forEach(name=>{
   const module=JARVIS_MODULES_80[name],state=jarvisModuleStates80[name]||{status:"待检测",at:null,error:""};
   const row=document.createElement("div");row.className="row";row.style.alignItems="center";
-  const info=document.createElement("span");info.className="muted";info.style.flex="1";info.textContent=module.label+" · "+state.status+(state.at?" · "+new Date(state.at).toLocaleTimeString():"")+(state.error?" · "+state.error:"");
+  const info=document.createElement("span");info.className="muted";info.style.flex="1";info.textContent=module.label+" · "+state.status+(state.at?" · "+new Date(state.at).toLocaleTimeString():"")+(Number.isFinite(state.durationMs)?" · "+state.durationMs+" ms":"")+(state.error?" · "+state.error:"");
   const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="重试";button.onclick=()=>retryJarvisModule80(name);
   row.append(info,button);host.append(row);
  });
  const note=document.createElement("p");note.className="muted";note.textContent="说明：此处的“正常”仅表示该模块渲染函数本次未抛出同步异常，不代表其所有功能、数据或外部服务均已验证。";host.append(note);
+ renderModuleMetrics81();
 }
 function showTab(name){
  ["home","chat","tasks","planner","report","memory","audit","security","settings"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
