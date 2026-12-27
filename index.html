@@ -461,6 +461,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p class="muted">在独立测试键中保存随机 salt 与 AES-GCM 挑战密文，用于验证密码是否能在页面刷新后重新派生正确密钥。密码和明文挑战不会保存。此实验不锁定 JARVIS、不加密真实数据，也不替代正式账户认证。</p>
  <div class="row"><button type="button" onclick="createPersistentMasterVerifier()">创建测试验证器</button><button type="button" class="secondary" onclick="verifyPersistentMasterVerifier()">验证测试密码</button><button type="button" class="danger" onclick="clearPersistentMasterVerifier()">删除测试验证器</button></div>
  <div id="persistentMasterVerifierStatus" class="card muted" aria-live="polite">尚未创建持久化密码验证样本。不会影响现有数据。</div>
+ <h3>全站锁定状态机沙盒 · 7.1</h3>
+ <p class="muted">仅演练状态转换，不拦截 JARVIS 页面、不隐藏或保护任何真实数据。需要先创建上方独立测试验证器。解锁只代表本沙盒验证通过；5 分钟无操作或页面隐藏会自动回到锁定状态。</p>
+ <div class="row"><button type="button" onclick="refreshMasterLockStateLab()">检查状态</button><button type="button" class="secondary" onclick="unlockMasterLockStateLab()">输入测试密码并解锁</button><button type="button" class="danger" onclick="lockMasterLockStateLab('手动锁定')">立即锁定</button></div>
+ <div id="masterLockStateLabStatus" class="card muted" aria-live="polite">状态：未初始化（UNINITIALIZED）。不会读取真实业务数据。</div>
+ <div id="masterLockStateLabLog" class="card muted" aria-live="polite">状态转换记录仅保存在当前页面内存，刷新后清空。</div>
  <h3>正式加密存储格式 · 设计规范（未启用）</h3>
  <div class="card muted">
   <p><strong>容器：</strong>JARVIS_SECURE_STORE · schemaVersion 1 · 每条记录独立密文。</p>
@@ -495,7 +500,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 7.0 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 7.1 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1490,19 +1495,61 @@ async function createPersistentMasterVerifier(){
   persistentVerifierStatus("测试验证器创建成功并完成写入回读。仅保存随机 salt、IV 与虚拟挑战密文；密码和明文挑战未保存。刷新页面后可再次验证。此功能不是正式登录或全站锁定。");
  }catch(error){persistentVerifierStatus("创建失败："+error.message+"。未启动真实数据加密。")}
 }
+async function verifyPersistentMasterVerifierPassword(password){
+ requirePocCrypto();
+ const envelope=JSON.parse(localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)||"null");
+ if(!envelope)throw new Error("尚未创建独立测试验证器。");
+ const parts=validatePersistentVerifierEnvelope(envelope);
+ if(typeof password!=="string"||!password)throw new Error("密码不能为空。");
+ const key=await deriveBackupKey(password,parts.salt);
+ const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:parts.iv,additionalData:new TextEncoder().encode(JARVIS_MASTER_VERIFIER_AAD)},key,parts.cipher);
+ if(new TextDecoder().decode(plain)!==JARVIS_MASTER_VERIFIER_CHALLENGE)throw new Error("认证挑战内容不匹配。");
+ return true;
+}
 async function verifyPersistentMasterVerifier(){
  try{
-  requirePocCrypto();
-  const envelope=JSON.parse(localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)||"null");
-  if(!envelope)throw new Error("尚未创建独立测试验证器。");
-  const parts=validatePersistentVerifierEnvelope(envelope);
-  const password=prompt("输入创建测试验证器时设置的密码：");if(password===null)return;if(!password)throw new Error("密码不能为空。");
-  const key=await deriveBackupKey(password,parts.salt);
-  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:parts.iv,additionalData:new TextEncoder().encode(JARVIS_MASTER_VERIFIER_AAD)},key,parts.cipher);
-  if(new TextDecoder().decode(plain)!==JARVIS_MASTER_VERIFIER_CHALLENGE)throw new Error("认证挑战内容不匹配。");
+  const password=prompt("输入创建测试验证器时设置的密码：");if(password===null)return;
+  await verifyPersistentMasterVerifierPassword(password);
   audit("security.master_verifier_lab.verify","独立持久化密码验证成功");
   persistentVerifierStatus("验证通过：输入密码可重新派生密钥并解密持久化虚拟挑战。未读取或解密任何真实业务数据。");
- }catch(error){persistentVerifierStatus(error&&error.name==="OperationError"?"验证失败：密码错误，或测试密文损坏；原验证器未修改。":"验证失败："+error.message+"；原验证器未修改。")}
+ }catch(error){persistentVerifierStatus(error&&error.name==="OperationError"?"验证失败：密码错误，或测试密文损坏；原密文未修改。":"验证失败："+error.message+"；原密文未修改。")}
+}
+const JARVIS_MASTER_STATE_IDLE_MS=5*60*1000;
+let jarvisMasterLockState="UNINITIALIZED",jarvisMasterLockTimer=null,jarvisMasterLockLog=[],jarvisMasterLockListenersAttached=false;
+function renderMasterLockStateLab(){
+ const status=document.getElementById("masterLockStateLabStatus"),log=document.getElementById("masterLockStateLabLog");
+ if(status)status.textContent="状态："+jarvisMasterLockState+" · "+({UNINITIALIZED:"未建立独立测试验证器",LOCKED:"已建立验证器，当前沙盒锁定",UNLOCKED:"沙盒密码验证成功（仅虚拟状态）",ERROR:"验证器损坏或加密能力不可用"}[jarvisMasterLockState]||"未知")+"。真实业务数据仍可访问，未受保护。";
+ if(log)log.textContent="最近状态转换（仅内存，最多 20 条）：\n"+(jarvisMasterLockLog.length?jarvisMasterLockLog.map(x=>x.state+" · "+x.time+" · "+x.reason).join("\n"):"暂无记录。")+"\n不记录密码、密钥或挑战明文。";
+}
+function transitionMasterLockState(next,reason){
+ jarvisMasterLockState=next;jarvisMasterLockLog.push({state:next,time:new Date().toLocaleTimeString(),reason:String(reason||"状态检查").slice(0,80)});
+ if(jarvisMasterLockLog.length>20)jarvisMasterLockLog=jarvisMasterLockLog.slice(-20);renderMasterLockStateLab();
+}
+function clearMasterLockStateTimer(){if(jarvisMasterLockTimer){clearTimeout(jarvisMasterLockTimer);jarvisMasterLockTimer=null}}
+function lockMasterLockStateLab(reason="手动锁定"){
+ clearMasterLockStateTimer();const exists=localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)!==null;transitionMasterLockState(exists?"LOCKED":"UNINITIALIZED",reason);
+}
+function armMasterLockStateTimer(){clearMasterLockStateTimer();jarvisMasterLockTimer=setTimeout(()=>lockMasterLockStateLab("连续 5 分钟无操作，自动锁定"),JARVIS_MASTER_STATE_IDLE_MS)}
+function attachMasterLockStateListeners(){
+ if(jarvisMasterLockListenersAttached)return;jarvisMasterLockListenersAttached=true;
+ ["pointerdown","keydown","touchstart"].forEach(name=>document.addEventListener(name,()=>{if(jarvisMasterLockState==="UNLOCKED")armMasterLockStateTimer()},{passive:true}));
+ document.addEventListener("visibilitychange",()=>{if(document.hidden&&jarvisMasterLockState==="UNLOCKED")lockMasterLockStateLab("页面进入后台/隐藏状态")});
+}
+function refreshMasterLockStateLab(){
+ try{requirePocCrypto();const exists=localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)!==null;clearMasterLockStateTimer();transitionMasterLockState(exists?"LOCKED":"UNINITIALIZED","用户检查状态")}
+ catch(error){clearMasterLockStateTimer();transitionMasterLockState("ERROR","加密环境不可用或验证器读取失败："+error.message)}
+}
+async function unlockMasterLockStateLab(){
+ try{
+  requirePocCrypto();if(localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)===null){transitionMasterLockState("UNINITIALIZED","尚未创建测试验证器");throw new Error("请先在上方创建独立测试验证器。")}
+  if(jarvisMasterLockState==="UNLOCKED")throw new Error("沙盒当前已经解锁。");
+  const password=prompt("输入独立测试验证器密码。仅用于本次沙盒验证：");if(password===null)return;
+  await verifyPersistentMasterVerifierPassword(password);transitionMasterLockState("UNLOCKED","测试密码验证通过");attachMasterLockStateListeners();armMasterLockStateTimer();
+ }catch(error){
+  if(error&&error.name==="OperationError")transitionMasterLockState("LOCKED","密码错误或验证器认证失败");
+  else if(jarvisMasterLockState!=="UNINITIALIZED")transitionMasterLockState("ERROR",error.message);
+  const host=document.getElementById("masterLockStateLabStatus");if(host)host.textContent+=" 提示："+error.message;
+ }
 }
 function clearPersistentMasterVerifier(){
  try{
@@ -2061,7 +2108,7 @@ function stopSpeech(){if("speechSynthesis" in window)window.speechSynthesis.canc
 
 function updateNetworkStatus(){const online=navigator.onLine;const s=document.getElementById("status"),a=document.getElementById("aiState");if(!online){if(s)s.textContent="贾维斯：设备当前显示为离线状态。";if(a)a.textContent="网络状态：离线；本机任务和记忆仍可使用"}else{if(s)s.textContent="贾维斯：网络已恢复；AI 服务仍需实际请求验证。";if(a)a.textContent="网络状态：浏览器报告在线；AI 服务状态待请求验证"}}
 window.addEventListener("offline",updateNetworkStatus);window.addEventListener("online",updateNetworkStatus);
-initializeWorkspaces();restoreInterruptedRequestNotice();showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();applyHudPreferences(readJarvisPreferences());
+initializeWorkspaces();restoreInterruptedRequestNotice();refreshMasterLockStateLab();showTab("home");renderPermissionCenter();renderSyncConsent();updateOverview();renderSystemPulse();renderTasks();applyHudPreferences(readJarvisPreferences());
 setInterval(checkTaskReminders,60000);
 checkTaskReminders();
 window.addEventListener("error",event=>recordRuntimeError("javascript",event.message,event.filename+":"+event.lineno));
