@@ -444,6 +444,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div id="apiMonitor102Summary" class="card muted" aria-live="polite">暂无请求样本。</div>
  <div class="row wrap"><button class="secondary" type="button" onclick="renderApiMonitor102()">刷新统计</button><button class="secondary" type="button" onclick="exportApiMonitor102()">导出脱敏 JSON 报告</button></div>
  <div id="apiMonitor102History" class="card muted" aria-live="polite">暂无历史记录。</div>
+ <h3>AI 服务综合状态与故障分析 · 10.6</h3>
+ <p class="muted">基于当前页面已记录的请求样本与环境检查结果生成。只做现象归类，不推断服务器内部根因。</p>
+ <div class="row wrap"><button class="secondary" type="button" onclick="renderServiceStatus106()">刷新状态分析</button><button class="secondary" type="button" onclick="exportServiceStatus106()">导出状态报告</button></div>
+ <div id="serviceStatus106Summary" class="card muted" aria-live="polite">尚未生成状态分析。</div>
+ <div id="serviceStatus106Details" class="card muted" aria-live="polite"></div>
  <div id="healthRecommendations" class="card" aria-live="polite"></div>
  <h3>本机数据修复向导</h3>
  <p class="muted">先将原始数据原样隔离保存，再允许重置为该类别空结构。不会尝试猜测或拼接损坏内容。</p>
@@ -1221,6 +1226,45 @@ function renderApiMonitor102(){
  report.recent.forEach(x=>{const p=document.createElement("p");p.className="muted";p.textContent=x.at+" · "+x.type+" · "+(x.success?"成功":"失败："+x.failure)+" · "+x.elapsedMs+" ms"+(x.httpStatus?" · HTTP "+x.httpStatus:"");list.append(p)});
  const cats=Object.entries(report.failureCategories).map(([k,v])=>k+" "+v+" 次").join("；");if(cats){const p=document.createElement("p");p.className="muted";p.textContent="失败分类："+cats;list.append(p)}
 }
+function buildServiceStatusReport106(){
+ const samples=apiMonitor102Samples.slice(),env=apiEnvironment105State.lastReport;
+ const success=samples.filter(x=>x.success).length,failed=samples.length-success;
+ const latest=samples[0]||null,failures={};
+ samples.filter(x=>!x.success).forEach(x=>{const k=x.failure||"未知错误";failures[k]=(failures[k]||0)+1});
+ const recommendations={
+  "设备离线":"先确认设备 Wi-Fi / 移动数据已连接，再手动执行 /health 探测。",
+  "请求超时":"检查网络质量与后端响应时间；确认服务端运行状态后再手动重试。",
+  "HTTP错误":"记录 HTTP 状态码，检查 Worker 路由、访问策略与服务端日志。",
+  "JSON解析错误":"检查后端是否返回 JSON，以及代理或网关是否替换了响应内容。",
+  "API响应格式错误":"核对后端返回字段与前端约定的 success / reply 结构。",
+  "网络或CORS错误":"检查域名解析、TLS、跨域响应头和浏览器控制台网络错误。",
+  "未知错误":"查看当前请求提示和后端日志；仅凭客户端样本无法确认根因。",
+  "用户主动停止":"这是用户主动取消，不应作为服务端故障统计。"
+ };
+ const actions=Object.entries(failures).map(([category,count])=>({category,count,action:recommendations[category]||recommendations["未知错误"]}));
+ return {version:"10.6",generatedAt:new Date().toISOString(),scope:"仅分析当前页面内存中的最近最多 20 条已记录请求样本与最近一次手动客户端环境检查；刷新页面后样本清空。",requestSamples:{total:samples.length,success,failed,successRate:samples.length?Math.round(success/samples.length*100):null,latest:latest?{at:latest.at,type:latest.type,success:latest.success,elapsedMs:latest.elapsedMs,httpStatus:latest.httpStatus,failure:latest.failure||""}:null,failureCategories:failures},environment:env?{checkedAt:env.checkedAt,online:env.online,passed:env.passed,total:env.total,endpointOrigin:env.endpointOrigin}:null,recommendations:actions,limitations:["样本少或未执行请求时，不能据此判断服务可用性或稳定性。","客户端错误分类是可观测现象，不等于已确认根因。","环境检查不验证后端可达性；/health 成功也不代表 /chat 或模型正常。","本报告不包含请求正文、聊天历史、任务、记忆、计划或模型回复。"]};
+}
+function renderServiceStatus106(){
+ const summary=document.getElementById("serviceStatus106Summary"),details=document.getElementById("serviceStatus106Details");
+ if(!summary||!details)return;
+ const report=buildServiceStatusReport106(),q=report.requestSamples,env=report.environment;
+ let state="暂无样本",tone="muted";
+ if(q.total){state=q.failed===0?"已记录样本均成功":q.success===0?"最近样本均失败":"存在请求失败";tone=q.failed===0?"状态提示：样本中未观察到失败。": "状态提示：存在需要排查的失败样本。"}
+ summary.textContent=state+" · 请求样本 "+q.total+" · 成功 "+q.success+" · 失败 "+q.failed+" · 成功率 "+(q.successRate===null?"—":q.successRate+"%")+" · 环境检查 "+(env?env.passed+"/"+env.total+" 项":"尚未执行");
+ details.replaceChildren();
+ const add=(title,value)=>{const p=document.createElement("p");p.className="muted";p.textContent=title+"："+value;details.append(p)};
+ add("最近请求",q.latest?(q.latest.type+" · "+(q.latest.success?"成功":"失败 "+q.latest.failure)+" · "+q.latest.elapsedMs+" ms"+(q.latest.httpStatus?" · HTTP "+q.latest.httpStatus:"")):"尚无请求记录");
+ add("环境检查",env?(env.online?"浏览器报告在线":"浏览器报告离线")+" · "+env.endpointOrigin:"尚无环境检查报告");
+ if(report.recommendations.length){report.recommendations.forEach(x=>add(x.category+"（"+x.count+" 次）",x.action))}
+ else add("排查建议","当前没有失败样本；如需验证后端，请手动运行 /health 与固定合成 /chat 测试。");
+ report.limitations.forEach((x)=>add("分析边界",x));
+ audit("backend.status_analysis","刷新 AI 服务综合状态分析："+q.total+" 条样本");
+}
+function exportServiceStatus106(){
+ const report=buildServiceStatusReport106(),blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="jarvis-service-status-106.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+}
+
 function exportApiMonitor102(){
  const report=buildApiMonitorReport102(),blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
  link.href=url;link.download="jarvis-api-performance-102.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
