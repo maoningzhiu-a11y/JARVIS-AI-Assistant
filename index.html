@@ -526,6 +526,17 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <div id="migrationBackup91Details" class="card muted" aria-live="polite"></div>
   <div class="card muted"><strong>迁移门槛：</strong>本工具只生成当前页面的检查结果，不保存“已验证”凭证。正式加密迁移仍需独立恢复密钥设计、离线恢复演练、设备丢失方案、数据迁移回滚演练及用户明确批准。</div>
 
+
+  <h4>迁移差异与回滚预演 · JARVIS 9.3</h4>
+  <p class="muted">先在上方选择备份文件，再运行只读差异分析。将备份与当前浏览器中的任务、日报、记忆、计划按记录 ID 对照，仅显示新增/缺失/变化数量，不显示正文。批次大小仅作容量估算；回滚演练只使用内存虚拟样本。</p>
+  <div class="row wrap">
+   <button class="secondary" type="button" onclick="runMigrationCompare93()">比较备份与当前数据</button>
+   <button class="secondary" type="button" onclick="runMigrationRollbackDrill93()">运行虚拟回滚演练</button>
+  </div>
+  <div id="migrationCompare93Summary" class="card muted" aria-live="polite">尚未运行差异分析。</div>
+  <div id="migrationCompare93Details" class="card muted" aria-live="polite"></div>
+  <div id="migrationRollback93Summary" class="card muted" aria-live="polite">尚未运行虚拟回滚演练。</div>
+
   <h4>离线恢复准备清单 · JARVIS 9.2</h4>
   <p class="muted">这是人工操作指引，不会生成、接收或保存你的密码/恢复密钥。请勿把密钥输入 JARVIS 页面或发给任何人。每项需在真实完成后再自行勾选；勾选状态不会被系统当作验证凭证。</p>
   <div class="card">
@@ -3148,6 +3159,79 @@ async function runLaunchReadinessAudit90(){
 }
 
 
+
+
+function migrationRecordMap93(value,type){
+ const map=new Map();
+ if(type==="reports"&&value&&typeof value==="object"&&!Array.isArray(value)){
+  Object.keys(value).forEach(id=>map.set(String(id),value[id]));
+ }else if(Array.isArray(value)){
+  value.forEach((row,index)=>{
+   if(!row||typeof row!=="object")return;
+   const id=row.id||row.date||("legacy-index-"+index);
+   map.set(String(id),row);
+  });
+ }
+ return map;
+}
+function compareMigrationRecords93(before,after,type){
+ const oldMap=migrationRecordMap93(before,type),newMap=migrationRecordMap93(after,type);
+ let added=0,removed=0,changed=0,unchanged=0;
+ const ids=new Set([...oldMap.keys(),...newMap.keys()]);
+ ids.forEach(id=>{
+  if(!oldMap.has(id))added++;
+  else if(!newMap.has(id))removed++;
+  else if(JSON.stringify(oldMap.get(id))!==JSON.stringify(newMap.get(id)))changed++;
+  else unchanged++;
+ });
+ return {added,removed,changed,unchanged,totalBefore:oldMap.size,totalAfter:newMap.size};
+}
+async function runMigrationCompare93(){
+ const input=document.getElementById("migrationBackupFile91"),summary=document.getElementById("migrationCompare93Summary"),details=document.getElementById("migrationCompare93Details");
+ if(!input||!summary||!details)return;
+ details.replaceChildren();
+ const file=input.files&&input.files[0];
+ if(!file){summary.textContent="请先在 9.1 区域选择一份备份文件。";return}
+ if(file.size>10*1024*1024){summary.textContent="文件超过 10 MB 限制，未读取。";return}
+ summary.textContent="正在本机比较备份与当前数据……";
+ try{
+  const raw=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("文件读取失败"));reader.readAsText(file);
+  });
+  let backup=JSON.parse(raw);
+  if(backup&&backup.format==="JARVIS_ENCRYPTED_BACKUP")backup=await decryptEncryptedBackup(backup);
+  const schemaError=validateBackup(backup);if(schemaError)throw new Error(schemaError);
+  const integrity=await verifyBackupIntegrity(backup);
+  if(!integrity.verified)throw new Error("备份没有可验证的 SHA-256 完整性证据。请先生成带 SHA-256 的新备份，再比较。");
+  const current={tasks:readStore(STORE.tasks,[]),reports:readStore(STORE.reports,{}),memories:readStore(STORE.memories,[]),plans:readStore(STORE.plans,[])};
+  const groups=[["任务","tasks"],["日报","reports"],["个人记忆","memories"],["计划","plans"]];
+  const results=groups.map(([label,key])=>({label,...compareMigrationRecords93(backup.data[key],current[key],key)}));
+  const totalBytes=new TextEncoder().encode(JSON.stringify(backup.data)).length,batchBytes=128*1024,batches=Math.max(1,Math.ceil(totalBytes/batchBytes));
+  results.forEach(row=>{
+   const p=document.createElement("p");p.className="muted";
+   p.textContent=row.label+"：备份 "+row.totalBefore+" 条 / 当前 "+row.totalAfter+" 条；当前新增 "+row.added+"、当前缺失 "+row.removed+"、内容变化 "+row.changed+"、一致 "+row.unchanged+"。";
+   details.append(p);
+  });
+  const estimate=document.createElement("p");estimate.className="muted";
+  estimate.textContent="备份数据 JSON 约 "+(totalBytes/1024).toFixed(1)+" KB；按 128 KiB/批估算约 "+batches+" 批。此为容量模拟参数，不是实际迁移性能或浏览器配额保证。";details.append(estimate);
+  summary.textContent="只读差异比较完成。未写入、覆盖、删除或迁移任何数据。数量差异需要人工解释，不能自动判定哪一侧正确。";
+  audit("migration.compare93","只读比较备份与当前数据；估算批次 "+batches);
+ }catch(error){summary.textContent="比较失败："+String(error&&error.message||error)+"。未修改任何数据。"}
+}
+function runMigrationRollbackDrill93(){
+ const summary=document.getElementById("migrationRollback93Summary");if(!summary)return;
+ try{
+  const original=new Map([["tasks",JSON.stringify([{id:"synthetic-task-1",title:"虚拟旧任务"}])],["reports",JSON.stringify({day:"synthetic-report"})]]);
+  const working=new Map(original),before=JSON.stringify(Array.from(original.entries()));
+  working.set("tasks",JSON.stringify([{id:"synthetic-task-2",title:"虚拟迁移任务"}]));
+  working.set("reports",JSON.stringify({day2:"synthetic-report-2"}));
+  const simulatedFailure=true;
+  if(simulatedFailure)original.forEach((value,key)=>working.set(key,value));
+  if(JSON.stringify(Array.from(working.entries()))!==before)throw new Error("虚拟样本回滚后与原始状态不一致");
+  summary.textContent="虚拟回滚演练通过：模拟变更失败后，内存 Map 已恢复原始虚拟数据。未读取或写入真实 localStorage，也未执行真实迁移。";
+  audit("migration.rollback.drill93","使用内存虚拟样本完成回滚模拟");
+ }catch(error){summary.textContent="虚拟回滚演练失败："+String(error&&error.message||error)}
+}
 
 function exportRecoveryPlan92(){
  const status=document.getElementById("recoveryPlan92Status");
