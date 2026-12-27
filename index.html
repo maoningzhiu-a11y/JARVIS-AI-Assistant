@@ -1259,6 +1259,7 @@ function setPluginEnabled83(id,enabled){
  const states=readPluginStates82(),state=states[id],plugin=JARVIS_PLUGIN_CATALOG_82[id];
  if(!plugin||!state||state.installed!==true||state.approved!==true){alert("插件必须先安装并批准权限。");return}
  if(enabled){
+  if(state.quarantined===true){if(!confirm("此插件曾因运行异常被隔离。重新启用前请确认已检查问题。是否解除隔离并重新启用？"))return;state.quarantined=false;state.quarantineReason="";state.quarantinedAt=null}
   const check=pluginDependencyCheck82(id,states);if(!check.ok){alert("无法启用："+check.reason);return}
   if(state.version!==plugin.version){alert("插件版本已变化，请重新审核。");return}
  }
@@ -1286,6 +1287,7 @@ async async function runPlugin82(id){
   audit("plugin.run","运行内置插件："+id);
  }catch(error){
   runtime.lastError=String(error&&error.message||error).slice(0,160);
+  const latest=readPluginStates82();if(latest[id]){latest[id].enabled=false;latest[id].quarantined=true;latest[id].quarantinedAt=new Date().toISOString();latest[id].quarantineReason=runtime.lastError.slice(0,120);savePluginStates82(latest)}
   try{recordRuntimeError("plugin:"+id,runtime.lastError,"plugin runtime 8.4")}catch(logError){}
   alert("插件运行未成功："+runtime.lastError);
  }finally{
