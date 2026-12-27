@@ -398,6 +398,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div id="encryptionMigrationPreviewSummary" class="card muted" aria-live="polite">尚未运行。预演结果只保留在当前页面，刷新后清空。</div>
  <div id="encryptionMigrationPreviewDetails" class="card muted" aria-live="polite"></div>
  <div class="card muted"><strong>执行门槛：</strong>即使结构检查全部通过，也不会显示“可迁移”。目前没有经核验的离线加密备份与恢复演练证据；正式迁移必须另行完成备份、恢复验证、密钥恢复设计，并取得你的明确授权。</div>
+ <h3>系统总览与验收驾驶舱 · JARVIS 10.0</h3>
+ <p class="muted">统一汇总本机上线检查与启动模块状态。完成率只反映检查条目的状态分布，不是安全评分、质量认证或正式上线许可。</p>
+ <div class="row wrap"><button class="secondary" type="button" onclick="runAcceptanceCockpit100()">刷新系统总览</button><button class="secondary" type="button" onclick="exportAcceptanceCockpit100()">导出验收快照</button></div>
+ <div id="acceptanceCockpit100Summary" class="card muted" aria-live="polite">尚未生成 10.0 验收快照。</div>
+ <div id="acceptanceCockpit100Details" class="card muted" aria-live="polite"></div>
  <h3>上线验收与可靠性门槛 · JARVIS 9.0</h3>
  <p class="muted">汇总本机数据、快照、插件和运行错误状态，并明确列出尚未完成的真实环境验收。此检查只读，不发送网络请求、不修改或上传数据；它不是“已可上线”的自动认证。</p>
  <button class="secondary" type="button" onclick="runLaunchReadinessAudit90()">执行上线准备检查</button>
@@ -3216,6 +3221,50 @@ function stopSpeech(){if("speechSynthesis" in window)window.speechSynthesis.canc
 
 function updateNetworkStatus(){const online=navigator.onLine;const s=document.getElementById("status"),a=document.getElementById("aiState");if(!online){if(s)s.textContent="贾维斯：设备当前显示为离线状态。";if(a)a.textContent="网络状态：离线；本机任务和记忆仍可使用"}else{if(s)s.textContent="贾维斯：网络已恢复；AI 服务仍需实际请求验证。";if(a)a.textContent="网络状态：浏览器报告在线；AI 服务状态待请求验证"}}
 window.addEventListener("offline",updateNetworkStatus);window.addEventListener("online",updateNetworkStatus);
+
+
+let acceptanceCockpit100Report=null;
+async function runAcceptanceCockpit100(){
+ const summary=document.getElementById("acceptanceCockpit100Summary"),host=document.getElementById("acceptanceCockpit100Details");
+ if(!summary||!host)return;
+ summary.textContent="正在刷新本机验收数据……";host.replaceChildren();acceptanceCockpit100Report=null;
+ try{
+  await runLaunchReadinessAudit90();
+  const readiness=document.getElementById("launchReadiness90Details");
+  const lines=readiness?Array.from(readiness.children).map(node=>String(node.textContent||"").trim()).filter(Boolean):[];
+  const counts={"通过":0,"关注":0,"未完成":0,"人工验收":0,"信息":0};
+  const checks=lines.map(line=>{
+   const match=line.match(/^([✓⚠○]) \[([^\]]+)\] ([^：]+)：\s*(.*)$/);
+   if(!match)return {status:"未知",label:"未分类检查项",detail:line};
+   const status=match[2];if(Object.prototype.hasOwnProperty.call(counts,status))counts[status]++;
+   return {status,label:match[3],detail:match[4]};
+  });
+  const modules=startupStepResults99.map(row=>({name:row.name,ok:row.ok,at:row.at,detail:row.ok?undefined:row.detail}));
+  const moduleFailed=modules.filter(row=>!row.ok).length;
+  let runtimeErrors=0;try{runtimeErrors=readRuntimeErrors().length}catch(error){}
+  const total=checks.length,done=counts["通过"],percent=total?Math.round(done/total*100):0;
+  const attention=counts["关注"]+moduleFailed;
+  const pending=counts["未完成"]+counts["人工验收"];
+  summary.textContent="检查条目 "+total+" 项 · 已通过 "+done+" 项（"+percent+"%） · 需关注 "+attention+" 项 · 待完成/人工验收 "+pending+" 项 · 启动模块失败 "+moduleFailed+" 项 · 错误记录 "+runtimeErrors+" 条。";
+  const groups=[["检查分布","通过 "+counts["通过"]+" · 关注 "+counts["关注"]+" · 未完成 "+counts["未完成"]+" · 人工验收 "+counts["人工验收"]+" · 信息 "+counts["信息"]],["启动模块","共 "+modules.length+" 项；同步初始化失败 "+moduleFailed+" 项。"],["运行错误记录","本机保留 "+runtimeErrors+" 条；历史记录数量不等于当前仍在发生的故障。"]];
+  groups.forEach(([label,value])=>{const p=document.createElement("p");p.className="muted";p.textContent=label+"： "+value;host.append(p)});
+  checks.forEach(row=>{const p=document.createElement("p");p.className="muted";p.textContent="["+row.status+"] "+row.label+"："+row.detail;host.append(p)});
+  modules.forEach(row=>{const p=document.createElement("p");p.className="muted";p.textContent=(row.ok?"✓ ":"⚠ ")+"启动模块 · "+row.name+(row.ok?"":"："+row.detail);host.append(p)});
+  const note=document.createElement("p");note.className="muted";note.textContent="说明：百分比仅为本次上线检查中标记为“通过”的比例；不代表功能覆盖率、系统健康分数或上线成功。检查不包含真实备份恢复、完整数据加密、真实 Android/桌面兼容验证，也不会自动请求 AI /chat。";host.append(note);
+  acceptanceCockpit100Report={version:"10.0",generatedAt:new Date().toISOString(),completionRate:percent,counts,attention,unfinishedOrManual:pending,runtimeErrorRecordCount:runtimeErrors,checks,modules,limitations:["检查完成率不是系统健康评分或上线许可。","启动模块成功仅表示初始化回调未同步抛错。","异步错误可能无法归属具体启动模块。","不包含真实设备测试、真实备份恢复和 AI /chat 联调。","报告不包含任务、记忆、日报或聊天正文。"]};
+ }catch(error){
+  summary.textContent="验收快照生成失败："+String(error&&error.message||error);
+ }
+}
+function exportAcceptanceCockpit100(){
+ const summary=document.getElementById("acceptanceCockpit100Summary");
+ if(!acceptanceCockpit100Report){if(summary)summary.textContent="请先刷新系统总览，再导出验收快照。";return}
+ try{
+  const blob=new Blob([JSON.stringify(acceptanceCockpit100Report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="jarvis-acceptance-snapshot-100.json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  if(summary)summary.textContent="10.0 验收快照已导出；报告仅包含检查状态与摘要，不含业务记录正文。";
+ }catch(error){if(summary)summary.textContent="导出失败："+String(error&&error.message||error)}
+}
 
 async function runLaunchReadinessAudit90(){
  const summary=document.getElementById("launchReadiness90Summary"),details=document.getElementById("launchReadiness90Details");
