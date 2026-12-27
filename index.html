@@ -63,7 +63,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.6</div></header>
+<header><h1>J.A.R.V.I.S</h1><div class="sub">PERSONAL ARTIFICIAL INTELLIGENCE SYSTEM · 2.7</div></header>
 <main>
 <section class="status">
  <div class="sub">PERSONAL AI ASSISTANT</div><div class="circle"><span>J</span></div>
@@ -198,6 +198,10 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
   <h4>本机变更队列</h4>
   <p id="syncChangeStatus" class="muted" aria-live="polite">正在读取本机变更记录…</p>
   <button class="secondary" onclick="exportSyncChangeLog()">导出变更记录（不含正文）</button>
+  <label for="syncImportFile">选择另一台设备导出的变更记录</label>
+  <input id="syncImportFile" type="file" accept="application/json,.json" onchange="analyzeIncomingChangeFile(event)">
+  <button class="secondary" onclick="checkSyncJournalHealth()">检查本机变更日志</button>
+  <div id="syncConflictReport" class="muted" aria-live="polite">尚未分析其他设备的变更记录。</div>
   <p class="muted">变更队列只保存记录编号和操作元数据，不包含任务、日报或记忆正文；尚未连接云端，也不会自动上传。</p>
  </div>
  <h3>未来同步规则</h3>
@@ -225,7 +229,7 @@ footer{text-align:center;color:#63869c;font-size:10px;padding:24px}
  <p id="backupStatus" class="muted" aria-live="polite">上次备份状态：尚未操作</p>
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 2.6 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 2.7 · 本地数据请定期自行备份</footer>
 <script>
 "use strict";
 const JARVIS_API = "https://jarvis-ai-backend.maoningzhiu.workers.dev/chat";
@@ -287,6 +291,80 @@ function renderSyncChangeStatus(){
  const host=document.getElementById("syncChangeStatus");if(!host)return;
  const s=getSyncChangeSummary();host.textContent="本机变更版本："+s.revision+" · 待同步变更："+s.pending+" 条 · "+(s.deviceReady?"设备已登记":"设备尚未登记")+" · "+(s.lastChangedAt?"最近变更："+s.lastChangedAt:"尚无变更");
 }
+function checkSyncJournalHealth(){
+ const host=document.getElementById("syncConflictReport");if(!host)return;
+ try{
+  const rows=JSON.parse(localStorage.getItem("jarvis_sync_changes_v1")||"[]"),meta=JSON.parse(localStorage.getItem("jarvis_sync_meta_v1")||'{"revision":0}');
+  const issues=[];
+  if(!Array.isArray(rows))throw new Error("变更日志不是数组");
+  const ids=new Set(),revisions=new Set();
+  rows.forEach((x,i)=>{
+   if(!x||typeof x!=="object"){issues.push("第 "+(i+1)+" 条格式异常");return}
+   if(!x.changeId||!x.recordType||!x.recordId||!["create","update","delete"].includes(x.operation)||!Number.isInteger(x.revision)||!x.updatedAt)issues.push("第 "+(i+1)+" 条缺少必要字段");
+   if(ids.has(x.changeId))issues.push("存在重复变更编号："+x.changeId);ids.add(x.changeId);
+   if(revisions.has(x.revision))issues.push("存在重复版本号："+x.revision);revisions.add(x.revision);
+  });
+  const maxRevision=rows.reduce((m,x)=>Math.max(m,Number(x&&x.revision)||0),0);
+  if((Number(meta.revision)||0)<maxRevision)issues.push("总版本号小于日志中的最大版本号");
+  host.textContent=issues.length?"检查发现 "+issues.length+" 项问题："+issues.slice(0,8).join("；"):"检查通过：日志结构、变更编号和版本号未发现明显异常。此检查不验证业务数据本身。";
+ }catch(e){host.textContent="检查失败："+e.message}
+}
+function analyzeIncomingChangeFile(event){
+ const file=event.target.files&&event.target.files[0],host=document.getElementById("syncConflictReport");if(!file||!host)return;
+ if(file.size>2*1024*1024){host.textContent="文件超过 2MB，已拒绝读取。";event.target.value="";return}
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const incoming=JSON.parse(String(reader.result||""));
+   if(!incoming||incoming.format!=="JARVIS_SYNC_CHANGE_LOG"||incoming.schemaVersion!==1||!Array.isArray(incoming.changes))throw new Error("文件格式不受支持。请使用 JARVIS 导出的变更记录。");
+   if(incoming.changes.length>1000)throw new Error("变更记录超过 1000 条，已拒绝分析。");
+   const local=JSON.parse(localStorage.getItem("jarvis_sync_changes_v1")||"[]");
+   if(!Array.isArray(local))throw new Error("本机变更日志格式异常。请先运行本机日志检查。");
+   const localByRecord=new Map();
+   local.forEach(x=>{if(!x||!x.recordType||!x.recordId||!x.deviceId)return;const key=x.recordType+"::"+x.recordId;if(!localByRecord.has(key))localByRecord.set(key,[]);localByRecord.get(key).push(x)});
+   const found=new Map();
+   incoming.changes.forEach(remote=>{
+    if(!remote||!remote.recordType||!remote.recordId||!remote.deviceId)return;
+    const key=remote.recordType+"::"+remote.recordId,ours=localByRecord.get(key)||[];
+    ours.forEach(own=>{
+     if(own.deviceId!==remote.deviceId){
+      const id=key+"::"+[own.deviceId,remote.deviceId].sort().join("::");
+      if(!found.has(id))found.set(id,{recordType:remote.recordType,recordId:remote.recordId,localDeviceId:own.deviceId,incomingDeviceId:remote.deviceId,localOperation:own.operation,incomingOperation:remote.operation,localUpdatedAt:own.updatedAt,incomingUpdatedAt:remote.updatedAt});
+     }
+    });
+   });
+   const conflicts=Array.from(found.values());
+   const report={schemaVersion:1,analyzedAt:new Date().toISOString(),incomingExportedAt:incoming.exportedAt||null,conflicts};
+   localStorage.setItem("jarvis_sync_conflict_report_v1",JSON.stringify(report));
+   renderSyncConflictReport();
+   audit("sync.conflict.analyze","分析另一设备变更记录，发现潜在冲突："+conflicts.length);
+  }catch(e){host.textContent="分析失败："+e.message}
+  finally{event.target.value=""}
+ };
+ reader.onerror=()=>{host.textContent="读取文件失败。";event.target.value=""};
+ reader.readAsText(file);
+}
+function renderSyncConflictReport(){
+ const host=document.getElementById("syncConflictReport");if(!host)return;
+ try{
+  const report=JSON.parse(localStorage.getItem("jarvis_sync_conflict_report_v1")||"null");
+  if(!report){host.textContent="尚未分析其他设备的变更记录。";return}
+  const rows=report.conflicts||[];
+  host.replaceChildren();
+  const summary=document.createElement("p");
+  summary.textContent="最近分析："+report.analyzedAt+" · 潜在冲突："+rows.length+" 项。";
+  host.append(summary);
+  if(!rows.length){const ok=document.createElement("p");ok.textContent="未发现不同设备同时修改相同记录的迹象。";host.append(ok);return}
+  rows.slice(0,30).forEach(x=>{
+   const p=document.createElement("p");
+   p.textContent=x.recordType+" / "+x.recordId+"：本机设备 "+x.localDeviceId+"（"+x.localOperation+"）与导入设备 "+x.incomingDeviceId+"（"+x.incomingOperation+"）均有变更。";
+   host.append(p);
+  });
+  const note=document.createElement("p");note.textContent="这是基于变更元数据的潜在冲突提示，不包含记录内容；JARVIS 尚未合并或覆盖任何数据。";
+  host.append(note);
+ }catch(e){host.textContent="冲突报告读取失败："+e.message}
+}
+
 function writeStore(key,value){
  try{
   const previousRaw=storageAdapter.get(key),previous=previousRaw===null?null:JSON.parse(previousRaw);
@@ -334,6 +412,7 @@ function saveDeviceProfile(){
 }
 function renderPermissionCenter(){
  renderSyncChangeStatus();
+ renderSyncConflictReport();
  const host=document.getElementById("permissionStatus");if(!host)return;host.replaceChildren();
  const rows=[["本机读取","仅当前页面调用"],["本机写入","需用户点击触发"],["AI 自动创建 / 执行任务","关闭 · 当前版本不支持"],["外部消息发送 / 付款 / 发布","未连接 · 不可执行"],["备份恢复 / 删除 / 导出","操作前确认"],["云端账户与跨设备同步","未配置"]];
  rows.forEach(([name,state])=>{const p=document.createElement("p");p.textContent=name+"："+state;host.append(p)});
