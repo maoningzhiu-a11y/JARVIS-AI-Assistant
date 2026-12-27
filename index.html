@@ -457,6 +457,10 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p class="muted">只检查独立隔离样本 jarvis_secure_poc_v1 的加密信封结构、版本、算法参数和编码长度；不解密、不读取任务/日报/记忆/计划，不写入或修改任何数据。</p>
  <button class="secondary" type="button" onclick="inspectEncryptionEnvelope()">执行隔离格式检查</button>
  <div id="encryptionEnvelopeInspector" class="card muted" aria-live="polite">尚未检查。检查范围仅限隔离测试键。</div>
+ <h3>主密码持久化验证实验 · 独立测试</h3>
+ <p class="muted">在独立测试键中保存随机 salt 与 AES-GCM 挑战密文，用于验证密码是否能在页面刷新后重新派生正确密钥。密码和明文挑战不会保存。此实验不锁定 JARVIS、不加密真实数据，也不替代正式账户认证。</p>
+ <div class="row"><button type="button" onclick="createPersistentMasterVerifier()">创建测试验证器</button><button type="button" class="secondary" onclick="verifyPersistentMasterVerifier()">验证测试密码</button><button type="button" class="danger" onclick="clearPersistentMasterVerifier()">删除测试验证器</button></div>
+ <div id="persistentMasterVerifierStatus" class="card muted" aria-live="polite">尚未创建持久化密码验证样本。不会影响现有数据。</div>
  <h3>正式加密存储格式 · 设计规范（未启用）</h3>
  <div class="card muted">
   <p><strong>容器：</strong>JARVIS_SECURE_STORE · schemaVersion 1 · 每条记录独立密文。</p>
@@ -491,7 +495,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 
 </section>
 </main>
-<footer>JARVIS PERSONAL AI · 6.9 · 本地数据请定期自行备份</footer>
+<footer>JARVIS PERSONAL AI · 7.0 · 本地数据请定期自行备份</footer>
 <div id="voiceMode" class="voice-mode hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModeTitle" aria-describedby="voiceModeHelp">
  <div class="voice-mode-top"><span class="voice-mode-kicker">J.A.R.V.I.S · VOICE INTERFACE</span><button class="secondary voice-close" type="button" onclick="closeVoiceMode()" aria-label="关闭语音模式">关闭 ×</button></div>
  <div class="voice-mode-center"><div class="voice-reactor" aria-hidden="true"><span class="voice-reactor-ring"></span><span class="voice-reactor-ring inner"></span><b>J</b></div><h2 id="voiceModeTitle">语音交互</h2><p id="voiceModeState" aria-live="polite">核心待命 · 等待启动</p><p class="muted" id="voiceModeHelp">点击“开始聆听”后，浏览器才会启用麦克风。识别结果只会填入文本框，不会自动发送。</p></div>
@@ -1456,6 +1460,60 @@ function clearEncryptionPoc(){
  }catch(error){encryptionPocStatus("清理失败："+error.message)}
 }
 
+
+const JARVIS_MASTER_VERIFIER_KEY="jarvis_master_verifier_lab_v1";
+const JARVIS_MASTER_VERIFIER_AAD="JARVIS_MASTER_VERIFIER_LAB_V1";
+const JARVIS_MASTER_VERIFIER_CHALLENGE="JARVIS persistent verifier challenge · synthetic only · version 1";
+function persistentVerifierStatus(message){const host=document.getElementById("persistentMasterVerifierStatus");if(host)host.textContent=message}
+function validatePersistentVerifierEnvelope(e){
+ if(!e||typeof e!=="object"||Array.isArray(e)||e.format!=="JARVIS_MASTER_VERIFIER_LAB"||e.version!==1||e.algorithm!=="AES-256-GCM"||e.kdf!=="PBKDF2-SHA256"||e.iterations!==JARVIS_BACKUP_KDF_ITERATIONS)throw new Error("测试验证器格式或加密参数无效。");
+ const salt=base64ToBytes(e.salt),iv=base64ToBytes(e.iv),cipher=base64ToBytes(e.ciphertext);
+ if(salt.length!==16||iv.length!==12||cipher.length<17||cipher.length>1024)throw new Error("测试验证器的 salt、IV 或密文长度无效。");
+ return {salt,iv,cipher};
+}
+async function createPersistentMasterVerifier(){
+ try{
+  requirePocCrypto();
+  if(localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)!==null)throw new Error("测试验证器已存在。请先验证或明确删除，避免覆盖。");
+  const password=prompt("设置测试主密码（至少 12 个字符）。仅用于独立验证实验：");if(password===null)return;
+  if(password.length<12)throw new Error("密码至少需要 12 个字符。");
+  const confirmation=prompt("请再次输入测试密码：");if(confirmation===null)return;if(password!==confirmation)throw new Error("两次密码不一致。");
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await deriveBackupKey(password,salt);
+  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_MASTER_VERIFIER_AAD)},key,new TextEncoder().encode(JARVIS_MASTER_VERIFIER_CHALLENGE));
+  const envelope={format:"JARVIS_MASTER_VERIFIER_LAB",version:1,algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:JARVIS_BACKUP_KDF_ITERATIONS,salt:bytesToBase64(salt),iv:bytesToBase64(iv),ciphertext:bytesToBase64(new Uint8Array(cipher)),createdAt:new Date().toISOString()};
+  const check=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(JARVIS_MASTER_VERIFIER_AAD)},key,cipher);
+  if(new TextDecoder().decode(check)!==JARVIS_MASTER_VERIFIER_CHALLENGE)throw new Error("创建后认证自检失败；未保存测试验证器。");
+  localStorage.setItem(JARVIS_MASTER_VERIFIER_KEY,JSON.stringify(envelope));
+  const saved=JSON.parse(localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)||"null");validatePersistentVerifierEnvelope(saved);
+  if(saved.ciphertext!==envelope.ciphertext)throw new Error("测试验证器写入回读不一致。");
+  audit("security.master_verifier_lab.create","创建独立持久化密码验证实验");
+  persistentVerifierStatus("测试验证器创建成功并完成写入回读。仅保存随机 salt、IV 与虚拟挑战密文；密码和明文挑战未保存。刷新页面后可再次验证。此功能不是正式登录或全站锁定。");
+ }catch(error){persistentVerifierStatus("创建失败："+error.message+"。未启动真实数据加密。")}
+}
+async function verifyPersistentMasterVerifier(){
+ try{
+  requirePocCrypto();
+  const envelope=JSON.parse(localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)||"null");
+  if(!envelope)throw new Error("尚未创建独立测试验证器。");
+  const parts=validatePersistentVerifierEnvelope(envelope);
+  const password=prompt("输入创建测试验证器时设置的密码：");if(password===null)return;if(!password)throw new Error("密码不能为空。");
+  const key=await deriveBackupKey(password,parts.salt);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:parts.iv,additionalData:new TextEncoder().encode(JARVIS_MASTER_VERIFIER_AAD)},key,parts.cipher);
+  if(new TextDecoder().decode(plain)!==JARVIS_MASTER_VERIFIER_CHALLENGE)throw new Error("认证挑战内容不匹配。");
+  audit("security.master_verifier_lab.verify","独立持久化密码验证成功");
+  persistentVerifierStatus("验证通过：输入密码可重新派生密钥并解密持久化虚拟挑战。未读取或解密任何真实业务数据。");
+ }catch(error){persistentVerifierStatus(error&&error.name==="OperationError"?"验证失败：密码错误，或测试密文损坏；原验证器未修改。":"验证失败："+error.message+"；原验证器未修改。")}
+}
+function clearPersistentMasterVerifier(){
+ try{
+  if(localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)===null){persistentVerifierStatus("当前没有独立测试验证器。");return}
+  if(!confirm("仅删除独立测试键 jarvis_master_verifier_lab_v1？不会删除其他 JARVIS 数据。"))return;
+  localStorage.removeItem(JARVIS_MASTER_VERIFIER_KEY);
+  if(localStorage.getItem(JARVIS_MASTER_VERIFIER_KEY)!==null)throw new Error("删除后回读仍发现测试键。");
+  audit("security.master_verifier_lab.clear","清理独立持久化密码验证实验");
+  persistentVerifierStatus("独立测试验证器已删除并回读确认。其他 JARVIS 数据未触碰。");
+ }catch(error){persistentVerifierStatus("删除失败："+error.message)}
+}
 
 function inspectEncryptionEnvelope(){
  const host=document.getElementById("encryptionEnvelopeInspector");if(!host)return;
