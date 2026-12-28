@@ -454,6 +454,12 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div class="row wrap"><button class="secondary" type="button" onclick="renderApiReliability107()">分析稳定性趋势</button><button class="secondary" type="button" onclick="exportApiReliability107()">导出趋势报告</button></div>
  <div id="apiReliability107Summary" class="card muted" aria-live="polite">尚未生成趋势分析。</div>
  <div id="apiReliability107Details" class="card muted" aria-live="polite"></div>
+ <h3>智能故障恢复中心 · 10.8</h3>
+ <p class="muted">根据当前会话已记录的失败类别生成排查步骤。仅提供人工恢复指引，不会修改配置、重启服务或自动重试。</p>
+ <div class="row wrap"><button class="secondary" type="button" onclick="renderRecoveryCenter108()">生成恢复步骤</button><button class="secondary" type="button" onclick="markRecoveryReviewed108()">记录人工复核结果</button><button class="secondary" type="button" onclick="exportRecoveryCenter108()">导出恢复记录</button></div>
+ <div id="recoveryCenter108Summary" class="card muted" aria-live="polite">尚未生成恢复步骤。</div>
+ <div id="recoveryCenter108Steps" class="card muted" aria-live="polite"></div>
+ <div id="recoveryCenter108Review" class="card muted" aria-live="polite">尚未记录人工复核。</div>
  <div id="healthRecommendations" class="card" aria-live="polite"></div>
  <h3>本机数据修复向导</h3>
  <p class="muted">先将原始数据原样隔离保存，再允许重置为该类别空结构。不会尝试猜测或拼接损坏内容。</p>
@@ -1306,6 +1312,58 @@ function exportApiReliability107(){
  const blob=new Blob([JSON.stringify(apiReliability107LastReport,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
  link.href=url;link.download="jarvis-api-reliability-107.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
  if(summary)summary.textContent="已导出脱敏趋势报告；不含聊天正文、任务、记忆或模型回复。";
+}
+
+
+const recoveryCenter108State={report:null,checked:{},review:null};
+function recoveryGuide108(category){
+ const guides={
+  "设备离线":["检查设备 Wi-Fi 或移动数据是否已连接。","确认可正常打开其他可信网站。","网络恢复后手动执行环境检查，再按需运行 /health。"],
+  "请求超时":["确认网络连接稳定，避免同时切换网络。","检查服务端 Worker 与模型服务日志。","确认上次请求是否可能已被处理；再次发送前评估重复调用风险。"],
+  "HTTP错误":["记录失败请求的 HTTP 状态码。","检查 Worker 路由、服务端访问策略和部署状态。","查看服务端日志后再决定是否手动重试。"],
+  "JSON解析错误":["确认接口返回的是 JSON，而非代理错误页或 HTML。","核对响应 Content-Type 与实际响应内容。","检查网关或代理是否改写了响应。"],
+  "API响应格式错误":["核对后端是否返回 success 与 reply 字段。","确认 reply 为非空文本，且错误响应符合前端约定。","修复接口契约后使用固定合成 /chat 测试。"],
+  "网络或CORS错误":["检查域名解析与 HTTPS/TLS 证书。","核对 Worker 的 CORS 允许来源、方法和请求头。","在浏览器网络面板查看预检请求与实际请求结果。"],
+  "未知错误":["记录发生时间、请求类型和客户端错误摘要。","查看浏览器控制台与服务端日志，避免粘贴秘密或个人内容。","确认根因后再选择安全的人工恢复步骤。"]
+ };
+ return guides[category]||guides["未知错误"];
+}
+function buildRecoveryCenterReport108(){
+ const rows=apiMonitor102Samples.slice(),counts={};
+ rows.filter(x=>!x.success&&x.failure!=="用户主动停止").forEach(x=>{const k=x.failure||"未知错误";counts[k]=(counts[k]||0)+1});
+ const items=Object.entries(counts).map(([category,count])=>({category,count,steps:recoveryGuide108(category)}));
+ return {version:"10.8",generatedAt:new Date().toISOString(),scope:"只分析当前页面最近最多 20 条内存请求样本；刷新后清空。",sampleCount:rows.length,failedCategories:items,review:recoveryCenter108State.review,limitations:["排查步骤是建议，不代表根因已确认。","人工复核结果由用户自行填写，不构成系统验证或修复证明。","本中心不修改设置、不清除数据、不重启服务、不发起网络请求、不自动重试。","报告不包含请求正文、聊天历史、任务、记忆、计划或模型回复。"]};
+}
+function renderRecoveryCenter108(){
+ const summary=document.getElementById("recoveryCenter108Summary"),host=document.getElementById("recoveryCenter108Steps"),review=document.getElementById("recoveryCenter108Review");
+ if(!summary||!host||!review)return;
+ const report=buildRecoveryCenterReport108();recoveryCenter108State.report=report;host.replaceChildren();
+ if(!report.failedCategories.length){summary.textContent=report.sampleCount?"当前样本未记录非主动取消失败；不能据此证明服务正常。":"暂无请求样本，暂时无法生成针对性恢复步骤。";const p=document.createElement("p");p.textContent="如遇到故障，请先手动执行环境检查或安全的固定合成探测，再生成恢复步骤。";host.append(p)}
+ else{
+  summary.textContent="发现 "+report.failedCategories.length+" 类失败，共 "+report.failedCategories.reduce((n,x)=>n+x.count,0)+" 条；以下步骤需由你逐项核对。";
+  report.failedCategories.forEach((item,i)=>{
+   const section=document.createElement("section"),heading=document.createElement("strong"),meta=document.createElement("p");heading.textContent=item.category+" · "+item.count+" 次";meta.className="muted";meta.textContent="请按顺序人工核对；勾选只代表你已检查该步骤。";section.append(heading,meta);
+   item.steps.forEach((step,j)=>{const label=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.style.width="auto";input.style.minHeight="0";input.style.marginRight="8px";const key=item.category+":"+j;input.checked=!!recoveryCenter108State.checked[key];input.addEventListener("change",()=>{recoveryCenter108State.checked[key]=input.checked});label.append(input,document.createTextNode(step));section.append(label)});
+   host.append(section);
+  });
+ }
+ review.textContent=recoveryCenter108State.review?"人工复核记录："+recoveryCenter108State.review.result+" · "+recoveryCenter108State.review.at:"尚未记录人工复核。";
+}
+function markRecoveryReviewed108(){
+ const summary=document.getElementById("recoveryCenter108Summary"),host=document.getElementById("recoveryCenter108Review");
+ if(!recoveryCenter108State.report){if(summary)summary.textContent="请先生成恢复步骤，再记录人工复核。";return}
+ const total=Object.keys(recoveryCenter108State.checked).length,done=Object.values(recoveryCenter108State.checked).filter(Boolean).length;
+ if(!confirm("确认仅记录你已人工复核 "+done+" / "+total+" 项？这不代表服务已恢复或根因已解决。"))return;
+ recoveryCenter108State.review={at:new Date().toISOString(),result:"用户确认已复核 "+done+" / "+total+" 项（自述，未独立验证）",checked:done,total};
+ if(host)host.textContent=recoveryCenter108State.review.result+"。该记录仅保存在当前页面内存。";
+}
+function exportRecoveryCenter108(){
+ const summary=document.getElementById("recoveryCenter108Summary");
+ if(!recoveryCenter108State.report){if(summary)summary.textContent="请先生成恢复步骤，再导出报告。";return}
+ const report={...buildRecoveryCenterReport108(),checkedSteps:recoveryCenter108State.checked,notice:"人工复核是用户自述，不证明故障已修复。"};
+ const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="jarvis-recovery-center-108.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ if(summary)summary.textContent="已导出脱敏恢复报告；仅包含失败类别、排查步骤和人工复核摘要。";
 }
 
 function exportApiMonitor102(){
