@@ -336,7 +336,12 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div id="auditList" aria-live="polite"></div>
  <h3>统一系统事件时间线 · 11.0</h3>
  <p class="muted">合并本机操作摘要、运行错误类别、诊断结果和本次页面 AI 请求样本；仅显示有限元数据，不展示错误正文、聊天内容或模型回复。</p>
- <div class="row wrap"><button class="secondary" type="button" onclick="renderSystemTimeline110()">刷新事件时间线</button><button class="secondary" type="button" onclick="exportSystemTimeline110()">导出脱敏时间线</button></div>
+ <div class="row wrap"><button class="secondary" type="button" onclick="renderSystemTimeline110()">刷新事件时间线</button><button class="secondary" type="button" onclick="exportSystemTimeline110()">导出当前筛选结果</button></div>
+ <div class="grid">
+  <div><label for="timeline111Category">事件分类</label><select id="timeline111Category" onchange="renderSystemTimeline110()"><option value="全部">全部分类</option><option value="操作">操作</option><option value="运行错误">运行错误</option><option value="系统诊断">系统诊断</option><option value="AI 请求">AI 请求</option></select></div>
+  <div><label for="timeline111Range">时间范围</label><select id="timeline111Range" onchange="renderSystemTimeline110()"><option value="all">全部时间</option><option value="24h">最近 24 小时</option><option value="7d">最近 7 天</option><option value="30d">最近 30 天</option></select></div>
+ </div>
+ <label for="timeline111Keyword">关键词筛选</label><input id="timeline111Keyword" type="search" maxlength="80" placeholder="搜索事件标题、分类或摘要…" oninput="renderSystemTimeline110()">
  <div id="systemTimeline110Summary" class="card muted" aria-live="polite">尚未生成事件时间线。</div>
  <div id="systemTimeline110List" class="card" aria-live="polite"></div>
  <h3>运行错误追踪</h3><p class="muted">仅记录错误类型、简短消息和发生时间，不主动采集任务或记忆正文。</p>
@@ -1041,30 +1046,38 @@ function audit(action,description,entityId){const rows=readStore(STORE.audit,[])
 function buildSystemTimeline110(){
  const events=[];
  const add=(at,category,title,detail)=>{const time=Date.parse(at||"");if(!Number.isFinite(time))return;events.push({at:new Date(time).toISOString(),time,category:String(category||"事件"),title:String(title||"未命名事件").slice(0,120),detail:String(detail||"").slice(0,160)})};
- try{readStore(STORE.audit,[]).slice(0,300).forEach(x=>add(x.at,"操作",x.action||"操作记录",x.description||""))}catch(e){}
+ try{readStore(STORE.audit,[]).slice(0,300).filter(x=>x.action!=="system.timeline.view").forEach(x=>add(x.at,"操作",x.action||"操作记录",x.description||""))}catch(e){}
  try{readRuntimeErrors().slice(0,100).forEach(x=>add(x.at,"运行错误",x.kind||"运行错误","来源："+String(x.source||"未标注").slice(0,100)))}catch(e){}
  try{readDiagnosticsHistory().slice(0,20).forEach(x=>add(x.at,"系统诊断","自动诊断",Number.isFinite(x.passed)&&Number.isFinite(x.total)?x.passed+"/"+x.total+" 项通过 · "+(x.failed||0)+" 项需关注":"诊断摘要字段不完整"))}catch(e){}
  try{apiMonitor102Samples.slice(0,20).forEach(x=>add(x.at,"AI 请求",x.type||"AI 请求",x.success?"成功 · "+x.elapsedMs+" ms":(x.failure||"失败")+" · "+x.elapsedMs+" ms"))}catch(e){}
  events.sort((a,b)=>b.time-a.time);
- return {version:"11.0",generatedAt:new Date().toISOString(),scope:"合并本机操作记录、运行错误元数据、自动诊断摘要和本次页面 AI 请求样本；每类来源受原有保留数量限制。",eventCount:events.length,events:events.slice(0,60),limitations:["不同来源的记录保留期限和存储位置不同；时间线不是完整系统审计日志。","AI 请求样本只存在当前页面内存，刷新后清空。","运行错误仅显示类别和来源，不导出错误消息正文。","不包含聊天正文、任务内容、日报、个人记忆、计划正文或模型回复。","时间线只读，不修改原始记录，不新增存储键，不发起网络请求。"]};
+ return {version:"11.1",generatedAt:new Date().toISOString(),scope:"合并本机操作记录、运行错误元数据、自动诊断摘要和本次页面 AI 请求样本；每类来源受原有保留数量限制。",candidateCount:events.length,events:events.slice(0,60),limitations:["不同来源的记录保留期限和存储位置不同；时间线不是完整系统审计日志。","AI 请求样本只存在当前页面内存，刷新后清空。","运行错误仅显示类别与来源，不导出错误消息正文。","不包含聊天正文、任务内容、日报、个人记忆、计划正文或模型回复。","时间线只读，不修改原始记录，不新增存储键，不发起网络请求。"]};
+}
+function getSystemTimeline111View(){
+ const report=buildSystemTimeline110(),category=document.getElementById("timeline111Category")?.value||"全部",range=document.getElementById("timeline111Range")?.value||"all",keyword=(document.getElementById("timeline111Keyword")?.value||"").trim().toLocaleLowerCase();
+ const now=Date.now(),durations={"24h":86400000,"7d":604800000,"30d":2592000000},cutoff=durations[range]?now-durations[range]:0;
+ const events=report.events.filter(x=>(category==="全部"||x.category===category)&&(!cutoff||x.time>=cutoff)&&(!keyword||(x.title+" "+x.category+" "+x.detail).toLocaleLowerCase().includes(keyword)));
+ const counts={"操作":0,"运行错误":0,"系统诊断":0,"AI 请求":0};events.forEach(x=>{if(Object.prototype.hasOwnProperty.call(counts,x.category))counts[x.category]++});
+ return {report,filters:{category,range,keyword},events,counts,latest:events.length?events[0].at:null};
 }
 function renderSystemTimeline110(){
  const summary=document.getElementById("systemTimeline110Summary"),host=document.getElementById("systemTimeline110List");
  if(!summary||!host)return;
- const report=buildSystemTimeline110();host.replaceChildren();
- summary.textContent="汇总 "+report.eventCount+" 条候选事件 · 展示最新 "+report.events.length+" 条。来源数据各自独立保存，部分记录可能因刷新或清理而缺失。";
- if(!report.events.length){host.textContent="暂无可合并的事件记录。";return}
- report.events.forEach(x=>{const row=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("p"),detail=document.createElement("p");row.className="task";title.textContent="["+x.category+"] "+x.title;meta.className="muted";meta.textContent=x.at;detail.className="muted";detail.textContent=x.detail;row.append(title,meta,detail);host.append(row)});
- audit("system.timeline.view","查看统一系统事件时间线："+report.events.length+" 条");
+ const view=getSystemTimeline111View();host.replaceChildren();
+ const counts=Object.keys(view.counts).map(k=>k+" "+view.counts[k]).join(" · ");
+ summary.textContent="筛选结果 "+view.events.length+" / "+view.report.events.length+" 条（候选总数 "+view.report.candidateCount+"） · "+counts+" · 最新事件："+(view.latest||"无");
+ if(!view.events.length){host.textContent="没有符合当前分类、时间范围和关键词的事件。可调整筛选条件。";return}
+ view.events.forEach(x=>{const row=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("p"),detail=document.createElement("p");row.className="task";title.textContent="["+x.category+"] "+x.title;meta.className="muted";meta.textContent=x.at;detail.className="muted";detail.textContent=x.detail;row.append(title,meta,detail);host.append(row)});
 }
 function exportSystemTimeline110(){
- const summary=document.getElementById("systemTimeline110Summary"),report=buildSystemTimeline110();
- if(!report.eventCount){if(summary)summary.textContent="暂无事件可导出。";return}
- if(!confirm("将导出最多 60 条脱敏事件元数据，不含运行错误正文、聊天内容或模型回复。是否继续？"))return;
- const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
- link.href=url;link.download="jarvis-system-timeline-110.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
- audit("system.timeline.export","导出统一系统事件时间线："+report.events.length+" 条");
- if(summary)summary.textContent="已导出脱敏时间线；原始记录未被修改。";
+ const summary=document.getElementById("systemTimeline110Summary"),view=getSystemTimeline111View();
+ if(!view.events.length){if(summary)summary.textContent="当前筛选没有事件可导出。";return}
+ if(!confirm("将导出当前筛选后的 "+view.events.length+" 条脱敏事件元数据，不含运行错误正文、聊天内容或模型回复。是否继续？"))return;
+ const payload={...view.report,version:"11.1",generatedAt:new Date().toISOString(),filters:view.filters,filteredEventCount:view.events.length,categoryCounts:view.counts,latestEventAt:view.latest,events:view.events};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="jarvis-system-timeline-111.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ audit("system.timeline.export","导出筛选后的统一系统事件时间线："+view.events.length+" 条");
+ if(summary)summary.textContent="已导出当前筛选结果 "+view.events.length+" 条；原始记录未被修改。";
 }
 function exportAudit(){const payload={format:"JARVIS_AUDIT_LOG",schemaVersion:1,exportedAt:new Date().toISOString(),entries:readStore(STORE.audit,[])};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-audit-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);audit("audit.export","导出操作记录");}
 function renderAudit(){renderRuntimeErrors();const host=document.getElementById("auditList");if(!host)return;host.replaceChildren();const rows=readStore(STORE.audit,[]);if(!rows.length){host.textContent="暂无操作记录。";return}rows.forEach(x=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=x.description;const meta=document.createElement("p");meta.className="muted";meta.textContent=(x.at||"")+" · "+(x.action||"操作");body.append(title,meta);el.append(body);host.append(el)})}
