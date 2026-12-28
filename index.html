@@ -335,7 +335,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div class="row"><button class="secondary" onclick="renderAudit()">刷新记录</button><button onclick="exportAudit()">导出记录</button><button class="danger" onclick="clearAudit()">清空记录</button></div>
  <div id="auditList" aria-live="polite"></div>
  <h3>统一系统事件时间线 · 11.0</h3>
- <p class="muted">合并本机操作摘要、运行错误类别、诊断结果和本次页面 AI 请求样本；仅显示有限元数据，不展示错误正文、聊天内容或模型回复。</p>
+ <p class="muted">合并本机操作摘要、运行错误类别、诊断结果和本次页面 AI 请求样本；显示来源读取上限、候选总数及超过 60 条时未展示的数量。来源计数不代表全部历史记录，不展示错误正文、聊天内容或模型回复。</p>
  <div class="row wrap"><button class="secondary" type="button" onclick="renderSystemTimeline110()">刷新事件时间线</button><button class="secondary" type="button" onclick="exportSystemTimeline110()">导出当前筛选结果</button></div>
  <div class="grid">
   <div><label for="timeline111Category">事件分类</label><select id="timeline111Category" onchange="renderSystemTimeline110()"><option value="全部">全部分类</option><option value="操作">操作</option><option value="运行错误">运行错误</option><option value="系统诊断">系统诊断</option><option value="AI 请求">AI 请求</option></select></div>
@@ -1046,13 +1046,15 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function audit(action,description,entityId){const rows=readStore(STORE.audit,[]);rows.unshift({id:uid(),at:new Date().toISOString(),action,description:String(description||"").slice(0,160),entityId:entityId||null});writeStore(STORE.audit,rows.slice(0,300))}
 function buildSystemTimeline110(){
  const events=[];
- const add=(at,category,title,detail)=>{const time=Date.parse(at||"");if(!Number.isFinite(time))return;events.push({at:new Date(time).toISOString(),time,category:String(category||"事件"),title:String(title||"未命名事件").slice(0,120),detail:String(detail||"").slice(0,160)})};
+ const sourceCounts={"操作":0,"运行错误":0,"系统诊断":0,"AI 请求":0};
+ const add=(at,category,title,detail)=>{const time=Date.parse(at||"");if(!Number.isFinite(time))return;const key=String(category||"事件");if(Object.prototype.hasOwnProperty.call(sourceCounts,key))sourceCounts[key]++;events.push({at:new Date(time).toISOString(),time,category:key,title:String(title||"未命名事件").slice(0,120),detail:String(detail||"").slice(0,160)})};
  try{readStore(STORE.audit,[]).slice(0,300).filter(x=>x.action!=="system.timeline.view").forEach(x=>add(x.at,"操作",x.action||"操作记录",x.description||""))}catch(e){}
  try{readRuntimeErrors().slice(0,100).forEach(x=>add(x.at,"运行错误",x.kind||"运行错误","来源："+String(x.source||"未标注").slice(0,100)))}catch(e){}
  try{readDiagnosticsHistory().slice(0,20).forEach(x=>add(x.at,"系统诊断","自动诊断",Number.isFinite(x.passed)&&Number.isFinite(x.total)?x.passed+"/"+x.total+" 项通过 · "+(x.failed||0)+" 项需关注":"诊断摘要字段不完整"))}catch(e){}
  try{apiMonitor102Samples.slice(0,20).forEach(x=>add(x.at,"AI 请求",x.type||"AI 请求",x.success?"成功 · "+x.elapsedMs+" ms":(x.failure||"失败")+" · "+x.elapsedMs+" ms"))}catch(e){}
  events.sort((a,b)=>b.time-a.time);
- return {version:"11.1",generatedAt:new Date().toISOString(),scope:"合并本机操作记录、运行错误元数据、自动诊断摘要和本次页面 AI 请求样本；每类来源受原有保留数量限制。",candidateCount:events.length,events:events.slice(0,60),limitations:["不同来源的记录保留期限和存储位置不同；时间线不是完整系统审计日志。","AI 请求样本只存在当前页面内存，刷新后清空。","运行错误仅显示类别与来源，不导出错误消息正文。","不包含聊天正文、任务内容、日报、个人记忆、计划正文或模型回复。","时间线只读，不修改原始记录，不新增存储键，不发起网络请求。"]};
+ const displayed=events.slice(0,60);
+ return {version:"11.3",generatedAt:new Date().toISOString(),scope:"合并本机操作记录、运行错误元数据、自动诊断摘要和本次页面 AI 请求样本；各来源先按现有限额读取，再合并并最多展示 60 条。",candidateCount:events.length,displayLimit:60,omittedFromDisplay:Math.max(0,events.length-displayed.length),sourceCounts,sourceReadLimits:{"操作":300,"运行错误":100,"系统诊断":20,"AI 请求":20},oldestDisplayedAt:displayed.length?displayed[displayed.length-1].at:null,latestDisplayedAt:displayed.length?displayed[0].at:null,events:displayed,limitations:["来源计数只覆盖本次实际读取到的记录；各来源可能已有更早记录被其自身保留策略淘汰。","超过 60 条的候选事件不会进入当前时间线或导出结果。","不同来源的记录保留期限和存储位置不同；时间线不是完整系统审计日志。","AI 请求样本只存在当前页面内存，刷新后清空。","运行错误仅显示类别与来源，不导出错误消息正文。","不包含聊天正文、任务内容、日报、个人记忆、计划正文或模型回复。","时间线只读，不修改原始记录，不新增存储键，不发起网络请求。"]};
 }
 function getSystemTimeline111View(){
  const report=buildSystemTimeline110(),category=document.getElementById("timeline111Category")?.value||"全部",range=document.getElementById("timeline111Range")?.value||"all",keyword=(document.getElementById("timeline111Keyword")?.value||"").trim().toLocaleLowerCase();
@@ -1074,7 +1076,7 @@ function renderSystemTimeline110(){
  if(!summary||!host)return;
  const view=getSystemTimeline111View();host.replaceChildren();
  const counts=Object.keys(view.counts).map(k=>k+" "+view.counts[k]).join(" · ");
- summary.textContent="筛选结果 "+view.events.length+" / "+view.report.events.length+" 条（候选总数 "+view.report.candidateCount+"） · "+counts+" · 最新事件："+(view.latest||"无");
+ summary.textContent="筛选结果 "+view.events.length+" / "+view.report.events.length+" 条（候选 "+view.report.candidateCount+" 条；来源读取上限："+Object.entries(view.report.sourceReadLimits).map(([k,v])=>k+" "+v).join("、")+"；超过展示上限未纳入 "+view.report.omittedFromDisplay+" 条） · "+counts+" · 最新事件："+(view.latest||"无")+" · 最早展示："+(view.report.oldestDisplayedAt||"无");
  if(!view.events.length){host.textContent="没有符合当前分类、时间范围和关键词的事件。可调整筛选条件。";return}
  view.events.forEach(x=>{const row=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("p"),detail=document.createElement("p");row.className="task";title.textContent="["+x.category+"] "+x.title;meta.className="muted";meta.textContent=x.at;detail.className="muted";detail.textContent=x.detail;row.append(title,meta,detail);host.append(row)});
 }
