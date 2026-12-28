@@ -334,6 +334,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p class="muted">仅在本机浏览器保存最近 300 条操作摘要；不记录任务说明、日报正文或个人记忆内容。</p>
  <div class="row"><button class="secondary" onclick="renderAudit()">刷新记录</button><button onclick="exportAudit()">导出记录</button><button class="danger" onclick="clearAudit()">清空记录</button></div>
  <div id="auditList" aria-live="polite"></div>
+ <h3>统一系统事件时间线 · 11.0</h3>
+ <p class="muted">合并本机操作摘要、运行错误类别、诊断结果和本次页面 AI 请求样本；仅显示有限元数据，不展示错误正文、聊天内容或模型回复。</p>
+ <div class="row wrap"><button class="secondary" type="button" onclick="renderSystemTimeline110()">刷新事件时间线</button><button class="secondary" type="button" onclick="exportSystemTimeline110()">导出脱敏时间线</button></div>
+ <div id="systemTimeline110Summary" class="card muted" aria-live="polite">尚未生成事件时间线。</div>
+ <div id="systemTimeline110List" class="card" aria-live="polite"></div>
  <h3>运行错误追踪</h3><p class="muted">仅记录错误类型、简短消息和发生时间，不主动采集任务或记忆正文。</p>
  <div class="row"><button class="secondary" onclick="renderRuntimeErrors()">刷新错误</button><button class="secondary" onclick="exportRuntimeErrors()">导出错误报告</button><button class="danger" onclick="clearRuntimeErrors()">清空错误记录</button></div>
  <div id="runtimeErrorList" aria-live="polite"></div>
@@ -1033,6 +1038,34 @@ function clearLocalSnapshots(){
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function audit(action,description,entityId){const rows=readStore(STORE.audit,[]);rows.unshift({id:uid(),at:new Date().toISOString(),action,description:String(description||"").slice(0,160),entityId:entityId||null});writeStore(STORE.audit,rows.slice(0,300))}
+function buildSystemTimeline110(){
+ const events=[];
+ const add=(at,category,title,detail)=>{const time=Date.parse(at||"");if(!Number.isFinite(time))return;events.push({at:new Date(time).toISOString(),time,category:String(category||"事件"),title:String(title||"未命名事件").slice(0,120),detail:String(detail||"").slice(0,160)})};
+ try{readStore(STORE.audit,[]).slice(0,300).forEach(x=>add(x.at,"操作",x.action||"操作记录",x.description||""))}catch(e){}
+ try{readRuntimeErrors().slice(0,100).forEach(x=>add(x.at,"运行错误",x.kind||"运行错误","来源："+String(x.source||"未标注").slice(0,100)))}catch(e){}
+ try{readDiagnosticsHistory().slice(0,20).forEach(x=>add(x.at,"系统诊断","自动诊断",Number.isFinite(x.passed)&&Number.isFinite(x.total)?x.passed+"/"+x.total+" 项通过 · "+(x.failed||0)+" 项需关注":"诊断摘要字段不完整"))}catch(e){}
+ try{apiMonitor102Samples.slice(0,20).forEach(x=>add(x.at,"AI 请求",x.type||"AI 请求",x.success?"成功 · "+x.elapsedMs+" ms":(x.failure||"失败")+" · "+x.elapsedMs+" ms"))}catch(e){}
+ events.sort((a,b)=>b.time-a.time);
+ return {version:"11.0",generatedAt:new Date().toISOString(),scope:"合并本机操作记录、运行错误元数据、自动诊断摘要和本次页面 AI 请求样本；每类来源受原有保留数量限制。",eventCount:events.length,events:events.slice(0,60),limitations:["不同来源的记录保留期限和存储位置不同；时间线不是完整系统审计日志。","AI 请求样本只存在当前页面内存，刷新后清空。","运行错误仅显示类别和来源，不导出错误消息正文。","不包含聊天正文、任务内容、日报、个人记忆、计划正文或模型回复。","时间线只读，不修改原始记录，不新增存储键，不发起网络请求。"]};
+}
+function renderSystemTimeline110(){
+ const summary=document.getElementById("systemTimeline110Summary"),host=document.getElementById("systemTimeline110List");
+ if(!summary||!host)return;
+ const report=buildSystemTimeline110();host.replaceChildren();
+ summary.textContent="汇总 "+report.eventCount+" 条候选事件 · 展示最新 "+report.events.length+" 条。来源数据各自独立保存，部分记录可能因刷新或清理而缺失。";
+ if(!report.events.length){host.textContent="暂无可合并的事件记录。";return}
+ report.events.forEach(x=>{const row=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("p"),detail=document.createElement("p");row.className="task";title.textContent="["+x.category+"] "+x.title;meta.className="muted";meta.textContent=x.at;detail.className="muted";detail.textContent=x.detail;row.append(title,meta,detail);host.append(row)});
+ audit("system.timeline.view","查看统一系统事件时间线："+report.events.length+" 条");
+}
+function exportSystemTimeline110(){
+ const summary=document.getElementById("systemTimeline110Summary"),report=buildSystemTimeline110();
+ if(!report.eventCount){if(summary)summary.textContent="暂无事件可导出。";return}
+ if(!confirm("将导出最多 60 条脱敏事件元数据，不含运行错误正文、聊天内容或模型回复。是否继续？"))return;
+ const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="jarvis-system-timeline-110.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ audit("system.timeline.export","导出统一系统事件时间线："+report.events.length+" 条");
+ if(summary)summary.textContent="已导出脱敏时间线；原始记录未被修改。";
+}
 function exportAudit(){const payload={format:"JARVIS_AUDIT_LOG",schemaVersion:1,exportedAt:new Date().toISOString(),entries:readStore(STORE.audit,[])};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="jarvis-audit-"+today()+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);audit("audit.export","导出操作记录");}
 function renderAudit(){renderRuntimeErrors();const host=document.getElementById("auditList");if(!host)return;host.replaceChildren();const rows=readStore(STORE.audit,[]);if(!rows.length){host.textContent="暂无操作记录。";return}rows.forEach(x=>{const el=document.createElement("div");el.className="task";const body=document.createElement("div");body.className="body";const title=document.createElement("b");title.textContent=x.description;const meta=document.createElement("p");meta.className="muted";meta.textContent=(x.at||"")+" · "+(x.action||"操作");body.append(title,meta);el.append(body);host.append(el)})}
 function clearAudit(){if(!confirmCriticalAction("清空操作记录","本机保存的操作摘要将被删除。"))return;if(writeStore(STORE.audit,[]))renderAudit()}
