@@ -342,6 +342,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
   <div><label for="timeline111Range">时间范围</label><select id="timeline111Range" onchange="renderSystemTimeline110()"><option value="all">全部时间</option><option value="24h">最近 24 小时</option><option value="7d">最近 7 天</option><option value="30d">最近 30 天</option></select></div>
  </div>
  <label for="timeline111Keyword">关键词筛选</label><input id="timeline111Keyword" type="search" maxlength="80" placeholder="搜索事件标题、分类或摘要…" oninput="renderSystemTimeline110()">
+ <div class="row wrap" aria-label="时间线快捷筛选"><button class="secondary" type="button" onclick="setSystemTimeline112Preset('errors')">只看运行错误</button><button class="secondary" type="button" onclick="setSystemTimeline112Preset('recent')">最近24小时</button><button class="secondary" type="button" onclick="setSystemTimeline112Preset('all')">重置筛选</button></div>
  <div id="systemTimeline110Summary" class="card muted" aria-live="polite">尚未生成事件时间线。</div>
  <div id="systemTimeline110List" class="card" aria-live="polite"></div>
  <h3>运行错误追踪</h3><p class="muted">仅记录错误类型、简短消息和发生时间，不主动采集任务或记忆正文。</p>
@@ -1059,6 +1060,14 @@ function getSystemTimeline111View(){
  const events=report.events.filter(x=>(category==="全部"||x.category===category)&&(!cutoff||x.time>=cutoff)&&(!keyword||(x.title+" "+x.category+" "+x.detail).toLocaleLowerCase().includes(keyword)));
  const counts={"操作":0,"运行错误":0,"系统诊断":0,"AI 请求":0};events.forEach(x=>{if(Object.prototype.hasOwnProperty.call(counts,x.category))counts[x.category]++});
  return {report,filters:{category,range,keyword},events,counts,latest:events.length?events[0].at:null};
+}
+function setSystemTimeline112Preset(preset){
+ const category=document.getElementById("timeline111Category"),range=document.getElementById("timeline111Range"),keyword=document.getElementById("timeline111Keyword");
+ if(!category||!range||!keyword)return;
+ if(preset==="errors"){category.value="运行错误";range.value="all";keyword.value="";}
+ else if(preset==="recent"){category.value="全部";range.value="24h";keyword.value="";}
+ else{category.value="全部";range.value="all";keyword.value="";}
+ renderSystemTimeline110();
 }
 function renderSystemTimeline110(){
  const summary=document.getElementById("systemTimeline110Summary"),host=document.getElementById("systemTimeline110List");
