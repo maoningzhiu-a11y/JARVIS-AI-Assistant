@@ -460,6 +460,10 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div id="recoveryCenter108Summary" class="card muted" aria-live="polite">尚未生成恢复步骤。</div>
  <div id="recoveryCenter108Steps" class="card muted" aria-live="polite"></div>
  <div id="recoveryCenter108Review" class="card muted" aria-live="polite">尚未记录人工复核。</div>
+ <h3>故障处理进展记录 · 10.9</h3>
+ <p class="muted">仅记录你对本次排查的自述进展；选择“已处理待验证”不代表服务恢复，仍需单独进行安全探测。</p>
+ <div class="row wrap"><select id="recoveryOutcome109" aria-label="选择故障处理进展"><option value="unresolved">仍未解决</option><option value="pending-verification">已处理，待验证</option><option value="not-applicable">无需处理 / 不适用</option></select><button class="secondary" type="button" onclick="recordRecoveryOutcome109()">记录处理进展</button></div>
+ <div id="recoveryOutcome109Summary" class="card muted" aria-live="polite">尚未记录处理进展。</div>
  <div id="healthRecommendations" class="card" aria-live="polite"></div>
  <h3>本机数据修复向导</h3>
  <p class="muted">先将原始数据原样隔离保存，再允许重置为该类别空结构。不会尝试猜测或拼接损坏内容。</p>
@@ -1357,12 +1361,27 @@ function markRecoveryReviewed108(){
  recoveryCenter108State.review={at:new Date().toISOString(),result:"用户确认已复核 "+done+" / "+total+" 项（自述，未独立验证）",checked:done,total};
  if(host)host.textContent=recoveryCenter108State.review.result+"。该记录仅保存在当前页面内存。";
 }
+const recoveryOutcome109State={value:"",at:null};
+function recordRecoveryOutcome109(){
+ const summary=document.getElementById("recoveryOutcome109Summary"),select=document.getElementById("recoveryOutcome109");
+ if(!recoveryCenter108State.report){if(summary)summary.textContent="请先生成恢复步骤，再记录处理进展。";return}
+ if(!select)return;
+ const labels={"unresolved":"仍未解决","pending-verification":"已处理，待验证","not-applicable":"无需处理 / 不适用"};
+ const value=select.value,label=labels[value]||labels.unresolved;
+ if(!confirm("确认将本次故障处理进展记录为“"+label+"”？这是你的人工自述，不代表系统已验证或服务已恢复。"))return;
+ recoveryOutcome109State.value=value;recoveryOutcome109State.at=new Date().toISOString();
+ if(summary)summary.textContent="处理进展："+label+" · "+recoveryOutcome109State.at+"。仅保存在当前页面内存；需另行执行探测验证。";
+ audit("backend.recovery_outcome","记录故障处理进展："+label+"（用户自述）");
+}
+function recoveryOutcome109Label(value){
+ return ({"unresolved":"仍未解决","pending-verification":"已处理，待验证","not-applicable":"无需处理 / 不适用"})[value]||"尚未记录";
+}
 function exportRecoveryCenter108(){
  const summary=document.getElementById("recoveryCenter108Summary");
  if(!recoveryCenter108State.report){if(summary)summary.textContent="请先生成恢复步骤，再导出报告。";return}
- const report={...buildRecoveryCenterReport108(),checkedSteps:recoveryCenter108State.checked,notice:"人工复核是用户自述，不证明故障已修复。"};
+ const report={...buildRecoveryCenterReport108(),checkedSteps:recoveryCenter108State.checked,recoveryOutcome:{value:recoveryOutcome109State.value||null,label:recoveryOutcome109Label(recoveryOutcome109State.value),at:recoveryOutcome109State.at},notice:"人工复核与处理进展均为用户自述，不证明故障已修复或服务已恢复。"};
  const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
- link.href=url;link.download="jarvis-recovery-center-108.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ link.href=url;link.download="jarvis-recovery-center-109.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
  if(summary)summary.textContent="已导出脱敏恢复报告；仅包含失败类别、排查步骤和人工复核摘要。";
 }
 
