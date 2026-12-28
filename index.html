@@ -449,6 +449,11 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div class="row wrap"><button class="secondary" type="button" onclick="renderServiceStatus106()">刷新状态分析</button><button class="secondary" type="button" onclick="exportServiceStatus106()">导出状态报告</button></div>
  <div id="serviceStatus106Summary" class="card muted" aria-live="polite">尚未生成状态分析。</div>
  <div id="serviceStatus106Details" class="card muted" aria-live="polite"></div>
+ <h3>AI 请求稳定性趋势 · 10.7</h3>
+ <p class="muted">对当前页面最近最多 20 条请求样本进行本地趋势分析；不发起请求，不推断服务器内部状态。</p>
+ <div class="row wrap"><button class="secondary" type="button" onclick="renderApiReliability107()">分析稳定性趋势</button><button class="secondary" type="button" onclick="exportApiReliability107()">导出趋势报告</button></div>
+ <div id="apiReliability107Summary" class="card muted" aria-live="polite">尚未生成趋势分析。</div>
+ <div id="apiReliability107Details" class="card muted" aria-live="polite"></div>
  <div id="healthRecommendations" class="card" aria-live="polite"></div>
  <h3>本机数据修复向导</h3>
  <p class="muted">先将原始数据原样隔离保存，再允许重置为该类别空结构。不会尝试猜测或拼接损坏内容。</p>
@@ -1263,6 +1268,44 @@ function renderServiceStatus106(){
 function exportServiceStatus106(){
  const report=buildServiceStatusReport106(),blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
  link.href=url;link.download="jarvis-service-status-106.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+}
+
+
+function buildApiReliabilityReport107(){
+ const rows=apiMonitor102Samples.slice(),durations=rows.map(x=>x.elapsedMs).sort((a,b)=>a-b);
+ const percentile=(p)=>durations.length?durations[Math.max(0,Math.ceil(p*durations.length)-1)]:null;
+ let failureStreak=0;
+ for(const row of rows){if(row.success)break;if(row.failure==="用户主动停止")continue;failureStreak++}
+ const latestSuccess=rows.find(x=>x.success)||null;
+ const latest=rows[0]||null;
+ const failures=rows.filter(x=>!x.success&&x.failure!=="用户主动停止");
+ const slow=rows.filter(x=>x.elapsedMs>=10000);
+ const notes=[];
+ if(!rows.length)notes.push("尚无请求样本；请在用户确认后手动执行请求，积累样本再分析。");
+ if(rows.length>0&&failureStreak>=2)notes.push("最近连续出现 "+failureStreak+" 条非主动取消失败；先核对网络和后端日志，再决定是否手动重试。");
+ if(slow.length)notes.push("有 "+slow.length+" 条样本耗时达到或超过 10 秒；这是前端观察阈值，不代表服务端性能 SLA。");
+ if(rows.length&&failures.length===0)notes.push("当前样本未观察到非主动取消失败；小样本不能证明服务稳定。");
+ if(!notes.length)notes.push("当前样本未触发明显趋势提示；继续观察后续手动请求。");
+ return {version:"10.7",generatedAt:new Date().toISOString(),scope:"仅分析当前页面内存中的最近最多 20 条请求样本；刷新后清空，不代表整体服务可用性。",sampleCount:rows.length,nonCancelFailureCount:failures.length,latestRequest:latest?{at:latest.at,type:latest.type,success:latest.success,failure:latest.failure||"",elapsedMs:latest.elapsedMs}:null,consecutiveNonCancelFailures:failureStreak,latencyMs:{median:percentile(.5),p95:percentile(.95),maximum:durations.length?durations[durations.length-1]:null,over10Seconds:slow.length},latestSuccessfulRequestAt:latestSuccess?latestSuccess.at:null,observations:notes,limitations:["样本最多 20 条且仅限当前页面会话；刷新后清空。","分位数是小样本描述值，不是 SLA 或性能承诺。","主动停止不计入连续故障；客户端失败分类不等于服务器根因。","本分析不发起网络请求，不包含请求或回复正文。"]};
+}
+function renderApiReliability107(){
+ const summary=document.getElementById("apiReliability107Summary"),details=document.getElementById("apiReliability107Details");
+ if(!summary||!details)return;
+ const r=buildApiReliabilityReport107();
+ summary.textContent=r.sampleCount?"样本 "+r.sampleCount+" 条 · 非主动取消失败 "+r.nonCancelFailureCount+" 条 · 连续失败 "+r.consecutiveNonCancelFailures+" 条 · 中位耗时 "+(r.latencyMs.median===null?"—":r.latencyMs.median+" ms")+" · P95 "+(r.latencyMs.p95===null?"—":r.latencyMs.p95+" ms"):"暂无请求样本，无法计算趋势。";
+ details.replaceChildren();
+ const lines=[...r.observations,"最长耗时："+(r.latencyMs.maximum===null?"—":r.latencyMs.maximum+" ms"),"超过 10 秒："+r.latencyMs.over10Seconds+" 条","最近成功请求："+(r.latestSuccessfulRequestAt||"尚无") ,...r.limitations];
+ lines.forEach(line=>{const p=document.createElement("p");p.className="muted";p.textContent=line;details.append(p)});
+ apiReliability107LastReport=r;
+ audit("backend.reliability_trend","生成 AI 请求稳定性趋势："+r.sampleCount+" 条样本");
+}
+let apiReliability107LastReport=null;
+function exportApiReliability107(){
+ const summary=document.getElementById("apiReliability107Summary");
+ if(!apiReliability107LastReport){if(summary)summary.textContent="请先生成稳定性趋势分析。";return}
+ const blob=new Blob([JSON.stringify(apiReliability107LastReport,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="jarvis-api-reliability-107.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ if(summary)summary.textContent="已导出脱敏趋势报告；不含聊天正文、任务、记忆或模型回复。";
 }
 
 function exportApiMonitor102(){
