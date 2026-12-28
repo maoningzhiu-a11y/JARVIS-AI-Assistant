@@ -350,6 +350,10 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <p class="muted">按本次读取到的最多 60 条事件统计最近 7 天的每日事件数量、运行错误与已识别异常。仅作排查优先级参考，不是安全评级或完整历史趋势。</p>
  <div id="systemTimeline116Overview" class="card muted" aria-live="polite">趋势概览尚未生成。</div>
  <div id="systemTimeline116Trend" class="card" aria-live="polite"></div>
+ <h3>系统运行日报 · 11.7</h3>
+ <p class="muted">依据当前可读取的系统事件生成当日摘要；不推算在线率、服务可用性或未采集的运行状态。</p>
+ <div class="row"><button class="secondary" type="button" onclick="exportSystemDaily117()">导出运行日报</button></div>
+ <div id="systemDaily117Report" class="card muted" aria-live="polite">运行日报尚未生成。</div>
  <div id="systemTimeline110List" class="card" aria-live="polite"></div>
  <h3>运行错误追踪</h3><p class="muted">仅记录错误类型、简短消息和发生时间，不主动采集任务或记忆正文。</p>
  <div class="row"><button class="secondary" onclick="renderRuntimeErrors()">刷新错误</button><button class="secondary" onclick="exportRuntimeErrors()">导出错误报告</button><button class="danger" onclick="clearRuntimeErrors()">清空错误记录</button></div>
@@ -1143,6 +1147,27 @@ function renderSystemTimeline116(report){
  host.replaceChildren();
  trend.days.forEach(x=>{const row=document.createElement("p");row.className="muted";row.textContent=x.date+" · 事件 "+x.total+" · 运行错误 "+x.errors+" · 异常 "+x.issues;host.append(row)});
 }
+function buildSystemDaily117Report(report){
+ const rows=Array.isArray(report?.events)?report.events:[],issues=getSystemTimeline115Issues(report),now=new Date(),dateKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+ const todayRows=rows.filter(x=>{const t=Date.parse(x.at||"");if(!Number.isFinite(t))return false;const d=new Date(t);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate()});
+ const categoryCounts={};todayRows.forEach(x=>{const k=String(x.category||"未知分类");categoryCounts[k]=(categoryCounts[k]||0)+1;});
+ const todayIssueRows=issues.filter(x=>todayRows.includes(rows[x.row-1]));
+ const issueCounts={};todayIssueRows.forEach(x=>{issueCounts[x.type]=(issueCounts[x.type]||0)+1;});
+ const reviewed=todayIssueRows.filter(x=>systemTimeline115Reviews[x.key]).length;
+ return {version:"11.7",generatedAt:now.toISOString(),localDate:dateKey,sampleCount:rows.length,todayEventCount:todayRows.length,todayErrorCount:todayRows.filter(x=>x.category==="运行错误").length,categoryCounts,issueCount:todayIssueRows.length,issueCounts,reviewedIssueCount:reviewed,pendingIssueCount:todayIssueRows.length-reviewed,latestTodayEventAt:todayRows.map(x=>x.at).filter(Boolean).sort().at(-1)||null,limitations:["仅基于当前系统时间线已读取并展示的最多 60 条候选事件；不代表完整日志。","当天按设备本地日期计算，设备时间或时区不准确会影响统计。","异常项是规则识别结果，不等同于已确认故障；重复事件可能合理。","未采集的停机、在线时长、CPU、内存、网络质量和服务端状态均不作推断。","人工复核仅表示用户执行过复核操作，不代表问题已解决。"]};
+}
+function renderSystemDaily117Report(report){
+ const host=document.getElementById("systemDaily117Report");if(!host)return;
+ const data=buildSystemDaily117Report(report),parts=["日期 "+data.localDate,"当前样本 "+data.sampleCount+" 条","今日事件 "+data.todayEventCount+" 条","今日运行错误 "+data.todayErrorCount+" 条","今日异常 "+data.issueCount+" 项","已复核 "+data.reviewedIssueCount+" 项","待复核 "+data.pendingIssueCount+" 项","今日分类："+(Object.entries(data.categoryCounts).map(([k,v])=>k+" "+v).join(" · ")||"暂无"),"异常分类："+(Object.entries(data.issueCounts).map(([k,v])=>k+" "+v).join(" · ")||"暂无"),"今日最新事件："+(data.latestTodayEventAt||"暂无")];
+ host.replaceChildren();parts.forEach(s=>{const p=document.createElement("p");p.className="muted";p.textContent=s;host.append(p)});
+}
+function exportSystemDaily117(){
+ const view=getSystemTimeline111View(),data=buildSystemDaily117Report(view.report);
+ if(!confirm("将导出当前可读取样本的系统运行日报摘要，不含事件标题、摘要或聊天内容。是否继续？"))return;
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="jarvis-system-daily-117-"+data.localDate+".json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ audit("system.daily117.export","导出系统运行日报摘要");
+}
 function renderSystemTimeline110(){
  const summary=document.getElementById("systemTimeline110Summary"),host=document.getElementById("systemTimeline110List");
  if(!summary||!host)return;
@@ -1151,6 +1176,7 @@ function renderSystemTimeline110(){
  if(qualityHost)qualityHost.textContent="数据质量检查 · "+quality.checkedCount+" 条：疑似重复 "+quality.possibleDuplicates+" 条 · 未知分类 "+quality.unknownCategoryCount+" 条 · 字段不完整 "+quality.incompleteCount+" 条 · 未来时间戳 "+quality.futureTimestampCount+" 条。仅标记异常，不自动删除或修改记录。";
  renderSystemTimeline115Issues(view.report);
  renderSystemTimeline116(view.report);
+ renderSystemDaily117Report(view.report);
  const counts=Object.keys(view.counts).map(k=>k+" "+view.counts[k]).join(" · ");
  summary.textContent="筛选结果 "+view.events.length+" / "+view.report.events.length+" 条（候选 "+view.report.candidateCount+" 条；来源读取上限："+Object.entries(view.report.sourceReadLimits).map(([k,v])=>k+" "+v).join("、")+"；超过展示上限未纳入 "+view.report.omittedFromDisplay+" 条） · "+counts+" · 最新事件："+(view.latest||"无")+" · 最早展示："+(view.report.oldestDisplayedAt||"无");
  if(!view.events.length){host.textContent="没有符合当前分类、时间范围和关键词的事件。可调整筛选条件。";return}
