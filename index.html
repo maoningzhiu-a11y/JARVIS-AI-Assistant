@@ -345,6 +345,7 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
  <div class="row wrap" aria-label="时间线快捷筛选"><button class="secondary" type="button" onclick="setSystemTimeline112Preset('errors')">只看运行错误</button><button class="secondary" type="button" onclick="setSystemTimeline112Preset('recent')">最近24小时</button><button class="secondary" type="button" onclick="setSystemTimeline112Preset('all')">重置筛选</button></div>
  <div id="systemTimeline110Summary" class="card muted" aria-live="polite">尚未生成事件时间线。</div>
  <div id="systemTimeline114Quality" class="card muted" aria-live="polite">时间线数据质量检查尚未运行。</div>
+ <div id="systemTimeline115Issues" class="card" aria-live="polite">尚无异常详情。</div>
  <div id="systemTimeline110List" class="card" aria-live="polite"></div>
  <h3>运行错误追踪</h3><p class="muted">仅记录错误类型、简短消息和发生时间，不主动采集任务或记忆正文。</p>
  <div class="row"><button class="secondary" onclick="renderRuntimeErrors()">刷新错误</button><button class="secondary" onclick="exportRuntimeErrors()">导出错误报告</button><button class="danger" onclick="clearRuntimeErrors()">清空错误记录</button></div>
@@ -1084,12 +1085,48 @@ function analyzeSystemTimeline114(report){
  });
  return {version:"11.4",checkedAt:new Date().toISOString(),checkedCount:rows.length,possibleDuplicates:duplicates.length,duplicateRows:duplicates,unknownCategoryCount:unknown.length,unknownCategoryRows:unknown,incompleteCount:incomplete.length,incompleteRows:incomplete,futureTimestampCount:future.length,futureTimestampRows:future,limitations:["仅检查本次已生成并展示的最多 60 条事件，不检查来源中未读取或已淘汰的历史记录。","重复项按分类、时间、标题和摘要完全一致识别，只标记不删除；相同内容也可能是合法的重复操作。","未来时间仅按设备当前时钟与 5 分钟容差判断；设备时钟不准确会造成误报。","检查不验证原始来源真实性、完整性或防篡改能力。"]};
 }
+let systemTimeline115Reviews={};
+function getSystemTimeline115Issues(report){
+ const rows=Array.isArray(report?.events)?report.events:[],seen=new Set(),issues=[],allowed=new Set(["操作","运行错误","系统诊断","AI 请求"]),now=Date.now();
+ rows.forEach((x,i)=>{
+  const key=[x.category,x.at,x.title,x.detail].map(v=>String(v??"")).join("\u001f");
+  if(seen.has(key))issues.push({row:i+1,type:"疑似重复",reason:"与较早展示记录的分类、时间、标题和摘要完全一致。"});else seen.add(key);
+  if(!allowed.has(x.category))issues.push({row:i+1,type:"未知分类",reason:"该事件分类不在当前已知分类列表中。"});
+  if(!x.at||!x.title||!x.category)issues.push({row:i+1,type:"字段不完整",reason:"时间、标题或分类字段缺失。"});
+  const t=Date.parse(x.at||"");if(Number.isFinite(t)&&t>now+300000)issues.push({row:i+1,type:"未来时间戳",reason:"时间戳比设备当前时间晚超过 5 分钟。"});
+ });
+ return issues;
+}
+function reviewSystemTimeline115(issueKey){
+ const issue=getSystemTimeline115Issues(getSystemTimeline111View().report).find(x=>x.key===issueKey);
+ if(!issue)return;
+ if(!confirm("确认将此项标记为“已人工复核”？这只记录你的复核动作，不代表异常已修复或数据正确。"))return;
+ systemTimeline115Reviews[issueKey]={status:"已人工复核",reviewedAt:new Date().toISOString(),type:issue.type,row:issue.row};
+ renderSystemTimeline110();
+}
+function renderSystemTimeline115Issues(report){
+ const host=document.getElementById("systemTimeline115Issues");if(!host)return;
+ host.replaceChildren();
+ const issues=getSystemTimeline115Issues(report);
+ issues.forEach((x,i)=>{x.key=x.type+":"+x.row+":"+i;});
+ if(!issues.length){host.textContent="本次检查范围内未发现上述异常。此结果不代表历史数据完整或来源真实。";return}
+ issues.forEach(x=>{
+  const card=document.createElement("div"),title=document.createElement("strong"),detail=document.createElement("p"),meta=document.createElement("p");
+  card.className="task";title.textContent=x.type+" · 第 "+x.row+" 条事件";detail.className="muted";detail.textContent=x.reason;
+  const review=systemTimeline115Reviews[x.key];meta.className="muted";meta.textContent=review?"已人工复核 · "+review.reviewedAt:"待人工复核";
+  card.append(title,detail,meta);
+  if(!review){const btn=document.createElement("button");btn.type="button";btn.className="secondary";btn.textContent="标记为已复核";btn.addEventListener("click",()=>reviewSystemTimeline115(x.key));card.append(btn)}
+  host.append(card);
+ });
+ const summary=document.createElement("p");summary.className="muted";summary.textContent="异常 "+issues.length+" 项 · 已复核 "+issues.filter(x=>systemTimeline115Reviews[x.key]).length+" 项 · 待复核 "+issues.filter(x=>!systemTimeline115Reviews[x.key]).length+" 项。复核记录仅保存在当前页面内存，刷新后清空。";host.append(summary);
+}
 function renderSystemTimeline110(){
  const summary=document.getElementById("systemTimeline110Summary"),host=document.getElementById("systemTimeline110List");
  if(!summary||!host)return;
  const view=getSystemTimeline111View();host.replaceChildren();
  const quality=analyzeSystemTimeline114(view.report),qualityHost=document.getElementById("systemTimeline114Quality");
  if(qualityHost)qualityHost.textContent="数据质量检查 · "+quality.checkedCount+" 条：疑似重复 "+quality.possibleDuplicates+" 条 · 未知分类 "+quality.unknownCategoryCount+" 条 · 字段不完整 "+quality.incompleteCount+" 条 · 未来时间戳 "+quality.futureTimestampCount+" 条。仅标记异常，不自动删除或修改记录。";
+ renderSystemTimeline115Issues(view.report);
  const counts=Object.keys(view.counts).map(k=>k+" "+view.counts[k]).join(" · ");
  summary.textContent="筛选结果 "+view.events.length+" / "+view.report.events.length+" 条（候选 "+view.report.candidateCount+" 条；来源读取上限："+Object.entries(view.report.sourceReadLimits).map(([k,v])=>k+" "+v).join("、")+"；超过展示上限未纳入 "+view.report.omittedFromDisplay+" 条） · "+counts+" · 最新事件："+(view.latest||"无")+" · 最早展示："+(view.report.oldestDisplayedAt||"无");
  if(!view.events.length){host.textContent="没有符合当前分类、时间范围和关键词的事件。可调整筛选条件。";return}
@@ -1099,7 +1136,7 @@ function exportSystemTimeline110(){
  const summary=document.getElementById("systemTimeline110Summary"),view=getSystemTimeline111View();
  if(!view.events.length){if(summary)summary.textContent="当前筛选没有事件可导出。";return}
  if(!confirm("将导出当前筛选后的 "+view.events.length+" 条脱敏事件元数据，不含运行错误正文、聊天内容或模型回复。是否继续？"))return;
- const payload={...view.report,version:"11.4",generatedAt:new Date().toISOString(),filters:view.filters,filteredEventCount:view.events.length,categoryCounts:view.counts,latestEventAt:view.latest,dataQuality:analyzeSystemTimeline114(view.report),events:view.events};
+ const payload={...view.report,version:"11.4",generatedAt:new Date().toISOString(),filters:view.filters,filteredEventCount:view.events.length,categoryCounts:view.counts,latestEventAt:view.latest,dataQuality:analyzeSystemTimeline114(view.report),manualReviews:Object.values(systemTimeline115Reviews),events:view.events};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
  link.href=url;link.download="jarvis-system-timeline-114.json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
  audit("system.timeline.export","导出筛选后的统一系统事件时间线："+view.events.length+" 条");
