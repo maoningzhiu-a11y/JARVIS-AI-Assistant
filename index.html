@@ -185,6 +185,12 @@ body[data-assistant-state="processing"] .voice-reactor-ring{animation:coreSpin 3
 .memory-timeline-item:last-child{border-bottom:0}.memory-timeline-item button{min-height:34px;padding:6px 9px;font-size:11px}
 @media(max-width:520px){.memory-graph-scroll{margin:0 -2px}.memory-timeline-item{flex-wrap:wrap}.memory-timeline-item button{width:100%}}
 
+/* JARVIS 11.9 · multi-event selection */
+.timeline-bulk-tools{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0 12px;padding:9px;border:1px solid #594331;border-radius:8px;background:#17151a}
+.timeline-bulk-tools label,.timeline119-item-select{display:inline-flex;align-items:center;gap:6px;min-height:36px;font-size:12px}
+.timeline-bulk-tools input,.timeline119-item-select{width:auto;min-height:18px;accent-color:#d99a52}
+.timeline-bulk-tools button{min-height:36px}
+@media(max-width:520px){.timeline-bulk-tools{align-items:stretch;flex-direction:column}.timeline-bulk-tools button{width:100%}}
 /* JARVIS 11.8 · safe single-event detail and export */
 .timeline-event-detail{width:100%;margin-top:7px;padding:7px 9px;border:1px solid #594331;border-radius:7px;background:#17151a;color:#e8cba7}
 .timeline-event-detail summary{cursor:pointer;font-size:12px;color:#e8b66b;min-height:30px;display:flex;align-items:center}
@@ -1174,6 +1180,20 @@ function exportSystemDaily117(){
  link.href=url;link.download="jarvis-system-daily-117-"+data.localDate+".json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
  audit("system.daily117.export","导出系统运行日报摘要");
 }
+function exportSystemTimelineSelected119(){
+ const host=document.getElementById("systemTimeline110List"),view=getSystemTimeline111View();
+ if(!host)return;
+ const indices=Array.from(host.querySelectorAll(".timeline119-item-select:checked")).map(box=>Number(box.dataset.eventIndex)).filter(index=>Number.isInteger(index)&&index>=0&&index<view.events.length);
+ const selected=indices.map(index=>view.events[index]);
+ if(!selected.length){alert("请先勾选需要导出的事件。");return}
+ if(!confirm("将仅导出已勾选的 "+selected.length+" 条事件元数据，不包含其他记录或原始正文。是否继续？"))return;
+ const events=selected.map(x=>({at:String(x.at||"").slice(0,40),category:String(x.category||"").slice(0,40),title:String(x.title||"").slice(0,120),detail:String(x.detail||"").slice(0,160)})).filter(x=>x.at&&x.category&&x.title);
+ if(!events.length){alert("所选事件缺少必要字段，已取消导出。");return}
+ const data={version:"11.9",exportedAt:new Date().toISOString(),selectedCount:events.length,events};
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="jarvis-selected-events-119-"+Date.now()+".json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ audit("system.timeline119.bulk.export","批量导出系统事件："+events.length+" 条");
+}
 function exportSystemTimelineEvent118(sourceEvent){
  if(!sourceEvent||typeof sourceEvent!=="object"){alert("事件数据不可用，请刷新时间线后重试。");return}
  const event={at:String(sourceEvent.at||"").slice(0,40),category:String(sourceEvent.category||"").slice(0,40),title:String(sourceEvent.title||"").slice(0,120),detail:String(sourceEvent.detail||"").slice(0,160)};
@@ -1196,12 +1216,12 @@ function renderSystemTimeline110(){
  const counts=Object.keys(view.counts).map(k=>k+" "+view.counts[k]).join(" · ");
  summary.textContent="筛选结果 "+view.events.length+" / "+view.report.events.length+" 条（候选 "+view.report.candidateCount+" 条；来源读取上限："+Object.entries(view.report.sourceReadLimits).map(([k,v])=>k+" "+v).join("、")+"；超过展示上限未纳入 "+view.report.omittedFromDisplay+" 条） · "+counts+" · 最新事件："+(view.latest||"无")+" · 最早展示："+(view.report.oldestDisplayedAt||"无");
  if(!view.events.length){host.textContent="没有符合当前分类、时间范围和关键词的事件。可调整筛选条件。";return}
- view.events.forEach(x=>{
+ const bulk=document.createElement("div"),selectAll=document.createElement("input"),selectLabel=document.createElement("label"),bulkButton=document.createElement("button");bulk.className="timeline-bulk-tools";selectAll.type="checkbox";selectAll.id="timeline119SelectAll";selectAll.setAttribute("aria-label","全选当前筛选事件");selectLabel.append(selectAll,document.createTextNode(" 全选当前筛选结果（"+view.events.length+" 条）"));bulkButton.type="button";bulkButton.className="secondary";bulkButton.textContent="导出已选事件";bulkButton.addEventListener("click",exportSystemTimelineSelected119);bulk.append(selectLabel,bulkButton);host.append(bulk);selectAll.addEventListener("change",()=>{host.querySelectorAll(".timeline119-item-select").forEach(box=>{box.checked=selectAll.checked})});view.events.forEach((x,index)=>{
   const row=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("p"),detail=document.createElement("p"),more=document.createElement("details"),summaryLine=document.createElement("summary"),panel=document.createElement("div"),exportButton=document.createElement("button");
-  row.className="task";title.textContent="["+x.category+"] "+x.title;meta.className="muted";meta.textContent=x.at;detail.className="muted";detail.textContent=x.detail;
+  row.className="task";const pick=document.createElement("input"),pickLabel=document.createElement("label");pick.type="checkbox";pick.className="timeline119-item-select";pick.dataset.eventIndex=String(index);pick.setAttribute("aria-label","选择事件："+x.title);pickLabel.append(pick,document.createTextNode(" 选择此事件"));title.textContent="["+x.category+"] "+x.title;meta.className="muted";meta.textContent=x.at;detail.className="muted";detail.textContent=x.detail;
   more.className="timeline-event-detail";summaryLine.textContent="查看安全详情";panel.className="muted";panel.textContent="时间："+x.at+" · 分类："+x.category+" · 标题："+x.title+" · 摘要："+x.detail;
   exportButton.type="button";exportButton.className="secondary";exportButton.textContent="导出此事件";exportButton.setAttribute("aria-label","导出事件："+x.title);exportButton.addEventListener("click",()=>exportSystemTimelineEvent118(x));
-  more.append(summaryLine,panel,exportButton);row.append(title,meta,detail,more);host.append(row)
+  more.append(summaryLine,panel,exportButton);row.append(pickLabel,title,meta,detail,more);host.append(row)
  });
 }
 function exportSystemTimeline110(){
